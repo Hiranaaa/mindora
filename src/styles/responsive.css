@@ -1,0 +1,198 @@
+/* ==========================================================================
+   MINDORA RESPONSIVE RULES (MOBILE 320-767px | TABLET 768-1023px | DESKTOP 1024px+)
+   ========================================================================== */
+
+/* Tablet (768px - 1023px) */
+@media (max-width: 1023px) {
+  .grid-games {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .grid-cards-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .primary-nav {
+    gap: 2px;
+  }
+
+  .primary-nav__link {
+    padding: var(--space-2);
+    font-size: 0.875rem;
+  }
+
+  .guest-pill__name {
+    max-width: 80px;
+  }
+}
+
+/* Mobile (320px - 767px) */
+@media (max-width: 767px) {
+  :root {
+    --navbar-height: 56px;
+  }
+
+  .container {
+    padding-inline: var(--space-4);
+  }
+
+  .main-content {
+    padding-top: var(--space-6);
+    padding-bottom: calc(var(--bottom-nav-height) + var(--space-10));
+  }
+
+  .section-block {
+    margin-top: var(--space-12);
+  }
+
+  .section-block--compact {
+    margin-top: var(--space-10);
+  }
+
+  /* Hide desktop center nav; show mobile top shortcuts & fixed bottom bar */
+  .primary-nav,
+  .desktop-only-header-action {
+    display: none;
+  }
+
+  .mobile-only-nav-action {
+    display: inline-flex;
+  }
+
+  .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--bottom-nav-height);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background-color: var(--bg-surface);
+    border-top: 1.5px solid var(--border-crisp);
+  }
+
+  .bottom-nav__item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--ink-secondary);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    transition: color var(--duration-fast) var(--ease-tactile);
+  }
+
+  .bottom-nav__item.is-active {
+    color: var(--brand-navy);
+  }
+
+  .bottom-nav__item.is-active::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 22%;
+    right: 22%;
+    height: 3px;
+    background-color: var(--brand-navy);
+    border-radius: 0 0 4px 4px;
+  }
+
+  /* Mobile 2-Column Game Grid */
+  .grid-games {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .grid-cards-3,
+  .grid-cards-2 {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .game-card__body {
+    padding: var(--space-3);
+    gap: 6px;
+  }
+
+  .game-card__title {
+    font-size: 0.975rem;
+  }
+
+  .game-card__desc {
+    font-size: 0.8125rem;
+  }
+
+  .game-card__actions {
+    padding-top: var(--space-2);
+  }
+
+  /* Horizontal scroll filter strip on mobile */
+  .filter-pills--scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: var(--space-1);
+    scrollbar-width: none;
+  }
+
+  .filter-pills--scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toast-stack {
+    bottom: calc(var(--bottom-nav-height) + var(--space-3));
+    right: 50%;
+    transform: translateX(50%);
+  }
+
+  .site-footer {
+    padding-bottom: calc(var(--bottom-nav-height) + var(--space-8));
+  }
+
+  /* Compact Focus-First Play Topbar on Mobile */
+  .play-topbar__inner {
+    gap: var(--space-2);
+  }
+
+  .play-topbar__left {
+    gap: var(--space-1);
+  }
+
+  .play-topbar__right {
+    gap: 2px;
+  }
+
+  .play-topbar__back {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .play-topbar__back-text,
+  .play-topbar__badge {
+    display: none;
+  }
+
+  .play-topbar__title {
+    font-size: 0.9375rem;
+  }
+
+  .play-topbar .timer-badge {
+    padding: 4px 8px;
+    font-size: 0.8125rem;
+    gap: 4px;
+  }
+}
+
+/* Narrow 320px-359px safety guard */
+@media (max-width: 359px) {
+  .grid-games {
+    grid-template-columns: 1fr;
+  }
+}

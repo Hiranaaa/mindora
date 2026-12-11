@@ -1,0 +1,597 @@
+import { getAvatarSvg, getTrophyIllustrationSvg } from '../../components/game-art.js';
+import { showToast } from '../../components/toast.js';
+import { ensureGuestProfile, recordCompletedGame } from '../../services/guest.js';
+import { escapeHtml, iconSvg } from '../../utils/helpers.js';
+import { playTone } from '../../utils/sound.js';
+
+const MAIN_TRACK = [
+  [6, 1], [6, 2], [6, 3], [6, 4], [6, 5],
+  [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
+  [0, 7],
+  [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8],
+  [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14],
+  [7, 14],
+  [8, 14], [8, 13], [8, 12], [8, 11], [8, 10], [8, 9],
+  [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8],
+  [14, 7],
+  [14, 6], [13, 6], [12, 6], [11, 6], [10, 6], [9, 6],
+  [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0],
+  [7, 0], [6, 0]
+];
+
+const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+
+const PLAYER_CONFIGS = [
+  {
+    key: 'navy',
+    label: 'Navy',
+    colorHex: '#253C78',
+    startIndex: 0,
+    yardGridArea: '1 / 1 / 7 / 7',
+    homeLane: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
+    avatarId: 'avatar-01'
+  },
+  {
+    key: 'teal',
+    label: 'Teal',
+    colorHex: '#249FA0',
+    startIndex: 13,
+    yardGridArea: '1 / 10 / 7 / 16',
+    homeLane: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
+    avatarId: 'avatar-04'
+  },
+  {
+    key: 'yellow',
+    label: 'Yellow',
+    colorHex: '#F4C85C',
+    startIndex: 26,
+    yardGridArea: '10 / 10 / 16 / 16',
+    homeLane: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],
+    avatarId: 'avatar-07'
+  },
+  {
+    key: 'pink',
+    label: 'Pink',
+    colorHex: '#F6A9BD',
+    startIndex: 39,
+    yardGridArea: '10 / 1 / 16 / 7',
+    homeLane: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
+    avatarId: 'avatar-12'
+  }
+];
+
+const DICE_PIPS = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8]
+};
+
+const STAR_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 14.9 8.9 21.4 9.8 16.7 14.4 17.8 20.9 12 17.8 6.2 20.9 7.3 14.4 2.6 9.8 9.1 8.9 12 3"/></svg>';
+
+function getTrackCoord(playerIdx, progress) {
+  const cfg = PLAYER_CONFIGS[playerIdx];
+  if (progress >= 51 && progress <= 55) return cfg.homeLane[progress - 51];
+  if (progress >= 0 && progress <= 50) {
+    const trackIdx = (cfg.startIndex + progress) % 52;
+    return MAIN_TRACK[trackIdx];
+  }
+  return null;
+}
+
+function getMainTrackIndex(playerIdx, progress) {
+  if (progress < 0 || progress > 50) return null;
+  return (PLAYER_CONFIGS[playerIdx].startIndex + progress) % 52;
+}
+
+export function mountLudoGame(container, { game, onFinish } = {}) {
+  const profile = ensureGuestProfile();
+  let state = null;
+  let botTimeout = null;
+  let stepTimeout = null;
+
+  const clearTimers = () => {
+    if (botTimeout) window.clearTimeout(botTimeout);
+    if (stepTimeout) window.clearTimeout(stepTimeout);
+    botTimeout = null;
+    stepTimeout = null;
+  };
+
+  const initMatch = () => {
+    clearTimers();
+    state = {
+      players: [
+        { name: profile.username, avatarId: profile.avatarId, isHuman: true, tokens: [0, -1, -1, -1] },
+        { name: 'Sora-309', avatarId: 'avatar-04', isHuman: false, tokens: [0, -1, -1, -1] },
+        { name: 'Kai-714', avatarId: 'avatar-07', isHuman: false, tokens: [0, -1, -1, -1] },
+        { name: 'Leo-220', avatarId: 'avatar-12', isHuman: false, tokens: [0, -1, -1, -1] }
+      ],
+      turnIndex: 0,
+      phase: 'roll', // 'roll' | 'move' | 'animating' | 'wait' | 'done'
+      diceValue: 6,
+      rolledThisTurn: false,
+      consecutiveSixes: 0,
+      eligibleTokens: [],
+      logText: 'Your turn — press Roll Dice or Spacebar.',
+      winnerIndex: null,
+      startedAt: Date.now()
+    };
+    render();
+  };
+
+  const getMovableTokens = (playerIdx, roll) => {
+    const tokens = state.players[playerIdx].tokens;
+    const movable = [];
+    tokens.forEach((prog, idx) => {
+      if (prog === -1 && roll === 6) movable.push(idx);
+      else if (prog >= 0 && prog + roll <= 56) movable.push(idx);
+    });
+    return movable;
+  };
+
+  const nextTurn = () => {
+    state.turnIndex = (state.turnIndex + 1) % 4;
+    state.phase = 'roll';
+    state.rolledThisTurn = false;
+    state.consecutiveSixes = 0;
+    state.eligibleTokens = [];
+    const active = state.players[state.turnIndex];
+    state.logText = active.isHuman ? 'Your turn — click Roll Dice.' : `${active.name} is rolling...`;
+    render();
+    scheduleBotIfNeeded();
+  };
+
+  const finishMatch = (winnerIdx) => {
+    clearTimers();
+    state.winnerIndex = winnerIdx;
+    state.phase = 'done';
+    const won = winnerIdx === 0;
+    playTone(won ? 'win' : 'tap');
+
+    const durationSec = Math.max(10, Math.round((Date.now() - state.startedAt) / 1000));
+    const summary = recordCompletedGame({
+      gameId: 'ludo',
+      gameTitle: game.title,
+      category: game.category,
+      mode: '4 Players',
+      result: won ? 'win' : 'loss',
+      score: won ? 400 : 120,
+      xpEarned: won ? game.xpBase : 20,
+      durationSec
+    });
+    summary.newlyUnlocked.forEach((ach) => {
+      showToast({ message: `Achievement Unlocked: ${ach.title}`, type: 'info' });
+    });
+    if (typeof onFinish === 'function') onFinish();
+    render();
+  };
+
+  const completeMoveLanding = (pIdx, tokenIdx, finalProg) => {
+    const player = state.players[pIdx];
+    let capturedOpp = false;
+    const landedTrackIdx = getMainTrackIndex(pIdx, finalProg);
+
+    if (landedTrackIdx !== null && !SAFE_INDICES.has(landedTrackIdx)) {
+      state.players.forEach((other, oIdx) => {
+        if (oIdx === pIdx) return;
+        other.tokens.forEach((oProg, otIdx) => {
+          if (getMainTrackIndex(oIdx, oProg) === landedTrackIdx) {
+            other.tokens[otIdx] = -1;
+            capturedOpp = true;
+          }
+        });
+      });
+    }
+
+    playTone(capturedOpp || finalProg === 56 ? 'success' : 'tap');
+
+    if (player.tokens.every((t) => t === 56)) {
+      finishMatch(pIdx);
+      return;
+    }
+
+    const bonusTurn = state.diceValue === 6 || capturedOpp || finalProg === 56;
+    if (bonusTurn) {
+      state.phase = 'roll';
+      state.rolledThisTurn = false;
+      state.eligibleTokens = [];
+      state.logText = capturedOpp
+        ? `${player.name} captured a rival token! Bonus roll!`
+        : finalProg === 56
+          ? `${player.name} reached Home Goal! Bonus roll!`
+          : `${player.name} rolled 6 — bonus roll!`;
+      render();
+      scheduleBotIfNeeded();
+    } else {
+      nextTurn();
+    }
+  };
+
+  const moveToken = (tokenIdx) => {
+    if (state.phase !== 'move' || !state.eligibleTokens.includes(tokenIdx)) return;
+    clearTimers();
+
+    const pIdx = state.turnIndex;
+    const player = state.players[pIdx];
+    const startProg = player.tokens[tokenIdx];
+
+    if (startProg === -1) {
+      player.tokens[tokenIdx] = 0;
+      playTone('success');
+      render();
+      stepTimeout = window.setTimeout(() => completeMoveLanding(pIdx, tokenIdx, 0), 220);
+      return;
+    }
+
+    state.phase = 'animating';
+    state.eligibleTokens = [];
+    let stepsLeft = state.diceValue;
+
+    const stepForward = () => {
+      if (!state || state.phase !== 'animating') return;
+      player.tokens[tokenIdx] += 1;
+      stepsLeft -= 1;
+      playTone('tap');
+      render();
+
+      if (stepsLeft > 0) {
+        stepTimeout = window.setTimeout(stepForward, 105);
+      } else {
+        completeMoveLanding(pIdx, tokenIdx, player.tokens[tokenIdx]);
+      }
+    };
+
+    stepForward();
+  };
+
+  const pickBestBotToken = (player, movable, roll) => {
+    let chosen = movable[0];
+    let bestScore = -1;
+    movable.forEach((tIdx) => {
+      const prog = player.tokens[tIdx];
+      const nextP = prog === -1 ? 0 : prog + roll;
+      let sc = nextP;
+      if (prog === -1) sc += 32;
+      if (nextP === 56) sc += 120;
+
+      // Prefer capturing rival token
+      const landed = getMainTrackIndex(state.turnIndex, nextP);
+      if (landed !== null && !SAFE_INDICES.has(landed)) {
+        const hitsOpp = state.players.some((o, oi) =>
+          oi !== state.turnIndex && o.tokens.some((op) => getMainTrackIndex(oi, op) === landed)
+        );
+        if (hitsOpp) sc += 90;
+      }
+
+      if (sc > bestScore) {
+        bestScore = sc;
+        chosen = tIdx;
+      }
+    });
+    return chosen;
+  };
+
+  const rollDice = () => {
+    if (state.phase !== 'roll') return;
+    clearTimers();
+
+    const roll = 1 + Math.floor(Math.random() * 6);
+    state.diceValue = roll;
+    state.rolledThisTurn = true;
+    playTone('tap');
+
+    if (roll === 6) {
+      state.consecutiveSixes += 1;
+      if (state.consecutiveSixes >= 3) {
+        const active = state.players[state.turnIndex];
+        state.logText = `${active.name} rolled three 6s — turn forfeited!`;
+        state.phase = 'wait';
+        render();
+        botTimeout = window.setTimeout(nextTurn, 750);
+        return;
+      }
+    } else {
+      state.consecutiveSixes = 0;
+    }
+
+    const active = state.players[state.turnIndex];
+    const movable = getMovableTokens(state.turnIndex, roll);
+
+    if (movable.length === 0) {
+      state.logText = `${active.name} rolled ${roll} — no legal move.`;
+      state.phase = 'wait';
+      render();
+      botTimeout = window.setTimeout(nextTurn, 650);
+      return;
+    }
+
+    state.eligibleTokens = movable;
+    state.phase = 'move';
+
+    // Smart UX: if human has only 1 unique choice (e.g. 1 open token, or only yard tokens on a 6), auto-advance after brief pause
+    const allInYard = movable.every((idx) => active.tokens[idx] === -1);
+    if (active.isHuman && (movable.length === 1 || allInYard)) {
+      state.logText = `You rolled ${roll}! Moving Token #${movable[0] + 1}...`;
+      render();
+      stepTimeout = window.setTimeout(() => moveToken(movable[0]), 260);
+      return;
+    }
+
+    state.logText = active.isHuman
+      ? `You rolled ${roll}! Choose a glowing token or button below.`
+      : `${active.name} rolled ${roll}.`;
+
+    render();
+
+    if (!active.isHuman) {
+      botTimeout = window.setTimeout(() => {
+        moveToken(pickBestBotToken(active, movable, roll));
+      }, 420);
+    }
+  };
+
+  const scheduleBotIfNeeded = () => {
+    clearTimers();
+    if (!state || state.phase === 'done') return;
+    const active = state.players[state.turnIndex];
+    if (!active.isHuman && state.phase === 'roll') {
+      botTimeout = window.setTimeout(rollDice, 450);
+    }
+  };
+
+  const handleKeydown = (e) => {
+    if (!state || state.phase !== 'roll' || !state.players[state.turnIndex].isHuman) return;
+    if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(e.target?.tagName)) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      rollDice();
+    }
+  };
+
+  const renderTrackCellStyle = (r, c) => {
+    if (r === 7 && c >= 1 && c <= 5) return 'background:#253C78;color:#FFFFFF;';
+    if (c === 7 && r >= 1 && r <= 5) return 'background:#249FA0;color:#FFFFFF;';
+    if (r === 7 && c >= 9 && c <= 13) return 'background:#F4C85C;color:#20233A;';
+    if (c === 7 && r >= 9 && r <= 13) return 'background:#F6A9BD;color:#20233A;';
+    if (r === 6 && c === 1) return 'background:#253C78;color:#FFFFFF;';
+    if (r === 1 && c === 8) return 'background:#249FA0;color:#FFFFFF;';
+    if (r === 8 && c === 13) return 'background:#F4C85C;color:#20233A;';
+    if (r === 13 && c === 6) return 'background:#F6A9BD;color:#20233A;';
+    return 'background:#FFFFFF;color:#646980;';
+  };
+
+  const render = () => {
+    if (state.phase === 'done') {
+      const won = state.winnerIndex === 0;
+      const winner = state.players[state.winnerIndex];
+      container.innerHTML = `
+        <div class="bento-card" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
+          ${getTrophyIllustrationSvg()}
+          <span class="badge ${won ? 'badge--teal' : 'badge--neutral'}">${won ? 'VICTORY' : 'MATCH FINISHED'}</span>
+          <h1 class="section-h2">${escapeHtml(winner.name)} Wins Ludo!</h1>
+          <p style="color:var(--ink-secondary);">All four tokens safely reached the center home goal.</p>
+          <div style="display:flex;gap:12px;">
+            <button type="button" class="btn btn--primary" id="ludo-replay">${iconSvg('refresh', 16)}<span>Play Again</span></button>
+            <a href="#/games" class="btn btn--secondary">Back to Games</a>
+          </div>
+        </div>
+      `;
+      container.querySelector('#ludo-replay')?.addEventListener('click', initMatch);
+      return;
+    }
+
+    const isTokenMovable = (pIdx, tIdx) => state.phase === 'move'
+      && state.turnIndex === pIdx
+      && state.players[pIdx].isHuman
+      && state.eligibleTokens.includes(tIdx);
+
+    // 1. Four Architectural Corner Yards (6x6 each)
+    const yardsHtml = PLAYER_CONFIGS.map((cfg, pIdx) => {
+      const player = state.players[pIdx];
+      const padsHtml = [0, 1, 2, 3].map((tIdx) => {
+        const inYard = player.tokens[tIdx] === -1;
+        const movable = inYard && isTokenMovable(pIdx, tIdx);
+        return `
+          <div class="ludo-yard__pad ludo-yard__pad--${cfg.key}">
+            ${inYard ? `
+              <button
+                type="button"
+                class="ludo-token ludo-token--yard ludo-token--${cfg.key} ${movable ? 'is-selectable' : ''}"
+                ${movable ? `data-ludo-token="${tIdx}"` : 'disabled'}
+                aria-label="${cfg.label} token ${tIdx + 1} in yard"
+              >${tIdx + 1}</button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="ludo-yard ludo-yard--${cfg.key}" style="grid-area:${cfg.yardGridArea};">
+          <div class="ludo-yard__inner">${padsHtml}</div>
+        </div>
+      `;
+    }).join('');
+
+    // 2. Center 3x3 Pinwheel Home Goal
+    const goalCounts = state.players.map((p) => p.tokens.filter((t) => t === 56).length);
+    const goalHtml = `
+      <div class="ludo-goal" style="grid-area:7 / 7 / 10 / 10;" aria-label="Center Home Goal">
+        <svg class="ludo-goal__svg" viewBox="0 0 90 90" aria-hidden="true">
+          <polygon points="0,0 45,45 0,90" fill="#253C78" stroke="#20233A" stroke-width="2"/>
+          <polygon points="0,0 90,0 45,45" fill="#249FA0" stroke="#20233A" stroke-width="2"/>
+          <polygon points="90,0 90,90 45,45" fill="#F4C85C" stroke="#20233A" stroke-width="2"/>
+          <polygon points="0,90 90,90 45,45" fill="#F6A9BD" stroke="#20233A" stroke-width="2"/>
+          <circle cx="45" cy="45" r="10" fill="#FFFFFF" stroke="#20233A" stroke-width="2"/>
+        </svg>
+        <div class="ludo-goal__counts">
+          <span style="position:absolute;left:10%;top:50%;transform:translateY(-50%);color:#FFFFFF;">${goalCounts[0] || ''}</span>
+          <span style="position:absolute;top:10%;left:50%;transform:translateX(-50%);color:#FFFFFF;">${goalCounts[1] || ''}</span>
+          <span style="position:absolute;right:10%;top:50%;transform:translateY(-50%);color:#20233A;">${goalCounts[2] || ''}</span>
+          <span style="position:absolute;bottom:10%;left:50%;transform:translateX(-50%);color:#20233A;">${goalCounts[3] || ''}</span>
+        </div>
+      </div>
+    `;
+
+    // 3. Map active track + home-lane tokens onto their 72 grid cells
+    const cellTokens = new Map();
+    state.players.forEach((p, pIdx) => {
+      p.tokens.forEach((prog, tIdx) => {
+        const coord = getTrackCoord(pIdx, prog);
+        if (!coord) return;
+        const key = `${coord[0]}-${coord[1]}`;
+        if (!cellTokens.has(key)) cellTokens.set(key, []);
+        cellTokens.get(key).push({ pIdx, tIdx, prog });
+      });
+    });
+
+    const trackCellsHtml = [];
+    for (let r = 0; r < 15; r += 1) {
+      for (let c = 0; c < 15; c += 1) {
+        const inTopLeft = r < 6 && c < 6;
+        const inTopRight = r < 6 && c > 8;
+        const inBotRight = r > 8 && c > 8;
+        const inBotLeft = r > 8 && c < 6;
+        const inCenter = r >= 6 && r <= 8 && c >= 6 && c <= 8;
+        if (inTopLeft || inTopRight || inBotRight || inBotLeft || inCenter) continue;
+
+        const key = `${r}-${c}`;
+        const tokensHere = cellTokens.get(key) || [];
+        const isSafeStar = MAIN_TRACK.some(([tr, tc], idx) => tr === r && tc === c && SAFE_INDICES.has(idx));
+
+        let inner = isSafeStar && tokensHere.length === 0 ? STAR_ICON_SVG : '';
+        if (tokensHere.length > 0) {
+          const topTok = tokensHere.find((t) => isTokenMovable(t.pIdx, t.tIdx)) || tokensHere[0];
+          const cfg = PLAYER_CONFIGS[topTok.pIdx];
+          const movable = isTokenMovable(topTok.pIdx, topTok.tIdx);
+
+          inner = `
+            <button
+              type="button"
+              class="ludo-token ludo-token--${cfg.key} ${movable ? 'is-selectable' : ''}"
+              ${movable ? `data-ludo-token="${topTok.tIdx}"` : 'disabled'}
+              aria-label="${cfg.label} token ${topTok.tIdx + 1}"
+            >${tokensHere.length > 1 ? `×${tokensHere.length}` : topTok.tIdx + 1}</button>
+          `;
+        }
+
+        trackCellsHtml.push(`
+          <div
+            class="ludo-cell"
+            style="grid-column:${c + 1};grid-row:${r + 1};${renderTrackCellStyle(r, c)}"
+          >${inner}</div>
+        `);
+      }
+    }
+
+    const pips = new Set(DICE_PIPS[state.diceValue] || [4]);
+    const diceHtml = Array.from({ length: 9 }, (_, i) =>
+      pips.has(i) ? '<span class="dice-pip"></span>' : '<span></span>'
+    ).join('');
+
+    const playerChipsHtml = state.players.map((p, idx) => {
+      const cfg = PLAYER_CONFIGS[idx];
+      const homeCount = p.tokens.filter((t) => t === 56).length;
+      const isActive = state.turnIndex === idx;
+      return `
+        <div class="ludo-player-chip ${isActive ? 'is-turn' : ''}">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            ${getAvatarSvg(p.avatarId, 'avatar--sm')}
+            <strong style="font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name)}</strong>
+            <span style="font-size:0.75rem;color:var(--ink-secondary);flex-shrink:0;">(${cfg.label})</span>
+          </div>
+          <span class="badge badge--neutral tabular-nums" style="padding:3px 8px;font-size:0.72rem;flex-shrink:0;">${homeCount}/4 Home</span>
+        </div>
+      `;
+    }).join('');
+
+    const humanTurnRoll = state.turnIndex === 0 && state.phase === 'roll';
+    const humanChoosing = state.turnIndex === 0 && state.phase === 'move';
+    const showWaitingDie = humanTurnRoll && !state.rolledThisTurn;
+
+    const quickChoicesHtml = humanChoosing
+      ? `
+        <div style="display:flex;flex-wrap:wrap;gap:8px;width:100%;">
+          ${state.eligibleTokens.map((tIdx) => {
+            const prog = state.players[0].tokens[tIdx];
+            const label = prog === -1 ? `Deploy #${tIdx + 1}` : `Move #${tIdx + 1} (+${state.diceValue})`;
+            return `
+              <button type="button" class="btn btn--highlight btn--sm" data-ludo-token="${tIdx}" style="flex:1 1 45%;">
+                ${escapeHtml(label)}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `
+      : '';
+
+    container.innerHTML = `
+      <div class="arena-split arena-split--ludo">
+        <div>
+          <div class="ludo-board-grid" role="grid" aria-label="15 by 15 Ludo board">
+            ${yardsHtml}
+            ${goalHtml}
+            ${trackCellsHtml.join('')}
+          </div>
+        </div>
+
+        <aside class="arena-panel">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
+            <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+              <span class="eyebrow">Active Turn</span>
+              <span class="badge ${state.turnIndex === 0 ? 'badge--navy' : 'badge--neutral'}">${escapeHtml(state.players[state.turnIndex].name)}</span>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:14px;width:100%;">
+              <button
+                type="button"
+                id="ludo-dice-face-btn"
+                class="dice-face ${humanTurnRoll ? 'is-clickable' : ''} ${showWaitingDie ? 'is-waiting' : ''}"
+                ${humanTurnRoll ? '' : 'disabled'}
+                aria-label="Dice showing ${state.diceValue}. ${humanTurnRoll ? 'Click to roll dice' : ''}"
+              >${diceHtml}</button>
+
+              <div style="flex:1;text-align:left;display:flex;flex-direction:column;gap:8px;">
+                <p style="font-size:0.875rem;font-weight:700;color:var(--ink-primary);line-height:1.35;">
+                  ${escapeHtml(state.logText)}
+                </p>
+                <button type="button" class="btn btn--primary btn--full" id="ludo-roll-btn" ${humanTurnRoll ? '' : 'disabled'}>
+                  <span>${humanTurnRoll ? 'Roll Dice' : humanChoosing ? 'Pick Token' : state.phase === 'animating' ? 'Moving...' : 'Opponent Turn...'}</span>
+                </button>
+              </div>
+            </div>
+
+            ${quickChoicesHtml}
+          </div>
+
+          <div style="padding-top:12px;border-top:1.5px solid var(--border-crisp);">
+            <p class="eyebrow" style="margin-bottom:8px;">Players (Home Goal)</p>
+            <div class="ludo-players-grid">
+              ${playerChipsHtml}
+            </div>
+          </div>
+
+          <button type="button" class="btn btn--secondary btn--sm btn--full" id="ludo-restart-btn">
+            ${iconSvg('refresh', 14)}<span>Restart Ludo</span>
+          </button>
+        </aside>
+      </div>
+    `;
+
+    container.querySelector('#ludo-roll-btn')?.addEventListener('click', rollDice);
+    container.querySelector('#ludo-dice-face-btn')?.addEventListener('click', rollDice);
+    container.querySelector('#ludo-restart-btn')?.addEventListener('click', initMatch);
+    container.querySelectorAll('[data-ludo-token]').forEach((btn) => {
+      btn.addEventListener('click', () => moveToken(Number(btn.getAttribute('data-ludo-token'))));
+    });
+  };
+
+  initMatch();
+  document.addEventListener('keydown', handleKeydown);
+
+  return () => {
+    clearTimers();
+    document.removeEventListener('keydown', handleKeydown);
+  };
+}

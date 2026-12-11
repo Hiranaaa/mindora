@@ -1,0 +1,185 @@
+import { getEmptyStateSvg } from '../components/game-art.js';
+import { renderGameCard } from '../components/game-card.js';
+import { CATEGORIES, GAMES_CATALOG } from '../utils/constants.js';
+import { escapeHtml, iconSvg } from '../utils/helpers.js';
+
+export function renderGamesPage({ queryParams } = {}) {
+  const initialCategory = queryParams?.get('category') || 'all';
+  const state = {
+    search: queryParams?.get('q') || '',
+    category: CATEGORIES.some((c) => c.id === initialCategory) ? initialCategory : 'all',
+    difficulty: 'all',
+    mode: 'all'
+  };
+
+  const countByCategory = (catId) => {
+    if (catId === 'all') return GAMES_CATALOG.length;
+    return GAMES_CATALOG.filter((g) => g.category === catId).length;
+  };
+
+  const pillsHtml = CATEGORIES.map((cat) => {
+    const active = state.category === cat.id;
+    return `
+      <button
+        type="button"
+        class="filter-pill ${active ? 'is-active' : ''}"
+        data-category-pill="${escapeHtml(cat.id)}"
+        aria-pressed="${active ? 'true' : 'false'}"
+      >
+        <span>${escapeHtml(cat.label)}</span>
+        <span class="filter-pill__count">(${countByCategory(cat.id)})</span>
+      </button>
+    `;
+  }).join('');
+
+  const html = `
+    <section aria-labelledby="library-heading">
+      <div class="section-header" style="margin-bottom:var(--space-6);">
+        <div class="section-header__copy">
+          <span class="eyebrow">Complete Game Catalog</span>
+          <h1 id="library-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.5rem);">Games Library</h1>
+          <p class="section-subtitle">
+            Browse 21 board, card, logic, brain training, and multiplayer titles. Every game launches immediately without an account.
+          </p>
+        </div>
+        <span class="badge badge--navy tabular-nums" id="library-count-badge">${GAMES_CATALOG.length} Titles</span>
+      </div>
+
+      <div class="library-toolbar">
+        <div class="library-toolbar__top">
+          <div class="search-box">
+            <span class="search-box__icon">${iconSvg('search', 18)}</span>
+            <label for="library-search" class="sr-only">Search games</label>
+            <input
+              id="library-search"
+              type="search"
+              class="input-control"
+              placeholder="Search games (e.g. Sudoku, Chess, UNO 2v2)..."
+              value="${escapeHtml(state.search)}"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="filter-difficulty" class="sr-only">Filter by difficulty</label>
+            <select id="filter-difficulty" class="select-control">
+              <option value="all">Difficulty: All</option>
+              <option value="Easy">Easy</option>
+              <option value="Medium">Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="filter-mode" class="sr-only">Filter by mode</label>
+            <select id="filter-mode" class="select-control">
+              <option value="all">Mode: All</option>
+              <option value="Solo">Solo</option>
+              <option value="Multiplayer">Multiplayer</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-pills filter-pills--scroll" role="group" aria-label="Game categories">
+          ${pillsHtml}
+        </div>
+      </div>
+
+      <div id="library-results-container"></div>
+    </section>
+  `;
+
+  return {
+    html,
+    onMount(container) {
+      const resultsEl = container.querySelector('#library-results-container');
+      const countBadge = container.querySelector('#library-count-badge');
+      const searchInput = container.querySelector('#library-search');
+      const diffSelect = container.querySelector('#filter-difficulty');
+      const modeSelect = container.querySelector('#filter-mode');
+      const pillBtns = container.querySelectorAll('[data-category-pill]');
+
+      const renderFiltered = () => {
+        const q = state.search.trim().toLowerCase();
+        const filtered = GAMES_CATALOG.filter((game) => {
+          if (state.category !== 'all' && game.category !== state.category) return false;
+          if (state.difficulty !== 'all' && game.difficulty !== state.difficulty) return false;
+          if (state.mode !== 'all' && !game.modes.includes(state.mode)) return false;
+          if (q) {
+            const hay = `${game.title} ${game.description} ${game.category} ${game.modeBadge}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (countBadge) {
+          countBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'Title' : 'Titles'}`;
+        }
+
+        if (!resultsEl) return;
+
+        if (filtered.length === 0) {
+          resultsEl.innerHTML = `
+            <div class="empty-state">
+              ${getEmptyStateSvg()}
+              <h2 class="card-h3">No games match "${escapeHtml(state.search || state.difficulty)}"</h2>
+              <p class="empty-state__desc">
+                Try clearing one of your active filters or searching by mechanic such as "sudoku", "chess", or "card".
+              </p>
+              <button type="button" class="btn btn--primary" id="library-reset-filters">
+                ${iconSvg('refresh', 16)}
+                <span>Reset All Filters</span>
+              </button>
+            </div>
+          `;
+          resultsEl.querySelector('#library-reset-filters')?.addEventListener('click', () => {
+            state.search = '';
+            state.category = 'all';
+            state.difficulty = 'all';
+            state.mode = 'all';
+            if (searchInput) searchInput.value = '';
+            if (diffSelect) diffSelect.value = 'all';
+            if (modeSelect) modeSelect.value = 'all';
+            pillBtns.forEach((p) => {
+              const isAll = p.getAttribute('data-category-pill') === 'all';
+              p.classList.toggle('is-active', isAll);
+              p.setAttribute('aria-pressed', isAll ? 'true' : 'false');
+            });
+            renderFiltered();
+          });
+          return;
+        }
+
+        resultsEl.innerHTML = `<div class="grid-games">${filtered.map((g) => renderGameCard(g)).join('')}</div>`;
+      };
+
+      searchInput?.addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderFiltered();
+      });
+
+      diffSelect?.addEventListener('change', (e) => {
+        state.difficulty = e.target.value;
+        renderFiltered();
+      });
+
+      modeSelect?.addEventListener('change', (e) => {
+        state.mode = e.target.value;
+        renderFiltered();
+      });
+
+      pillBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.category = btn.getAttribute('data-category-pill') || 'all';
+          pillBtns.forEach((p) => {
+            const active = p === btn;
+            p.classList.toggle('is-active', active);
+            p.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          renderFiltered();
+        });
+      });
+
+      renderFiltered();
+    }
+  };
+}

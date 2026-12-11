@@ -1,0 +1,15 @@
+{
+  "name": "mindora",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MINDORA — Tactile Editorial Multiplayer Brain & Gaming Platform",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

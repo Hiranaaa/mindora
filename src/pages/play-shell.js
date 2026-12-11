@@ -1,0 +1,175 @@
+import { openConfirmModal, openGameRulesModal } from '../components/modal.js';
+import { mountChessGame } from '../games/chess/chess.js';
+import { mountLudoGame } from '../games/ludo/ludo.js';
+import { mountMathChallenge } from '../games/math/math.js';
+import { mountCheckers, mountConnectFour, mountTicTacToe } from '../games/memory/board-classics.js';
+import {
+  mountAttentionChallenge,
+  mountQuestionSeries,
+  mountReactionTest,
+  mountSpotDifference,
+  mountVisualSearch,
+  mountWordScramble
+} from '../games/memory/brain-drills.js';
+import { mountMemoryGame } from '../games/memory/memory.js';
+import { mountTypingRace } from '../games/typing/typing.js';
+import { mountQuizBattle } from '../games/quiz/quiz.js';
+import { mountSudokuGame } from '../games/sudoku/sudoku.js';
+import { mountUnoGame } from '../games/uno/uno.js';
+import { getSettings } from '../services/storage.js';
+import { getGameById } from '../utils/constants.js';
+import { escapeHtml, formatTime, iconSvg } from '../utils/helpers.js';
+import { navigateTo } from '../utils/router.js';
+
+function resolveGameMounter(slug) {
+  switch (slug) {
+    case 'chess':
+      return mountChessGame;
+    case 'uno-2v2':
+      return (el, opts) => mountUnoGame(el, { ...opts, teamMode: true });
+    case 'uno':
+      return (el, opts) => mountUnoGame(el, { ...opts, teamMode: false });
+    case 'sudoku':
+      return mountSudokuGame;
+    case 'ludo':
+      return mountLudoGame;
+    case 'math-challenge':
+      return mountMathChallenge;
+    case 'quiz-battle':
+      return mountQuizBattle;
+    case 'memory-match':
+      return (el, opts) => mountMemoryGame(el, { ...opts, isBattle: false });
+    case 'memory-battle':
+      return (el, opts) => mountMemoryGame(el, { ...opts, isBattle: true });
+    case 'typing-race':
+      return mountTypingRace;
+    case 'tic-tac-toe':
+      return mountTicTacToe;
+    case 'connect-four':
+      return mountConnectFour;
+    case 'checkers':
+      return mountCheckers;
+    case 'reaction-test':
+      return mountReactionTest;
+    case 'attention-challenge':
+      return mountAttentionChallenge;
+    case 'visual-search':
+      return mountVisualSearch;
+    case 'number-sequence':
+    case 'iq-logic':
+    case 'shape-rotation':
+      return mountQuestionSeries;
+    case 'word-scramble':
+      return mountWordScramble;
+    case 'spot-difference':
+      return mountSpotDifference;
+    default:
+      return null;
+  }
+}
+
+export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate } = {}) {
+  const slug = routeParams?.slug || 'sudoku';
+  const game = getGameById(slug);
+  const roomCode = queryParams?.get('room');
+  const isDaily = queryParams?.get('daily') === '1';
+
+  if (!game) {
+    return {
+      isPlayShell: false,
+      html: `
+        <div class="error-state">
+          <h1 class="section-h2">Game "${escapeHtml(slug)}" Not Found</h1>
+          <p class="error-state__desc">This game identifier is not in the MINDORA catalog.</p>
+          <a href="#/games" class="btn btn--primary">Browse Games Library</a>
+        </div>
+      `
+    };
+  }
+
+  const modeLabel = roomCode ? `Room ${roomCode}` : isDaily ? 'Daily Challenge' : game.modeBadge;
+
+  const html = `
+    <header class="play-topbar">
+      <div class="container play-topbar__inner">
+        <div class="play-topbar__left">
+          <button type="button" class="btn btn--ghost btn--sm play-topbar__back" id="play-back-btn" aria-label="Back to hub">
+            ${iconSvg('arrowLeft', 18)}
+            <span class="play-topbar__back-text">Back</span>
+          </button>
+          <span class="play-topbar__title">${escapeHtml(game.title)}</span>
+          <span class="badge badge--navy badge--tech play-topbar__badge">${escapeHtml(modeLabel)}</span>
+        </div>
+
+        <div class="play-topbar__right">
+          <span class="timer-badge" id="play-shell-timer">${iconSvg('clock', 15)} <span id="play-timer-text">00:00</span></span>
+          <button type="button" class="btn btn--ghost btn--icon" id="play-rules-btn" aria-label="How to play ${escapeHtml(game.title)}">
+            ${iconSvg('help', 18)}
+          </button>
+          <a href="#/settings" class="btn btn--ghost btn--icon" aria-label="Settings">
+            ${iconSvg('settings', 18)}
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="play-stage">
+      <div class="container" id="game-mount-root"></div>
+    </main>
+  `;
+
+  return {
+    isPlayShell: true,
+    html,
+    onMount(container) {
+      let seconds = 0;
+      const timerEl = container.querySelector('#play-timer-text');
+      const interval = window.setInterval(() => {
+        seconds += 1;
+        if (timerEl) timerEl.textContent = formatTime(seconds);
+      }, 1000);
+
+      const exitTarget = roomCode
+        ? `/multiplayer/lobby/${roomCode}`
+        : game.category === 'brain'
+          ? '/brain-training'
+          : '/games';
+
+      container.querySelector('#play-back-btn')?.addEventListener('click', () => {
+        const settings = getSettings();
+        if (settings.confirmExit && seconds > 4) {
+          openConfirmModal({
+            title: `Leave ${game.title}?`,
+            message: 'Return to the hub? Unfinished match progress in this arena will be discarded.',
+            confirmLabel: 'Leave Game',
+            danger: true,
+            onConfirm: () => navigateTo(exitTarget)
+          });
+        } else {
+          navigateTo(exitTarget);
+        }
+      });
+
+      container.querySelector('#play-rules-btn')?.addEventListener('click', () => openGameRulesModal(game));
+
+      const mountRoot = container.querySelector('#game-mount-root');
+      const mounter = resolveGameMounter(slug);
+      let cleanupGame = null;
+      if (mountRoot && mounter) {
+        cleanupGame = mounter(mountRoot, {
+          game,
+          isDaily,
+          roomCode,
+          onFinish: () => {
+            if (typeof onProgressUpdate === 'function') onProgressUpdate();
+          }
+        });
+      }
+
+      return () => {
+        window.clearInterval(interval);
+        if (typeof cleanupGame === 'function') cleanupGame();
+      };
+    }
+  };
+}

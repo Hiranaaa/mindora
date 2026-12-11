@@ -1,0 +1,102 @@
+:root {
+  /* ==========================================================================
+     MINDORA DESIGN TOKENS — 80 / 15 / 5 PROPORTION DISCIPLINE
+     ========================================================================== */
+
+  /* 80% Canvas & Neutral Surfaces */
+  --bg-canvas: #F7F8FC;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EEF1F7;
+  --border-crisp: #E2E6F0;
+  --border-hover: #C5CCE0;
+
+  /* 15% Ink & Brand Anchor */
+  --ink-primary: #20233A;
+  --ink-secondary: #646980;
+  --ink-muted: #767C94;
+  --brand-navy: #253C78;
+  --brand-navy-hover: #1E3163;
+  --brand-navy-lip: #182954;
+  --brand-navy-soft: #EBF0FA;
+
+  /* 5% Surgical Category Accents (max 2 accents per card/component) */
+  --accent-purple: #7255D9;
+  --accent-purple-soft: #F1EDFC;
+  --accent-teal: #249FA0;
+  --accent-teal-fill: #31BFC0;
+  --accent-teal-text: #167273;
+  --accent-teal-soft: #E8F8F8;
+  --accent-yellow: #F4C85C;
+  --accent-yellow-lip: #C79A2B;
+  --accent-yellow-soft: #FEF7E4;
+  --accent-pink: #F6A9BD;
+  --accent-pink-text: #9E3B56;
+  --accent-pink-soft: #FDF0F4;
+
+  /* Semantic Feedback */
+  --status-success: #187958;
+  --status-success-soft: #E9F7F1;
+  --status-warning: #9F6412;
+  --status-warning-soft: #FEF7E4;
+  --status-danger: #C93B48;
+  --status-danger-hover: #B12F3B;
+  --status-danger-lip: #962630;
+  --status-danger-soft: #FDECEE;
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Spatial Scale (4px / 8px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* Crisp Tactile Elevation (No blurry clouds) */
+  --shadow-crisp: 0 2px 0 rgba(32, 35, 58, 0.05);
+  --shadow-subtle: 0 1px 2px rgba(32, 35, 58, 0.06);
+  --shadow-card-hover: 0 3px 0 rgba(32, 35, 58, 0.06);
+
+  /* Motion */
+  --ease-tactile: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 180ms;
+
+  /* Layout Dimensions */
+  --container-max: 1280px;
+  --navbar-height: 72px;
+  --playbar-height: 56px;
+  --bottom-nav-height: 64px;
+}
+
+/* Optional High-Contrast Mode for Accessibility & Board Visibility */
+[data-contrast="high"] {
+  --bg-canvas: #F2F4FA;
+  --border-crisp: #AAB2C8;
+  --border-hover: #646980;
+  --ink-secondary: #43485E;
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
