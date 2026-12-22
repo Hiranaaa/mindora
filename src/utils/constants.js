@@ -208,7 +208,7 @@ export const GAMES_CATALOG = [
     description: 'Deduce arithmetic, geometric, and alternating rules to complete number series.',
     rules: [
       'Analyze the progression spacing between consecutive numbers.',
-      'Select the missing term before your accuracy streak resets.'
+      'You have 3 chances — keep mistakes below 3 to complete the sequence set.'
     ],
     xpBase: 50,
     route: '#/play/number-sequence'
@@ -227,7 +227,7 @@ export const GAMES_CATALOG = [
     description: 'Unscramble shuffled letter tiles into sharp vocabulary answers under time.',
     rules: [
       'Inspect the scrambled letter tiles and hint category.',
-      'Type or tap letters to lock the target word and build round streaks.'
+      'Type the unscrambled word — you have 3 chances across all rounds.'
     ],
     xpBase: 45,
     route: '#/play/word-scramble'
@@ -246,7 +246,7 @@ export const GAMES_CATALOG = [
     description: 'Mentally rotate compound geometric silhouettes to spot the exact congruent match.',
     rules: [
       'Compare the reference polygon against four candidate orientations.',
-      'Filter out mirrored decoys and pick the true rotated match.'
+      'Keep mistakes below 3 while filtering out mirrored decoys.'
     ],
     xpBase: 55,
     route: '#/play/shape-rotation'
@@ -265,7 +265,7 @@ export const GAMES_CATALOG = [
     description: 'Compare twin geometric boards and pinpoint subtle structural discrepancies.',
     rules: [
       'Scan both side-by-side grid compositions for altered shapes or positions.',
-      'Tap every discrepancy on the right board to clear the round.'
+      'Tap the differing tile on the right board — you have up to 3 chances.'
     ],
     xpBase: 45,
     route: '#/play/spot-difference'
@@ -285,7 +285,7 @@ export const GAMES_CATALOG = [
     rules: [
       'Solve rapid addition, subtraction, multiplication, and mixed equations in 60 seconds.',
       'Use mouse/touch or keyboard keys 1-4 for rapid-fire selection.',
-      'Consecutive accurate answers boost your streak multiplier.'
+      'Keep mistakes below 3 and stack streaks to maximize your score.'
     ],
     xpBase: 60,
     route: '#/play/math-challenge'
@@ -303,7 +303,7 @@ export const GAMES_CATALOG = [
     multiPick: false,
     description: 'Matrix reasoning and deductive pattern puzzles designed for structured thinking.',
     rules: [
-      'Complete 10 progressive visual and verbal logic questions.',
+      'Complete progressive visual and verbal logic questions with fewer than 3 mistakes.',
       'For cognitive training and entertainment — not a clinical psychometric test.'
     ],
     xpBase: 70,
@@ -342,7 +342,7 @@ export const GAMES_CATALOG = [
     description: 'Isolate the single target glyph hidden inside dense geometric symbol fields.',
     rules: [
       'Inspect the target shape shown above the symbol matrix.',
-      'Click the unique matching glyph as quickly as possible across escalating grids.'
+      'Click the unique matching glyph — keep mistakes below 3 across all 6 rounds.'
     ],
     xpBase: 50,
     route: '#/play/visual-search'
@@ -360,8 +360,8 @@ export const GAMES_CATALOG = [
     multiPick: false,
     description: 'Stroop color-word interference drill testing selective executive control.',
     rules: [
-      'Match the INK color (not the written word) or follow the active rule prompt.',
-      'Stay accurate under rapid pacing to build cognitive control.'
+      'Match the INK color (not the written word) across 10 rapid rounds.',
+      'Stay accurate and keep mistakes below 3 to complete the drill.'
     ],
     xpBase: 55,
     route: '#/play/attention-challenge'
@@ -380,7 +380,7 @@ export const GAMES_CATALOG = [
     description: 'Measure millisecond visual reflex across 5 precision trials.',
     rules: [
       'Wait calmly while the panel holds steady navy, then tap the instant it turns teal.',
-      'Early taps before the signal reset the current trial.'
+      'You have 3 chances if you tap early — 3 false starts end the run.'
     ],
     xpBase: 40,
     route: '#/play/reaction-test'

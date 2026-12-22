@@ -97,10 +97,12 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
       bestStreak: 0,
       correct: 0,
       total: 0,
+      mistakes: 0,
+      maxMistakes: 3,
       questionIndex: 1,
       current: createEquation(difficulty),
       lockedChoice: null,
-      status: 'playing'
+      status: 'playing' // playing | won | lost
     };
 
     interval = window.setInterval(() => {
@@ -108,7 +110,7 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
       state.timeLeft -= 1;
       if (state.timeLeft <= 0) {
         state.timeLeft = 0;
-        finishSprint();
+        finishSprint('won');
         return;
       }
       const timerEl = container.querySelector('#math-time-val');
@@ -124,23 +126,27 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
     render();
   };
 
-  const finishSprint = () => {
+  const finishSprint = (outcome = 'won') => {
     clearTimers();
-    state.status = 'done';
+    state.status = outcome;
+    const isLoss = outcome === 'lost';
     const accuracy = state.total > 0 ? Math.round((state.correct / state.total) * 100) : 0;
-    const xpEarned = Math.max(25, Math.min(130, Math.round(state.score / 18) + (isDaily ? 40 : 15)));
-    playTone('win');
+    const xpEarned = isLoss
+      ? 15
+      : Math.max(25, Math.min(130, Math.round(state.score / 18) + (isDaily ? 40 : 15)));
+
+    playTone(isLoss ? 'error' : 'win');
 
     const summary = recordCompletedGame({
       gameId: 'math-challenge',
       gameTitle: game.title,
       category: game.category,
       mode: isDaily ? 'Daily Sprint' : `Sprint (${state.difficulty})`,
-      result: state.score >= 300 ? 'win' : 'complete',
+      result: isLoss ? 'loss' : (state.score >= 300 ? 'win' : 'complete'),
       score: state.score,
       accuracy,
       xpEarned,
-      durationSec: state.duration - state.timeLeft,
+      durationSec: Math.max(1, state.duration - state.timeLeft),
       isDaily
     });
     summary.newlyUnlocked.forEach((ach) => {
@@ -168,6 +174,7 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
       playTone('success');
     } else {
       state.streak = 0;
+      state.mistakes += 1;
       playTone('error');
     }
 
@@ -175,10 +182,14 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
     flashTimeout = window.setTimeout(() => {
       if (!state || state.status !== 'playing') return;
       state.lockedChoice = null;
+      if (state.mistakes >= state.maxMistakes) {
+        finishSprint('lost');
+        return;
+      }
       state.questionIndex += 1;
       state.current = createEquation(state.difficulty);
       render();
-    }, 240);
+    }, 260);
   };
 
   const handleKeydown = (e) => {
@@ -192,19 +203,21 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
   const render = () => {
     const accuracy = state.total > 0 ? Math.round((state.correct / state.total) * 100) : 100;
 
-    if (state.status === 'done') {
+    if (state.status !== 'playing') {
+      const won = state.status === 'won';
       container.innerHTML = `
         <div class="bento-card" style="max-width:580px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
-          ${getTrophyIllustrationSvg()}
-          <span class="badge badge--purple">SPRINT COMPLETE</span>
-          <h1 class="section-h2">Score: <span class="tabular-nums">${formatNumber(state.score)}</span></h1>
+          ${won ? getTrophyIllustrationSvg() : ''}
+          <span class="badge ${won ? 'badge--purple' : 'badge--danger'}">${won ? 'SPRINT COMPLETE' : 'TOO MANY MISTAKES'}</span>
+          <h1 class="section-h2">${won ? `Score: <span class="tabular-nums">${formatNumber(state.score)}</span>` : 'Out of Chances'}</h1>
+          ${!won ? `<p style="color:var(--ink-secondary);">Reached ${state.mistakes}/${state.maxMistakes} mistakes during the 60s sprint (Score: ${formatNumber(state.score)}).</p>` : ''}
           <div class="grid-cards-3" style="width:100%;gap:12px;">
             <div class="stat-card"><span class="stat-card__label">Correct</span><span class="stat-card__value">${state.correct}/${state.total}</span></div>
             <div class="stat-card"><span class="stat-card__label">Accuracy</span><span class="stat-card__value">${accuracy}%</span></div>
             <div class="stat-card"><span class="stat-card__label">Best Streak</span><span class="stat-card__value">x${state.bestStreak}</span></div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
-            <button type="button" class="btn btn--primary" id="math-replay">${iconSvg('refresh', 16)}<span>Run Another 60s</span></button>
+            <button type="button" class="btn btn--primary" id="math-replay">${iconSvg('refresh', 16)}<span>${won ? 'Run Another 60s' : 'Try Again'}</span></button>
             <a href="#/brain-training" class="btn btn--secondary">Back to Brain Hub</a>
           </div>
         </div>
@@ -226,10 +239,10 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
               </button>
             `).join('')}
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <span class="badge badge--navy tabular-nums">Score: ${formatNumber(state.score)}</span>
             <span class="badge badge--yellow tabular-nums">Streak: x${state.streak}</span>
-            <span class="badge badge--neutral tabular-nums">Acc: ${accuracy}%</span>
+            <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums">Mistakes: ${state.mistakes}/${state.maxMistakes}</span>
             <span class="timer-badge" id="math-time-val">${formatTime(state.timeLeft)}</span>
           </div>
         </div>
@@ -251,7 +264,7 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
               else if (idx === state.lockedChoice) stateCls = 'is-wrong';
             }
             return `
-              <button type="button" class="answer-tile ${stateCls}" data-math-opt="${idx}">
+              <button type="button" class="answer-tile ${stateCls}" data-math-opt="${idx}" ${state.lockedChoice !== null ? 'disabled' : ''}>
                 <span class="keycap-hint">${idx + 1}</span>
                 <span class="tabular-nums" style="flex:1;text-align:center;font-size:1.5rem;">${opt}</span>
               </button>
