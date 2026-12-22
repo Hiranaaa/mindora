@@ -55,17 +55,17 @@ export function renderNavbar({ activeRoute = '/', profile } = {}) {
             ${iconSvg('trophy', 20)}
           </a>
 
-          <a href="#/profile" class="guest-pill" aria-label="Guest profile: ${escapeHtml(username)}">
+          <a href="#/profile" class="guest-pill" aria-label="Player profile: ${escapeHtml(username)}">
             ${getAvatarSvg(avatarId, 'avatar--sm')}
             <span class="guest-pill__meta">
               <span class="guest-pill__name">${escapeHtml(username)}</span>
-              <span class="guest-pill__level">Lv.${level} Guest</span>
+              <span class="guest-pill__level">Lv.${level} · Local</span>
             </span>
           </a>
 
           <a
             href="#/settings"
-            class="btn btn--ghost btn--icon desktop-only-header-action"
+            class="btn btn--ghost btn--icon"
             aria-label="Settings"
             title="Settings"
           >
@@ -82,14 +82,15 @@ export function renderFooter() {
     <footer class="site-footer">
       <div class="container site-footer__inner">
         <div class="site-footer__brand">
-          <strong style="font-family:var(--font-display);font-size:1rem;">MINDORA</strong>
-          <p class="site-footer__tagline">Play Smart. Think Fast. Connect Together. Guest-first local storage mode.</p>
+          <strong style="font-family:var(--font-display);font-size:1rem;">MINDORA &bull; &copy; 2026</strong>
+          <p class="site-footer__tagline">21 browser board, card, and brain games &bull; No account, ads, or trackers &bull; Progress saved on your device.</p>
         </div>
         <nav class="site-footer__links" aria-label="Footer Navigation">
           <a href="#/about" class="site-footer__link">About</a>
           <a href="#/help" class="site-footer__link">Help Center</a>
           <a href="#/privacy" class="site-footer__link">Privacy Policy</a>
           <a href="#/terms" class="site-footer__link">Terms</a>
+          <a href="#/settings" class="site-footer__link">Settings</a>
         </nav>
       </div>
     </footer>

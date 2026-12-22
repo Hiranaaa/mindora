@@ -52,15 +52,22 @@ export function renderMultiplayerHubPage() {
 
   const html = `
     <section aria-labelledby="multi-hub-heading">
-      <div class="section-header" style="margin-bottom:var(--space-6);flex-wrap:wrap;">
+      <div class="section-header" style="margin-bottom:var(--space-5);flex-wrap:wrap;">
         <div class="section-header__copy">
-          <span class="eyebrow">Play Together</span>
+          <span class="eyebrow">Tabletop &amp; Arena</span>
           <h1 id="multi-hub-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.5rem);">Multiplayer Hub</h1>
           <p class="section-subtitle">
-            Queue for quick online opponents, open a private friend room, or enter a 6-character code immediately.
+            Jump into team and arena matches right away against smart AI opponents, or practice custom table setups on this device.
           </p>
         </div>
         <span class="badge badge--teal">${escapeHtml(statusLabel)}</span>
+      </div>
+
+      <div class="notice-banner" style="margin-bottom:var(--space-6);">
+        <span class="notice-banner__icon">${iconSvg('info', 18)}</span>
+        <p>
+          <strong>Practice Mode Active:</strong> All tables below currently match you with local AI opponents so you can play immediately with zero wait. Real-time online rooms across separate devices are coming in a future update.
+        </p>
       </div>
 
       <div id="matchmaking-banner" class="bento-card" style="display:none;margin-bottom:var(--space-6);border-color:var(--accent-teal);">
@@ -77,10 +84,10 @@ export function renderMultiplayerHubPage() {
       <div class="multi-pillars">
         <article class="pillar-card">
           <div style="display:flex;flex-direction:column;gap:12px;">
-            <span class="eyebrow" style="color:var(--accent-teal-text);">01 / Play Online</span>
+            <span class="eyebrow" style="color:var(--accent-teal-text);">01 / Instant Match</span>
             <h2 class="card-h3">Quick Match</h2>
             <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Auto-pair into open public tables with simulated online players ready in seconds.
+              Jump straight into a table filled with smart AI opponents ready to play in seconds.
             </p>
             <div class="field-group">
               <label for="quick-match-game" class="field-label">Choose Game</label>
@@ -97,24 +104,24 @@ export function renderMultiplayerHubPage() {
 
         <article class="pillar-card">
           <div style="display:flex;flex-direction:column;gap:12px;">
-            <span class="eyebrow">02 / Play with Friends</span>
-            <h2 class="card-h3">Create Private Room</h2>
+            <span class="eyebrow">02 / Custom Table</span>
+            <h2 class="card-h3">Create Practice Room</h2>
             <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Select your board or card game, pick seat count and turn limit, and share a 6-character invite code.
+              Choose your game, seat count, and turn timer to set up a custom local match table.
             </p>
           </div>
           <a href="#/multiplayer/create" class="btn btn--primary btn--full">
-            <span>Configure Private Room</span>
+            <span>Configure Table</span>
             ${iconSvg('arrowRight', 16)}
           </a>
         </article>
 
         <article class="pillar-card">
           <div style="display:flex;flex-direction:column;gap:12px;">
-            <span class="eyebrow">03 / Join Room</span>
-            <h2 class="card-h3">Enter 6-Char Code</h2>
+            <span class="eyebrow">03 / Join Table</span>
+            <h2 class="card-h3">Enter Table Code</h2>
             <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Received an invite code from a friend? Paste it below to enter the lobby immediately.
+              Enter a local table code such as <strong>MND482</strong> or <strong>QUIZ99</strong> to jump right into a lobby.
             </p>
             <form id="hub-join-form" style="display:flex;flex-direction:column;gap:10px;" novalidate>
               <label for="hub-join-input" class="sr-only">Room code</label>
@@ -139,10 +146,10 @@ export function renderMultiplayerHubPage() {
     <section class="section-block--compact" aria-labelledby="public-rooms-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <span class="eyebrow">Live Table Directory</span>
-          <h2 id="public-rooms-heading">Open Simulated Rooms</h2>
+          <span class="eyebrow">Ready-to-Play Directory</span>
+          <h2 id="public-rooms-heading">Open Practice Tables</h2>
         </div>
-        <a href="#/multiplayer/join" class="btn btn--ghost btn--sm">Dedicated Join View</a>
+        <a href="#/multiplayer/join" class="btn btn--ghost btn--sm">Enter Code</a>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         ${publicRowsHtml}
@@ -268,9 +275,9 @@ export function renderCreateRoomPage() {
 
       <div class="section-header" style="margin-bottom:var(--space-6);">
         <div class="section-header__copy">
-          <span class="eyebrow">Private Match Configurator</span>
-          <h1 id="create-room-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.4rem);">Create Private Room</h1>
-          <p class="section-subtitle">Pick a multiplayer game and generate an instant 6-character code to invite friends or test with simulated players.</p>
+          <span class="eyebrow">Custom Match Builder</span>
+          <h1 id="create-room-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.4rem);">Create Practice Table</h1>
+          <p class="section-subtitle">Pick a multiplayer game and customize seat count, turn timer, and AI opponents on this device.</p>
         </div>
       </div>
 
@@ -313,7 +320,7 @@ export function renderCreateRoomPage() {
 
           <label style="display:flex;align-items:center;gap:10px;font-size:0.9rem;font-weight:600;cursor:pointer;">
             <input type="checkbox" id="create-autofill" checked style="width:18px;height:18px;" />
-            <span>Pre-seat 1 simulated friend for instant testing</span>
+            <span>Pre-seat 1 AI opponent for instant start</span>
           </label>
 
           <button type="submit" class="btn btn--primary btn--lg btn--full" style="margin-top:8px;">
@@ -385,7 +392,7 @@ export function renderJoinRoomPage() {
           <span class="eyebrow">Join Room</span>
           <h1 id="join-room-heading" class="section-h2" style="margin-top:6px;">Enter 6-Character Code</h1>
           <p style="color:var(--ink-secondary);margin-top:6px;">
-            Ask the room host for their 6-character code, or try one of the live demo room codes below.
+            Enter a table code created on this device, or pick one of the ready-to-play practice tables below.
           </p>
         </div>
 
@@ -465,7 +472,7 @@ export function renderLobbyPage({ routeParams } = {}) {
       html: `
         <div class="error-state">
           <h1 class="section-h2">Room "${escapeHtml(code)}" Not Found</h1>
-          <p class="error-state__desc">This room code does not exist or has expired from local simulation storage.</p>
+          <p class="error-state__desc">This table code does not exist or is no longer stored on this device.</p>
           <div style="display:flex;gap:12px;">
             <a href="#/multiplayer/join" class="btn btn--primary">Try Another Code</a>
             <a href="#/multiplayer" class="btn btn--secondary">Back to Multiplayer Hub</a>
@@ -496,7 +503,7 @@ export function renderLobbyPage({ routeParams } = {}) {
                 <strong style="font-family:var(--font-display);">${escapeHtml(seat.username)}</strong>
                 ${isMe ? '<span class="badge badge--yellow">You</span>' : ''}
                 ${seat.isHost ? '<span class="badge badge--neutral">Host</span>' : ''}
-                ${seat.isBot ? '<span class="badge badge--neutral badge--tech">Sim Peer</span>' : ''}
+                ${seat.isBot ? '<span class="badge badge--neutral badge--tech">AI Bot</span>' : ''}
                 ${teamBadge}
               </div>
             </div>
@@ -512,7 +519,7 @@ export function renderLobbyPage({ routeParams } = {}) {
           <span style="color:var(--ink-secondary);font-weight:700;">Empty Seat #${i + 1}</span>
           <button type="button" class="btn btn--secondary btn--sm" data-add-bot="true">
             ${iconSvg('plus', 15)}
-            <span>Add Simulated Peer</span>
+            <span>Add AI Bot</span>
           </button>
         </div>
       `);
@@ -531,10 +538,10 @@ export function renderLobbyPage({ routeParams } = {}) {
 
       <div class="room-code-card" style="margin-bottom:var(--space-6);">
         <div>
-          <span class="eyebrow">Room Invite Code</span>
+          <span class="eyebrow">Local Table Code</span>
           <div class="room-code-card__code" id="lobby-code-text">${escapeHtml(room.code)}</div>
           <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">
-            Share this code or fill open seats with simulated players to launch immediately.
+            Practice table on this device — add AI bots below to fill empty seats and start right away.
           </p>
         </div>
         <button type="button" class="btn btn--primary" id="copy-room-code-btn">
@@ -564,8 +571,8 @@ export function renderLobbyPage({ routeParams } = {}) {
               <strong class="tabular-nums">${room.turnTimer}s</strong>
             </div>
             <div style="display:flex;justify-content:space-between;">
-              <span style="color:var(--ink-secondary);">Connection</span>
-              <strong>Local Simulated</strong>
+              <span style="color:var(--ink-secondary);">Mode</span>
+              <strong>Local vs AI Bots</strong>
             </div>
           </div>
 
@@ -601,7 +608,7 @@ export function renderLobbyPage({ routeParams } = {}) {
             showToast({ message: res.error, type: 'warning' });
             return;
           }
-          showToast({ message: 'Simulated player joined the table.', type: 'info' });
+          showToast({ message: 'AI Bot joined the table.', type: 'info' });
           navigateTo(`/multiplayer/lobby/${room.code}`);
         });
       });
@@ -615,7 +622,7 @@ export function renderLobbyPage({ routeParams } = {}) {
         const latestRoom = getRoomByCode(room.code);
         if (latestRoom && latestRoom.players.length < 2) {
           addSimulatedPeerToRoom(room.code);
-          showToast({ message: 'Added 1 simulated opponent to start match.', type: 'info' });
+          showToast({ message: 'Added 1 AI opponent to start match.', type: 'info' });
         }
         const route = game?.route?.replace(/^#/, '') || `/play/${room.gameId}`;
         navigateTo(`${route}?room=${room.code}`);

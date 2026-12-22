@@ -4,7 +4,7 @@ const BOTTOM_ITEMS = [
   { route: '/', label: 'Home', icon: 'home' },
   { route: '/games', label: 'Games', icon: 'gamepad' },
   { route: '/brain-training', label: 'Brain', icon: 'brain' },
-  { route: '/multiplayer', label: 'Play', icon: 'users' },
+  { route: '/multiplayer', label: 'Multi', icon: 'users' },
   { route: '/profile', label: 'Profile', icon: 'user' }
 ];
 

@@ -54,7 +54,7 @@ export function renderGamesPage({ queryParams } = {}) {
               id="library-search"
               type="search"
               class="input-control"
-              placeholder="Search games (e.g. Sudoku, Chess, UNO 2v2)..."
+              placeholder="Search 21 games..."
               value="${escapeHtml(state.search)}"
             />
           </div>

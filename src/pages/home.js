@@ -18,10 +18,10 @@ export function renderHomePage() {
   const daily = getDailyState();
   const achievements = getAchievements();
 
-  const spotlight = getGameById('sudoku');
-  const popularGames = GAMES_CATALOG.filter((g) => g.popular).slice(0, 4);
-  const brainPicks = GAMES_CATALOG.filter((g) => g.brainPick).slice(0, 3);
-  const multiPicks = GAMES_CATALOG.filter((g) => g.multiPick).slice(0, 3);
+  const spotlight = getGameById('chess');
+  const popularGames = ['sudoku', 'uno-2v2', 'ludo', 'checkers'].map(getGameById).filter(Boolean);
+  const brainPicks = ['math-challenge', 'memory-match', 'reaction-test'].map(getGameById).filter(Boolean);
+  const multiPicks = ['quiz-battle', 'memory-battle', 'typing-race'].map(getGameById).filter(Boolean);
 
   const winRate = stats.totalGames > 0
     ? ((stats.wins / stats.totalGames) * 100).toFixed(1)
@@ -50,20 +50,25 @@ export function renderHomePage() {
   const html = `
     <section class="hero-grid" aria-labelledby="hero-heading">
       <div class="hero-copy">
-        <span class="eyebrow">Guest-First Brain &amp; Game Platform</span>
+        <span class="eyebrow">Instant Browser Arcade &amp; Brain Studio</span>
         <h1 id="hero-heading">Play. Train.<br>Compete.</h1>
         <p class="hero-copy__lead">
-          Board classics, sharp logic puzzles, and instant multiplayer tables. Jump right in as a guest with zero registration, passwords, or friction.
+          21 board classics, logic puzzles, and brain drills built for distraction-free play. Start immediately with zero sign-up, zero ads, and progress saved privately on your device.
         </p>
         <div class="hero-copy__actions">
-          <a href="#/play/sudoku" class="btn btn--primary btn--lg">
+          <a href="#/games" class="btn btn--primary btn--lg">
             ${iconSvg('play', 18)}
             <span>Play Now</span>
           </a>
-          <a href="#/games" class="btn btn--secondary btn--lg">
-            <span>Explore Games</span>
+          <a href="#/brain-training" class="btn btn--secondary btn--lg">
+            <span>Brain Training</span>
             ${iconSvg('arrowRight', 18)}
           </a>
+        </div>
+        <div class="hero-trust-strip" aria-label="Platform highlights">
+          <span class="hero-trust-item">${iconSvg('check', 16)} 21 Playable Games</span>
+          <span class="hero-trust-item">${iconSvg('check', 16)} No Account Needed</span>
+          <span class="hero-trust-item">${iconSvg('check', 16)} 100% Free &amp; Ad-Free</span>
         </div>
       </div>
 
@@ -108,24 +113,24 @@ export function renderHomePage() {
       <div class="bento-grid">
         <article class="bento-card bento-spotlight">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-            <span class="badge badge--purple">Featured Logic</span>
-            <span class="badge badge--neutral">Solo • Medium</span>
+            <span class="badge badge--navy">Featured Strategy</span>
+            <span class="badge badge--neutral">Solo vs Bot • 2P</span>
           </div>
           <div class="bento-spotlight__art">
             ${getGameArtSvg(spotlight.id)}
           </div>
           <div>
-            <h3 class="section-h2" style="font-size:1.5rem;">${escapeHtml(spotlight.title)} — 9x9 Precision</h3>
+            <h3 class="section-h2" style="font-size:1.5rem;">${escapeHtml(spotlight.title)} — 8x8 Tactical Duel</h3>
             <p style="color:var(--ink-secondary);margin-top:6px;">
               ${escapeHtml(spotlight.description)}
             </p>
           </div>
           <div style="display:flex;align-items:center;gap:12px;">
-            <a href="#/play/sudoku" class="btn btn--primary" style="flex:1;">
+            <a href="#/play/chess" class="btn btn--primary" style="flex:1;">
               ${iconSvg('play', 16)}
-              <span>Play Sudoku</span>
+              <span>Play Chess</span>
             </a>
-            <button type="button" class="btn btn--secondary btn--icon" data-open-rules="sudoku" aria-label="Sudoku rules">
+            <button type="button" class="btn btn--secondary btn--icon" data-open-rules="chess" aria-label="Chess rules">
               ${iconSvg('help', 18)}
             </button>
           </div>
@@ -161,23 +166,23 @@ export function renderHomePage() {
         <article class="bento-card bento-join">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
             <div>
-              <span class="eyebrow">Quick Multiplayer Join</span>
-              <h3 class="card-h3" style="margin-top:4px;">Enter a 6-Char Room Code</h3>
+              <span class="eyebrow">Practice Tables</span>
+              <h3 class="card-h3" style="margin-top:4px;">Join a Table by Code</h3>
             </div>
-            <a href="#/multiplayer/create" class="btn btn--ghost btn--sm">Create Room</a>
+            <a href="#/multiplayer/create" class="btn btn--ghost btn--sm">New Table</a>
           </div>
           <form id="home-quick-join-form" class="quick-join-form" novalidate>
-            <label for="home-room-code" class="sr-only">6-character room code</label>
+            <label for="home-room-code" class="sr-only">6-character table code</label>
             <input
               id="home-room-code"
               type="text"
               maxlength="6"
-              placeholder="e.g. MND482"
+              placeholder="Try MND482"
               class="input-control input-control--code"
               autocomplete="off"
             />
             <button type="submit" class="btn btn--primary">
-              <span>Join Room</span>
+              <span>Enter Table</span>
             </button>
           </form>
           <p id="home-join-error" class="field-error" style="min-height:18px;" aria-live="polite"></p>
@@ -233,15 +238,15 @@ export function renderHomePage() {
       </div>
     </section>
 
-    <section class="section-block" aria-label="Guest Player Snapshot">
+    <section class="section-block" aria-label="Player Progress Summary">
       <div class="player-snapshot">
         <div class="player-snapshot__identity">
           ${getAvatarSvg(profile.avatarId, 'avatar--lg')}
           <div>
-            <span class="eyebrow">Guest Snapshot</span>
+            <span class="eyebrow">Your Player Card</span>
             <h2 class="card-h3" style="margin-top:2px;">${escapeHtml(profile.username)} • Level ${levelInfo.level}</h2>
             <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">
-              Latest Badge: <strong>${escapeHtml(latestAchObj ? latestAchObj.title : 'Play a match to unlock')}</strong>
+              Latest Badge: <strong>${escapeHtml(latestAchObj ? latestAchObj.title : 'Complete any game to unlock')}</strong>
             </p>
           </div>
         </div>

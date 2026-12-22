@@ -19,8 +19,8 @@ export function isSupabaseConfigured() {
 
 export function getRealtimeStatusLabel() {
   return isSupabaseConfigured()
-    ? 'Supabase Realtime Connected'
-    : 'Simulated Local Mode (Supabase-Ready Architecture)';
+    ? 'Online Multiplayer Connected'
+    : 'Offline Practice Tables • Online Play Soon';
 }
 
 function getAllSimulatedRooms() {

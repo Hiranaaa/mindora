@@ -5,7 +5,7 @@
 /* Tablet (768px - 1023px) */
 @media (max-width: 1023px) {
   .grid-games {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-4);
   }
 
@@ -39,7 +39,7 @@
 
   .main-content {
     padding-top: var(--space-6);
-    padding-bottom: calc(var(--bottom-nav-height) + var(--space-10));
+    padding-bottom: calc(var(--bottom-nav-height) + var(--space-16));
   }
 
   .section-block {
@@ -56,8 +56,19 @@
     display: none;
   }
 
-  .mobile-only-nav-action {
+  .mobile-only-nav-action,
+  .btn.mobile-only-nav-action {
     display: inline-flex;
+  }
+
+  .guest-pill__meta {
+    display: none;
+  }
+
+  .guest-pill {
+    padding: 5px;
+    min-width: 44px;
+    justify-content: center;
   }
 
   .bottom-nav {
@@ -104,10 +115,27 @@
     border-radius: 0 0 4px 4px;
   }
 
-  /* Mobile 2-Column Game Grid */
+  /* Mobile 1-Column Horizontal Game Cards (no clipped badges or cramped copy) */
   .grid-games {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     gap: var(--space-3);
+  }
+
+  .grid-games .game-card {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .grid-games .game-card__art {
+    width: 120px;
+    flex-shrink: 0;
+    aspect-ratio: auto;
+    border-bottom: 0;
+    border-right: 1.5px solid var(--border-crisp);
+  }
+
+  .grid-games .game-card__desc {
+    -webkit-line-clamp: 2;
   }
 
   .grid-cards-3,

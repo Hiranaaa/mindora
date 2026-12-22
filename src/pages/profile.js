@@ -74,7 +74,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
       <div class="notice-banner" style="margin-bottom:var(--space-6);">
         <span class="notice-banner__icon">${iconSvg('info', 18)}</span>
         <p>
-          <strong>Local Guest Session:</strong> Your profile, XP, stats, and achievements are stored in this browser's <code>localStorage</code>. Clearing browser data or switching devices will reset local progress until cloud sync is connected.
+          <strong>Private Local Profile:</strong> Your display name, XP, stats, and achievements are saved directly on this browser with zero sign-up or tracking. Clearing browser site data or switching devices starts a fresh profile.
         </p>
       </div>
 
@@ -87,7 +87,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
           <div style="flex:1 1 280px;display:flex;flex-direction:column;gap:12px;">
             <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
               <div>
-                <span class="eyebrow">Guest Identity • #${escapeHtml(profile.id)}</span>
+                <span class="eyebrow">Player Profile • #${escapeHtml(profile.id)}</span>
                 <h1 id="profile-heading" class="section-h2" style="margin-top:2px;">${escapeHtml(profile.username)}</h1>
               </div>
               <a href="#/settings" class="btn btn--secondary btn--sm">

@@ -17,14 +17,15 @@ export function renderLeaderboardPage() {
 
   const html = `
     <section aria-labelledby="leaderboard-heading">
-      <div class="section-header" style="margin-bottom:var(--space-6);">
+      <div class="section-header" style="margin-bottom:var(--space-6);flex-wrap:wrap;">
         <div class="section-header__copy">
-          <span class="eyebrow">Competitive Standings</span>
+          <span class="eyebrow">Practice League Standings</span>
           <h1 id="leaderboard-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.5rem);">Leaderboard</h1>
           <p class="section-subtitle">
-            Track Global, Weekly, and Daily rankings across MINDORA players, alongside your live Guest rank.
+            Compare your personal XP and win rate against MINDORA's curated Practice League challengers on this device.
           </p>
         </div>
+        <span class="badge badge--navy">Local Practice League</span>
       </div>
 
       <div class="library-toolbar" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;">

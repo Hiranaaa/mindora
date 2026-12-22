@@ -79,13 +79,13 @@ export function renderAboutPage() {
         <h1 id="about-heading" class="section-h2" style="margin-top:6px;">Play Smart. Think Fast. Connect Together.</h1>
         <div class="bento-card" style="margin-top:24px;display:flex;flex-direction:column;gap:16px;">
           <p class="prose-limit">
-            MINDORA is a web-first gaming and cognitive training space engineered around tactile clarity, crisp geometric visual craft, and zero-friction Guest-First access.
+            MINDORA is a fast, clutter-free browser arcade and cognitive training space built around crisp board-game clarity, zero ads, and instant play without sign-up walls.
           </p>
           <p class="prose-limit" style="color:var(--ink-secondary);">
-            Instead of locking simple brain drills or tabletop classics behind registration walls, MINDORA auto-provisions an editable local guest identity the moment you arrive.
+            Instead of forcing visitors to register an email or download an app, MINDORA lets you jump straight into 21 classic board, card, logic, and brain-training games while keeping your stats private on your own device.
           </p>
           <p class="prose-limit" style="color:var(--ink-secondary);">
-            The current release runs on modular Vanilla ES6 Modules with realistic simulated multiplayer matchmaking and room lobbies, structured cleanly for upcoming Supabase PostgreSQL and Realtime synchronization.
+            Right now, multiplayer tables and league rankings run locally against smart AI challengers so you can play anytime without matchmaking waits, with online cross-device rooms planned for a future release.
           </p>
           <div>
             <a href="#/games" class="btn btn--primary">Explore All 21 Games</a>
@@ -108,7 +108,7 @@ export function renderHelpPage() {
     },
     {
       q: 'Are multiplayer rooms connected across separate devices right now?',
-      a: 'Not yet. Multiplayer matchmaking, room codes, and UNO 2v2 / Quiz Battle tables currently run in transparent Local Simulation Mode with realistic AI/simulated peers while Supabase Realtime integration is scheduled for backend rollout.'
+      a: 'Not yet. Currently all multiplayer tables (UNO 2v2, Quiz Battle, Chess, Ludo) run locally against smart AI opponents so you can practice anytime without waiting. Online cross-device play with friends is planned for a future update.'
     },
     {
       q: 'Are the IQ & Logic tests medically or clinically validated?',

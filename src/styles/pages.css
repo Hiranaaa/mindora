@@ -31,6 +31,28 @@
   padding-top: var(--space-2);
 }
 
+.hero-trust-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding-top: var(--space-2);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.hero-trust-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-trust-item svg {
+  color: var(--accent-teal-text);
+  flex-shrink: 0;
+}
+
 .hero-showcase {
   background-color: var(--bg-surface);
   border: 1.5px solid var(--border-crisp);
