@@ -114,7 +114,8 @@ const ICON_PATHS = {
   flame: '<path d="M12 3c2 3.2 5 5.5 5 9.5a5 5 0 1 1-10 0c0-2.2 1.2-4.3 2.5-5.8.2 1.4 1 2.2 2 2.5-.5-2.2-.2-4.3.5-6.2z"/>',
   crown: '<path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18z"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
-  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  shuffle: '<path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>'
 };
 
 export function iconSvg(name, size = 18, className = '') {
