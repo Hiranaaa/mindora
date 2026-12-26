@@ -3,63 +3,17 @@ import { showToast } from '../../components/toast.js';
 import { recordCompletedGame } from '../../services/guest.js';
 import { escapeHtml, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
+import { generateUniqueSudoku } from './sudoku-engine.js';
 
-const BASE_SOLUTION = [
-  [5, 3, 4, 6, 7, 8, 9, 1, 2],
-  [6, 7, 2, 1, 9, 5, 3, 4, 8],
-  [1, 9, 8, 3, 4, 2, 5, 6, 7],
-  [8, 5, 9, 7, 6, 1, 4, 2, 3],
-  [4, 2, 6, 8, 5, 3, 7, 9, 1],
-  [7, 1, 3, 9, 2, 4, 8, 5, 6],
-  [9, 6, 1, 5, 3, 7, 2, 8, 4],
-  [2, 8, 7, 4, 1, 9, 6, 3, 5],
-  [3, 4, 5, 2, 8, 6, 1, 7, 9]
-];
-
-const CLUES_BY_DIFF = {
-  easy: 42,
-  medium: 33,
-  hard: 26
-};
-
-function shuffleArray(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function generateSudokuPuzzle(difficulty = 'medium') {
-  const digitsMap = shuffleArray([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  const bandOrder = shuffleArray([0, 1, 2]);
-  const stackOrder = shuffleArray([0, 1, 2]);
-
-  const rowOrder = bandOrder.flatMap((b) => shuffleArray([0, 1, 2]).map((r) => b * 3 + r));
-  const colOrder = stackOrder.flatMap((s) => shuffleArray([0, 1, 2]).map((c) => s * 3 + c));
-
-  const solution = Array.from({ length: 9 }, (_, r) =>
-    Array.from({ length: 9 }, (_, c) => digitsMap[BASE_SOLUTION[rowOrder[r]][colOrder[c]] - 1])
-  );
-
-  const totalClues = CLUES_BY_DIFF[difficulty] || 33;
-  const indices = shuffleArray(Array.from({ length: 81 }, (_, i) => i));
-  const clueSet = new Set(indices.slice(0, totalClues));
-
-  const initial = Array.from({ length: 9 }, (_, r) =>
-    Array.from({ length: 9 }, (_, c) => (clueSet.has(r * 9 + c) ? solution[r][c] : 0))
-  );
-
-  return { initial, solution };
-}
-
-export function mountSudokuGame(container, { game, isDaily = false, onFinish } = {}) {
+export function mountSudokuGame(container, { game, isDaily = false, shellControl = null, onFinish } = {}) {
   let state = null;
   let timerInterval = null;
 
+  shellControl?.hideTimer?.();
+
   const initGame = (difficulty = 'medium') => {
-    const { initial, solution } = generateSudokuPuzzle(difficulty);
+    const { initial, solution } = generateUniqueSudoku(difficulty);
+    shellControl?.markFinished?.(false);
     state = {
       difficulty,
       initial,
@@ -142,6 +96,7 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
       playTone('error');
       if (state.mistakes >= state.maxMistakes) {
         state.status = 'lost';
+        shellControl?.markFinished?.(true);
         recordCompletedGame({
           gameId: 'sudoku',
           gameTitle: game.title,
@@ -176,6 +131,7 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
 
     if (checkSolved()) {
       state.status = 'won';
+      shellControl?.markFinished?.(true);
       playTone('win');
       const diffBonus = state.difficulty === 'hard' ? 40 : state.difficulty === 'medium' ? 20 : 0;
       const xpEarned = game.xpBase + diffBonus + Math.max(0, 3 - state.mistakes) * 10;
@@ -474,10 +430,13 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
     container.querySelector('#sudoku-hint')?.addEventListener('click', useHint);
     container.querySelector('#sudoku-pause-btn')?.addEventListener('click', () => {
       state.paused = !state.paused;
+      if (state.paused) shellControl?.pauseTimer?.();
+      else shellControl?.resumeTimer?.();
       render();
     });
     container.querySelector('#sudoku-resume-overlay')?.addEventListener('click', () => {
       state.paused = false;
+      shellControl?.resumeTimer?.();
       render();
     });
     container.querySelector('#sudoku-restart')?.addEventListener('click', () => initGame(state.difficulty));
