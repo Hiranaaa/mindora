@@ -18,7 +18,7 @@
   }
 
   .primary-nav__link {
-    padding: var(--space-2);
+    padding: var(--space-2) var(--space-3);
     font-size: 0.875rem;
   }
 
@@ -38,16 +38,16 @@
   }
 
   .main-content {
-    padding-top: var(--space-6);
+    padding-top: var(--space-5);
     padding-bottom: calc(var(--bottom-nav-height) + var(--space-16));
   }
 
   .section-block {
-    margin-top: var(--space-12);
+    margin-top: var(--space-10);
   }
 
   .section-block--compact {
-    margin-top: var(--space-10);
+    margin-top: var(--space-8);
   }
 
   /* Hide desktop center nav; show mobile top shortcuts & fixed bottom bar */
@@ -66,7 +66,7 @@
   }
 
   .guest-pill {
-    padding: 5px;
+    padding: 4px;
     min-width: 44px;
     justify-content: center;
   }
@@ -101,7 +101,7 @@
   }
 
   .bottom-nav__item.is-active {
-    color: var(--brand-navy);
+    color: var(--brand-primary);
   }
 
   .bottom-nav__item.is-active::before {
@@ -111,11 +111,11 @@
     left: 22%;
     right: 22%;
     height: 3px;
-    background-color: var(--brand-navy);
+    background-color: var(--brand-primary);
     border-radius: 0 0 4px 4px;
   }
 
-  /* Mobile 1-Column Horizontal Game Cards (no clipped badges or cramped copy) */
+  /* Mobile 1-Column Horizontal Game Cards (crisp cover + zero clipped badges) */
   .grid-games {
     grid-template-columns: 1fr;
     gap: var(--space-3);
@@ -127,15 +127,23 @@
   }
 
   .grid-games .game-card__art {
-    width: 120px;
+    width: 124px;
     flex-shrink: 0;
     aspect-ratio: auto;
     border-bottom: 0;
     border-right: 1.5px solid var(--border-crisp);
   }
 
+  .grid-games .game-card__mode-pill {
+    top: 6px;
+    right: 6px;
+    padding: 3px 7px;
+    font-size: 0.65rem;
+  }
+
   .grid-games .game-card__desc {
     -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .grid-cards-3,
@@ -146,18 +154,19 @@
 
   .game-card__body {
     padding: var(--space-3);
-    gap: 6px;
+    gap: 5px;
+    min-width: 0;
   }
 
   .game-card__title {
-    font-size: 0.975rem;
+    font-size: 0.98rem;
   }
 
   .game-card__desc {
     font-size: 0.8125rem;
   }
 
-  .game-card__actions {
+  .game-card__footer {
     padding-top: var(--space-2);
   }
 
@@ -220,7 +229,7 @@
 
 /* Narrow 320px-359px safety guard */
 @media (max-width: 359px) {
-  .grid-games {
-    grid-template-columns: 1fr;
+  .grid-games .game-card__art {
+    width: 104px;
   }
 }
