@@ -90,6 +90,7 @@ const DEFAULT_DAILY = {
 };
 
 const DEFAULT_SETTINGS = {
+  theme: 'light',
   soundEnabled: true,
   reducedMotion: false,
   highContrastBoards: false,
@@ -189,21 +190,43 @@ export function markDailyCompleted() {
 }
 
 export function getSettings() {
-  return readStorage(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+  const raw = readStorage(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+  const safe = raw && typeof raw === 'object' ? raw : {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...safe,
+    theme: safe.theme === 'dark' ? 'dark' : 'light'
+  };
 }
 
 export function saveSettings(partial) {
   const current = getSettings();
-  const next = { ...current, ...partial };
+  const next = {
+    ...current,
+    ...partial,
+    theme: (partial && partial.theme !== undefined ? partial.theme : current.theme) === 'dark' ? 'dark' : 'light'
+  };
   writeStorage(STORAGE_KEYS.SETTINGS, next);
   applySettingsToDocument(next);
   return next;
 }
 
+export function toggleTheme() {
+  const current = getSettings();
+  const nextTheme = current.theme === 'dark' ? 'light' : 'dark';
+  return saveSettings({ theme: nextTheme });
+}
+
 export function applySettingsToDocument(settings = getSettings()) {
   const root = document.documentElement;
+  const isDark = settings.theme === 'dark';
+  root.setAttribute('data-theme', isDark ? 'dark' : 'light');
   root.setAttribute('data-reduced-motion', settings.reducedMotion ? 'true' : 'false');
   root.setAttribute('data-contrast', settings.highContrastBoards ? 'high' : 'standard');
+  const metaTheme = document.querySelector?.('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', isDark ? '#0C1018' : '#F4F7FB');
+  }
 }
 
 export function resetAllLocalProgress() {

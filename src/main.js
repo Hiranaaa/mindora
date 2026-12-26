@@ -33,11 +33,32 @@ import {
   renderTermsPage
 } from './pages/static-pages.js';
 import { ensureGuestProfile } from './services/guest.js';
-import { applySettingsToDocument, shouldWarnStorage } from './services/storage.js';
+import { applySettingsToDocument, getSettings, shouldWarnStorage, toggleTheme } from './services/storage.js';
 import { getGameById } from './utils/constants.js';
-import { matchRoute, parseHash } from './utils/router.js';
+import { iconSvg } from './utils/helpers.js';
+import { matchRoute, navigateTo, parseHash } from './utils/router.js';
 
 let cleanupActivePage = null;
+
+function syncThemeToggleControls() {
+  const isDark = getSettings().theme === 'dark';
+  document.querySelectorAll('[data-toggle-theme]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    btn.setAttribute(
+      'aria-label',
+      isDark ? 'Switch to Playground Pop Light Mode' : 'Switch to Midnight Console Dark Mode'
+    );
+    btn.setAttribute(
+      'title',
+      isDark ? 'Switch to Light Mode (Playground Pop)' : 'Switch to Dark Mode (Midnight Console)'
+    );
+    btn.innerHTML = iconSvg(isDark ? 'sun' : 'moon', 18);
+  });
+  const settingsSwitch = document.getElementById('settings-theme-switch');
+  if (settingsSwitch) {
+    settingsSwitch.setAttribute('aria-checked', isDark ? 'true' : 'false');
+  }
+}
 
 function refreshHeaderAndNav(activePath) {
   const profile = ensureGuestProfile();
@@ -64,7 +85,10 @@ const ROUTES = [
   },
   {
     path: '/settings',
-    render: (ctx) => renderSettingsPage({ onReset: () => refreshHeaderAndNav(ctx.path) })
+    render: (ctx) => renderSettingsPage({
+      onReset: () => refreshHeaderAndNav(ctx.path),
+      onThemeChange: () => syncThemeToggleControls()
+    })
   },
   { path: '/about', render: () => renderAboutPage() },
   { path: '/help', render: () => renderHelpPage() },
@@ -123,8 +147,20 @@ function renderApp() {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
 
-// Global delegation for Game Card Rules (?) modal
+// Global delegation for Game Card Rules (?) modal and Sun/Moon Theme Toggle
 document.addEventListener('click', (event) => {
+  const themeBtn = event.target.closest?.('[data-toggle-theme]');
+  if (themeBtn) {
+    const next = toggleTheme();
+    syncThemeToggleControls();
+    showToast({
+      message: next.theme === 'dark' ? 'Midnight Console (Dark Mode)' : 'Playground Pop (Light Mode)',
+      type: 'info',
+      duration: 2000
+    });
+    return;
+  }
+
   const trigger = event.target.closest?.('[data-open-rules]');
   if (!trigger) return;
   const gameId = trigger.getAttribute('data-open-rules');
@@ -132,6 +168,16 @@ document.addEventListener('click', (event) => {
   if (game) {
     openGameRulesModal(game);
   }
+});
+
+// Global delegation for Desktop Navbar Quick Search
+document.addEventListener('submit', (event) => {
+  const searchForm = event.target.closest?.('#navbar-search-form');
+  if (!searchForm) return;
+  event.preventDefault();
+  const input = searchForm.querySelector('#navbar-search-input');
+  const q = (input?.value || '').trim();
+  navigateTo(q ? `/games?q=${encodeURIComponent(q)}` : '/games');
 });
 
 // Boot application

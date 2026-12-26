@@ -1,7 +1,7 @@
 /**
- * MINDORA Warm Tabletop Club Artwork & Avatar Registry
- * Serves bespoke WebP tabletop illustrations, storybook animal club avatars,
- * editorial spot illustrations, and the forest-green + brass tabletop crest.
+ * MINDORA v2 — 100% Unified 3D Tactile Studio Artwork & Mascot Registry
+ * Serves 21 bespoke 3D Tactile game covers, 12 glossy mascot avatars,
+ * hero diorama & spot illustrations, and the Playground Pop 4-tile brand mark.
  */
 
 import { GAMES_CATALOG, AVATARS } from '../utils/constants.js';
@@ -9,16 +9,14 @@ import { GAMES_CATALOG, AVATARS } from '../utils/constants.js';
 const VALID_GAME_IDS = new Set(GAMES_CATALOG.map((g) => g.id));
 const VALID_AVATAR_IDS = new Set(AVATARS.map((a) => a.id));
 
-export function getBrandMarkSvg(size = 32) {
+export function getBrandMarkSvg(size = 34) {
   return `
-    <svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" aria-hidden="true" class="brand-mark__icon">
-      <rect width="64" height="64" rx="16" fill="#1E4D3B"/>
-      <rect x="4" y="4" width="56" height="56" rx="12" stroke="#D99B26" stroke-opacity="0.45" stroke-width="1.5"/>
-      <rect x="13" y="13" width="16" height="16" rx="4.5" fill="#FFFDF9"/>
-      <rect x="35" y="13" width="16" height="16" rx="4.5" fill="#D99B26"/>
-      <rect x="13" y="35" width="16" height="16" rx="4.5" fill="#C85A32"/>
-      <circle cx="43" cy="43" r="8" fill="#FFFDF9"/>
-      <circle cx="43" cy="43" r="3.5" fill="#1E4D3B"/>
+    <svg width="${size}" height="${size}" viewBox="0 0 40 40" fill="none" aria-hidden="true" class="brand-mark__icon">
+      <rect width="40" height="40" rx="12" fill="#2563EB"/>
+      <rect x="8" y="8" width="10" height="10" rx="3" fill="#FFFFFF"/>
+      <rect x="22" y="8" width="10" height="10" rx="3" fill="#FACC15"/>
+      <rect x="8" y="22" width="10" height="10" rx="3" fill="#34D399"/>
+      <circle cx="27" cy="27" r="5" fill="#FB7185"/>
     </svg>
   `;
 }
@@ -38,6 +36,10 @@ export function getAvatarSvg(avatarId, sizeClass = 'avatar--md', opts = {}) {
       <img class="avatar__img" src="./assets/avatars/${safeId}.webp" alt="" width="256" height="256" decoding="async" loading="${loading}" />
     </span>
   `;
+}
+
+export function getHeroDioramaSvg() {
+  return `<img class="hero-diorama-img" src="./assets/illustrations/hero-diorama.webp" alt="" aria-hidden="true" width="640" height="380" decoding="async" loading="eager" fetchpriority="high" />`;
 }
 
 export function getEmptyStateSvg() {
