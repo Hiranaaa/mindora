@@ -1,4 +1,5 @@
 import { AVATARS } from '../utils/constants.js';
+import { daysBetween } from '../utils/date-streak.js';
 import { generateGuestName, getTodayKey, xpRequiredForLevel } from '../utils/helpers.js';
 import {
   STORAGE_KEYS,
@@ -95,12 +96,17 @@ export function recordCompletedGame({
   }
 
   const today = getTodayKey();
-  if (stats.lastPlayedDate !== today) {
-    stats.currentStreak = stats.lastPlayedDate ? stats.currentStreak + 1 : 1;
-    stats.lastPlayedDate = today;
-  } else if (stats.currentStreak === 0) {
+  const prevGap = stats.lastPlayedDate ? daysBetween(stats.lastPlayedDate, today) : NaN;
+  if (!stats.lastPlayedDate || Number.isNaN(prevGap) || prevGap >= 2) {
     stats.currentStreak = 1;
+  } else if (prevGap === 1) {
+    stats.currentStreak = (stats.currentStreak || 0) + 1;
+  } else {
+    stats.currentStreak = Math.max(1, stats.currentStreak || 0);
   }
+  stats.lastPlayedDate = today;
+  const prevPlayed = Array.isArray(stats.playedDates) ? stats.playedDates : [];
+  stats.playedDates = prevPlayed.includes(today) ? prevPlayed : [...prevPlayed, today].slice(-30);
   stats.bestStreak = Math.max(stats.bestStreak || 0, stats.currentStreak);
 
   const prevGameStat = stats.perGameStats[gameId] || { plays: 0, wins: 0, bestScore: 0 };
@@ -112,7 +118,7 @@ export function recordCompletedGame({
   };
   saveStats(stats);
 
-  if (isDaily || category === 'brain') {
+  if (isDaily) {
     markDailyCompleted();
   }
 

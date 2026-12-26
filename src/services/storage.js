@@ -1,4 +1,5 @@
 import { ACHIEVEMENTS_LIST } from '../utils/constants.js';
+import { daysBetween } from '../utils/date-streak.js';
 import { getTodayKey } from '../utils/helpers.js';
 
 export const STORAGE_KEYS = {
@@ -70,6 +71,7 @@ const DEFAULT_STATS = {
   currentStreak: 0,
   bestStreak: 0,
   lastPlayedDate: null,
+  playedDates: [],
   perGameStats: {}
 };
 
@@ -88,7 +90,14 @@ const DEFAULT_SETTINGS = {
 };
 
 export function getStats() {
-  return readStorage(STORAGE_KEYS.STATS, DEFAULT_STATS);
+  const raw = readStorage(STORAGE_KEYS.STATS, DEFAULT_STATS);
+  const safe = raw && typeof raw === 'object' ? raw : {};
+  return {
+    ...DEFAULT_STATS,
+    ...safe,
+    playedDates: Array.isArray(safe.playedDates) ? safe.playedDates : [],
+    perGameStats: safe.perGameStats && typeof safe.perGameStats === 'object' ? safe.perGameStats : {}
+  };
 }
 
 export function saveStats(stats) {
@@ -101,7 +110,7 @@ export function getHistory() {
 
 export function appendHistory(entry) {
   const history = getHistory();
-  const next = [entry, ...history].slice(0, 40);
+  const next = [entry, ...history].slice(0, 60);
   writeStorage(STORAGE_KEYS.HISTORY, next);
   return next;
 }
@@ -125,32 +134,41 @@ export function unlockAchievement(achievementId) {
 }
 
 export function getDailyState() {
-  const state = readStorage(STORAGE_KEYS.DAILY, DEFAULT_DAILY);
+  const raw = readStorage(STORAGE_KEYS.DAILY, DEFAULT_DAILY);
+  const state = raw && typeof raw === 'object' ? { ...DEFAULT_DAILY, ...raw } : { ...DEFAULT_DAILY };
+  const dates = Array.isArray(state.completedDates) ? state.completedDates : [];
   const today = getTodayKey();
-  if (state.lastDate && state.lastDate !== today) {
-    return {
-      ...state,
-      completedToday: state.completedDates.includes(today)
-    };
-  }
-  return state;
+  const gap = state.lastDate ? daysBetween(state.lastDate, today) : NaN;
+  const activeDailyStreak = !Number.isNaN(gap) && gap <= 1 ? (state.streakDays || 0) : 0;
+
+  return {
+    ...state,
+    completedDates: dates,
+    completedToday: dates.includes(today),
+    streakDays: activeDailyStreak
+  };
 }
 
 export function markDailyCompleted() {
   const today = getTodayKey();
-  const current = getDailyState();
-  const completedDates = current.completedDates.includes(today)
-    ? current.completedDates
-    : [...current.completedDates, today].slice(-14);
+  const current = readStorage(STORAGE_KEYS.DAILY, DEFAULT_DAILY);
+  const prevDates = Array.isArray(current.completedDates) ? current.completedDates : [];
+  const completedDates = prevDates.includes(today)
+    ? prevDates
+    : [...prevDates, today].slice(-30);
 
-  let streakDays = current.streakDays || 0;
-  if (current.lastDate !== today) {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
-    streakDays = current.lastDate === yKey ? streakDays + 1 : Math.max(1, streakDays || 1);
-  } else if (streakDays === 0) {
+  let streakDays = Number(current.streakDays) || 0;
+  if (!current.lastDate) {
     streakDays = 1;
+  } else {
+    const gap = daysBetween(current.lastDate, today);
+    if (gap === 0) {
+      streakDays = Math.max(1, streakDays);
+    } else if (gap === 1) {
+      streakDays += 1;
+    } else {
+      streakDays = 1;
+    }
   }
 
   const next = {
