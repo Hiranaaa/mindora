@@ -96,7 +96,7 @@ export function mountReactionTest(container, { game, shellControl = null, onFini
         won: false,
         badgeText: 'TOO MANY FALSE STARTS',
         title: 'Out of Chances',
-        metricLabel: `Reached ${MAX_FALSE_STARTS}/${MAX_FALSE_STARTS} false starts. Wait for Green before tapping.`,
+        metricLabel: `Reached ${MAX_FALSE_STARTS}/${MAX_FALSE_STARTS} false starts. Wait for Gold before tapping.`,
         onReplay: restart
       });
       return;
@@ -104,17 +104,18 @@ export function mountReactionTest(container, { game, shellControl = null, onFini
 
     const chancesLeft = MAX_FALSE_STARTS - falseStarts;
     const panelBg = phase === 'ready'
-      ? 'var(--accent-multi)'
+      ? 'var(--accent-gold)'
       : phase === 'waiting'
-        ? 'var(--brand-primary)'
+        ? 'var(--ink-primary)'
         : phase === 'early'
           ? 'var(--status-danger)'
           : 'var(--bg-surface)';
-    const panelColor = phase === 'idle' ? 'var(--ink-primary)' : '#FFFDF9';
+    const panelColor = phase === 'idle' || phase === 'ready' ? 'var(--ink-primary)' : '#FFFDF9';
+    const cueIcon = phase === 'ready' ? 'bolt' : phase === 'waiting' ? 'clock' : phase === 'early' ? 'alert' : 'play';
     const prompt = phase === 'idle'
       ? 'Click anywhere here to begin 5 reflex trials'
       : phase === 'waiting'
-        ? 'Hold steady... Wait for Teal!'
+        ? 'Hold steady... Wait for Gold!'
         : phase === 'ready'
           ? 'TAP NOW!'
           : `Too early! ${chancesLeft} chance${chancesLeft === 1 ? '' : 's'} left — click to retry trial`;
@@ -135,8 +136,9 @@ export function mountReactionTest(container, { game, shellControl = null, onFini
           type="button"
           id="reflex-pad"
           class="reflex-pad"
-          style="border-radius:var(--radius-xl);border:2px solid var(--ink-primary);background-color:${panelBg};color:${panelColor};font-family:var(--font-display);font-size:clamp(1.35rem,3vw,2rem);font-weight:700;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;"
+          style="border-radius:var(--radius-xl);border:2.5px solid var(--ink-primary);background-color:${panelBg};color:${panelColor};font-family:var(--font-display);font-size:clamp(1.35rem,3vw,2rem);font-weight:700;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;"
         >
+          ${iconSvg(cueIcon === 'bolt' ? 'flame' : cueIcon, 34)}
           <span>${prompt}</span>
         </button>
       </div>
@@ -205,7 +207,7 @@ export function mountReactionTest(container, { game, shellControl = null, onFini
 export function mountAttentionChallenge(container, { game, shellControl = null, onFinish } = {}) {
   const ITEMS = [
     { name: 'FOREST', hex: '#1E4D3B' },
-    { name: 'RUST', hex: '#B85233' },
+    { name: 'GOLD', hex: '#B87B14' },
     { name: 'INDIGO', hex: '#394E7A' },
     { name: 'BERRY', hex: '#B83A4B' }
   ];
@@ -573,7 +575,8 @@ export function mountQuestionSeries(container, { game, shellControl = null, onFi
   };
 
   const render = () => {
-    if (mistakes >= MAX_MISTAKES) {
+    if (lockedChoice === null && mistakes >= MAX_MISTAKES) {
+      if (finished) return;
       finished = true;
       shellControl?.markFinished?.(true);
       const answered = correct + mistakes;
@@ -603,7 +606,8 @@ export function mountQuestionSeries(container, { game, shellControl = null, onFi
       return;
     }
 
-    if (idx >= bank.length) {
+    if (lockedChoice === null && idx >= bank.length) {
+      if (finished) return;
       finished = true;
       shellControl?.markFinished?.(true);
       const acc = Math.round((correct / bank.length) * 100);

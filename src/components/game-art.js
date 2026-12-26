@@ -30,11 +30,12 @@ export function getGameArtSvg(gameId, opts = {}) {
   return `<img class="game-art-img" src="./assets/games/${safeId}.webp" alt="" aria-hidden="true" width="640" height="360" decoding="async" loading="${loading}"${fetchPriority} />`;
 }
 
-export function getAvatarSvg(avatarId, sizeClass = 'avatar--md') {
+export function getAvatarSvg(avatarId, sizeClass = 'avatar--md', opts = {}) {
   const safeId = VALID_AVATAR_IDS.has(avatarId) ? avatarId : 'avatar-01';
+  const loading = opts && opts.eager ? 'eager' : 'lazy';
   return `
     <span class="avatar ${sizeClass}" aria-hidden="true">
-      <img class="avatar__img" src="./assets/avatars/${safeId}.webp" alt="" width="256" height="256" decoding="async" loading="lazy" />
+      <img class="avatar__img" src="./assets/avatars/${safeId}.webp" alt="" width="256" height="256" decoding="async" loading="${loading}" />
     </span>
   `;
 }

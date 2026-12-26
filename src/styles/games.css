@@ -1105,12 +1105,12 @@
   transition: transform var(--duration-fast) var(--ease-tactile), filter var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
 
-.uno-card--red { --c: #B83A4B; --ink: #9E2A3A; }
-.uno-card--blue { --c: #2C4B7C; --ink: #233E68; }
-.uno-card--green { --c: #247A59; --ink: #1B6146; }
-.uno-card--yellow { --c: #E4B23C; --ink: #8C5E08; color: #1F2421; }
-.uno-card--wild { --c: #25221E; --ink: #1F2421; }
-.uno-card--back { --c: #241F1B; --ink: #E4B23C; }
+.uno-card--red { --c: #B83A4B; --ink: #9E2A3A; background-color: var(--c); }
+.uno-card--blue { --c: #2C4B7C; --ink: #233E68; background-color: var(--c); }
+.uno-card--green { --c: #247A59; --ink: #1B6146; background-color: var(--c); }
+.uno-card--yellow { --c: #E4B23C; --ink: #8C5E08; background-color: var(--c); color: #1F2421; }
+.uno-card--wild { --c: #25221E; --ink: #1F2421; background-color: var(--c); }
+.uno-card--back { --c: #241F1B; --ink: #E4B23C; background-color: var(--c); }
 
 .uno-card__corner {
   position: absolute;

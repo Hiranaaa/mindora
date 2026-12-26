@@ -96,7 +96,9 @@ a {
 }
 
 /* Soft Editorial Section Kicker (replaces robotic all-caps SaaS eyebrow spam) */
-.eyebrow {
+.eyebrow,
+.section-kicker {
+  display: inline-block;
   font-family: var(--font-body);
   font-size: 0.8125rem;
   font-weight: 700;

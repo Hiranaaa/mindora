@@ -1,15 +1,23 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   QUESTION_SETS,
   WORD_SCRAMBLE_BANK,
   generateSpotDifferenceRound,
   generateVisualSearchRound
 } from '../src/games/memory/brain-drills-engine.js';
-import { mountQuestionSeries } from '../src/games/memory/brain-drills.js';
+import { mountQuestionSeries, mountReactionTest } from '../src/games/memory/brain-drills.js';
+import { getHistory } from '../src/services/storage.js';
 import { QUIZ_BANK } from '../src/games/quiz/quiz.js';
 
 describe('Brain Drills & Quiz Battle QA', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    document.body.innerHTML = '<div id="toast-root"></div>';
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('has fixed Shape Rotation Q4 answer (UP-RIGHT) and expanded valid banks', () => {
     expect(QUESTION_SETS['shape-rotation'].length).toBeGreaterThanOrEqual(8);
@@ -50,6 +58,47 @@ describe('Brain Drills & Quiz Battle QA', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
     const selectedBtns = root.querySelectorAll('[data-qs-opt].is-correct, [data-qs-opt].is-wrong');
     expect(selectedBtns.length).toBeGreaterThanOrEqual(1);
+    cleanup();
+  });
+
+  it('records exactly 1 history entry on a 3-mistake loss in mountQuestionSeries (no double-recording)', () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    const game = { id: 'number-sequence', title: 'Number Sequence', category: 'logic', xpBase: 50 };
+    const cleanup = mountQuestionSeries(root, { game });
+
+    for (let wrongCount = 0; wrongCount < 3; wrongCount += 1) {
+      const promptText = root.querySelector('h1.section-h2')?.textContent?.trim() || '';
+      const matched = QUESTION_SETS['number-sequence'].find((q) => q.q === promptText);
+      expect(matched).toBeDefined();
+      const wrongIdx = (matched.ans + 1) % matched.opts.length;
+      root.querySelector(`[data-qs-opt="${wrongIdx}"]`)?.click();
+      vi.advanceTimersByTime(500);
+    }
+
+    vi.advanceTimersByTime(1000);
+    expect(getHistory()).toHaveLength(1);
+    expect(getHistory()[0].result).toBe('loss');
+    cleanup();
+  });
+
+  it('uses consistent high-contrast Gold cue copy across Reaction Test waiting and false-start states', () => {
+    const root = document.createElement('div');
+    const cleanup = mountReactionTest(root, {
+      game: { id: 'reaction-test', title: 'Reaction Test', category: 'brain', xpBase: 45 }
+    });
+    // Start trial 1 -> enters waiting state
+    root.querySelector('#reflex-pad').click();
+    expect(root.querySelector('#reflex-pad').textContent).toContain('Gold');
+    // Trigger 3 false starts to inspect loss copy
+    root.querySelector('#reflex-pad').click(); // false start 1 -> early
+    root.querySelector('#reflex-pad').click(); // retry -> waiting
+    root.querySelector('#reflex-pad').click(); // false start 2 -> early
+    root.querySelector('#reflex-pad').click(); // retry -> waiting
+    root.querySelector('#reflex-pad').click(); // false start 3 -> lost
+    expect(root.textContent).toContain('Wait for Gold');
+    expect(root.textContent).not.toContain('Wait for Green');
+    expect(root.textContent).not.toContain('Wait for Teal');
     cleanup();
   });
 });

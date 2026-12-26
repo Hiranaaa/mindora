@@ -61,7 +61,7 @@ export function renderNavbar({ activeRoute = '/', profile } = {}) {
             ${profileActive ? 'aria-current="page"' : ''}
             aria-label="Player profile: ${escapeHtml(username)}, Level ${level}"
           >
-            ${getAvatarSvg(avatarId, 'avatar--sm')}
+            ${getAvatarSvg(avatarId, 'avatar--sm', { eager: true })}
             <span class="guest-pill__meta">
               <span class="guest-pill__name">${escapeHtml(username)}</span>
               <span class="guest-pill__level">Lv.${level}</span>

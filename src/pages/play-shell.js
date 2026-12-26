@@ -127,6 +127,7 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
       let seconds = 0;
       let timerPaused = false;
       let timerStopped = false;
+      let timerHidden = false;
       let matchFinished = false;
 
       const timerBadge = container.querySelector('#play-shell-timer');
@@ -134,7 +135,7 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
       const shellControl = {
         hideTimer() {
-          timerStopped = true;
+          timerHidden = true;
           if (timerBadge) timerBadge.hidden = true;
         },
         pauseTimer() {
@@ -148,15 +149,21 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
         },
         markFinished(done = true) {
           matchFinished = Boolean(done);
-          if (matchFinished) timerStopped = true;
-          else if (!timerBadge?.hidden) timerStopped = false;
+          if (matchFinished) {
+            timerStopped = true;
+          } else {
+            timerStopped = false;
+            timerPaused = false;
+            seconds = 0;
+            if (!timerHidden && timerEl) timerEl.textContent = formatTime(0);
+          }
         }
       };
 
       const interval = window.setInterval(() => {
-        if (timerPaused || timerStopped) return;
+        if (timerPaused || timerStopped || matchFinished) return;
         seconds += 1;
-        if (timerEl) timerEl.textContent = formatTime(seconds);
+        if (!timerHidden && timerEl) timerEl.textContent = formatTime(seconds);
       }, 1000);
 
       const exitTarget = roomCode
