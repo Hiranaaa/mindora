@@ -64,9 +64,9 @@
   grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-template-rows: repeat(8, minmax(0, 1fr));
   aspect-ratio: 1 / 1;
-  border: 4px solid #593923;
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 0 rgba(31, 36, 33, 0.14);
+  border: 3px solid var(--border-hover);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 5px 0 var(--card-depth-color);
   overflow: clip;
   user-select: none;
 }
@@ -83,15 +83,22 @@
   transition: background-color 120ms var(--ease-tactile);
 }
 
-.chess-sq--light { background-color: #F0DEC0; }
-.chess-sq--dark { background-color: #AE7D55; }
-.chess-sq--selected { background-color: #E4B23C !important; }
-.chess-sq--last { background-color: #E8CE96; }
-.chess-sq--dark.chess-sq--last { background-color: #C29659; }
+.chess-sq--light { background-color: #EFF6FF; }
+.chess-sq--dark { background-color: #93C5FD; }
+.chess-sq--selected { background-color: #FDE047 !important; }
+.chess-sq--last { background-color: #FEF08A; }
+.chess-sq--dark.chess-sq--last { background-color: #60A5FA; }
 .chess-sq--check {
-  background-color: #FBEAEC !important;
+  background-color: #FEE2E2 !important;
   box-shadow: inset 0 0 0 3px var(--status-danger);
 }
+
+[data-theme="dark"] .chess-board { border-color: #3B4963; }
+[data-theme="dark"] .chess-sq--light { background-color: #CBD5E1; }
+[data-theme="dark"] .chess-sq--dark { background-color: #475569; }
+[data-theme="dark"] .chess-sq--selected { background-color: #F5A623 !important; }
+[data-theme="dark"] .chess-sq--last { background-color: #E2D5A3; }
+[data-theme="dark"] .chess-sq--dark.chess-sq--last { background-color: #85652E; }
 
 .chess-sq__coord-rank {
   position: absolute;
@@ -113,19 +120,29 @@
 
 .chess-sq--light .chess-sq__coord-rank,
 .chess-sq--light .chess-sq__coord-file {
-  color: #6B472B;
+  color: #1E3A8A;
 }
 
 .chess-sq--dark .chess-sq__coord-rank,
 .chess-sq--dark .chess-sq__coord-file {
-  color: #FBF1DD;
+  color: #EFF6FF;
+}
+
+[data-theme="dark"] .chess-sq--light .chess-sq__coord-rank,
+[data-theme="dark"] .chess-sq--light .chess-sq__coord-file {
+  color: #1E293B;
+}
+
+[data-theme="dark"] .chess-sq--dark .chess-sq__coord-rank,
+[data-theme="dark"] .chess-sq--dark .chess-sq__coord-file {
+  color: #E2E8F0;
 }
 
 .chess-sq__dot {
   width: 28%;
   height: 28%;
   border-radius: 50%;
-  background-color: rgba(30, 77, 59, 0.48);
+  background-color: rgba(37, 99, 235, 0.48);
   pointer-events: none;
 }
 
@@ -176,7 +193,7 @@
   grid-template-rows: repeat(9, minmax(0, 1fr));
   aspect-ratio: 1 / 1;
   background-color: var(--bg-surface);
-  border: 2.5px solid #2A241E;
+  border: 2.5px solid var(--ink-primary);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-crisp);
   overflow: clip;
@@ -204,7 +221,7 @@
 
 .sudoku-cell[data-col="2"],
 .sudoku-cell[data-col="5"] {
-  border-right: 2.5px solid #2A241E;
+  border-right: 2.5px solid var(--ink-primary);
 }
 
 .sudoku-cell[data-col="8"] {
@@ -213,7 +230,7 @@
 
 .sudoku-cell[data-row="2"],
 .sudoku-cell[data-row="5"] {
-  border-bottom: 2.5px solid #2A241E;
+  border-bottom: 2.5px solid var(--ink-primary);
 }
 
 .sudoku-cell[data-row="8"] {
@@ -223,7 +240,7 @@
 .sudoku-cell.is-given {
   color: var(--ink-primary);
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .sudoku-cell.is-peer {
@@ -268,7 +285,7 @@
   inset: 0;
   z-index: 10;
   background-color: var(--bg-surface);
-  border: 2.5px solid #2A241E;
+  border: 2.5px solid var(--ink-primary);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -309,7 +326,7 @@
 .sudoku-tool-btn.is-active {
   background-color: var(--brand-primary);
   border-color: var(--brand-primary);
-  color: #FFFDF9;
+  color: var(--brand-on-primary);
 }
 
 .sudoku-pad {
@@ -364,9 +381,9 @@
   width: 100%;
   margin-inline: auto;
   background-color: var(--bg-surface);
-  border: 3px solid #3A2B20;
+  border: 3px solid var(--border-hover);
   border-radius: var(--radius-lg);
-  box-shadow: 0 4px 0 rgba(31, 36, 33, 0.12);
+  box-shadow: 0 5px 0 var(--card-depth-color);
   overflow: clip;
   user-select: none;
 }
@@ -376,20 +393,20 @@
   align-items: center;
   justify-content: center;
   padding: 13%;
-  border: 1px solid #3A2B20;
+  border: 1px solid var(--border-hover);
 }
 
-/* Warm Tabletop Club Yards matching ludo.js PLAYER_CONFIGS */
-.ludo-yard--navy { background-color: #1E4D3B; }
-.ludo-yard--teal { background-color: #B85233; }
-.ludo-yard--yellow { background-color: #E4B23C; }
-.ludo-yard--pink { background-color: #394E7A; }
+/* Vibrant Playground Pop Yards */
+.ludo-yard--navy { background-color: #10B981; }
+.ludo-yard--teal { background-color: #EF4444; }
+.ludo-yard--yellow { background-color: #FACC15; }
+.ludo-yard--pink { background-color: #2563EB; }
 
 .ludo-yard__inner {
   width: 100%;
   height: 100%;
   background-color: var(--bg-surface);
-  border: 2px solid #3A2B20;
+  border: 2px solid var(--border-hover);
   border-radius: var(--radius-md);
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -408,14 +425,14 @@
   position: relative;
 }
 
-.ludo-yard__pad--navy { border-color: #1E4D3B; background-color: #E3EFE9; }
-.ludo-yard__pad--teal { border-color: #B85233; background-color: #F9EAE4; }
-.ludo-yard__pad--yellow { border-color: #B3841D; background-color: #FCF4DC; }
-.ludo-yard__pad--pink { border-color: #394E7A; background-color: #E8EEF7; }
+.ludo-yard__pad--navy { border-color: #10B981; background-color: rgba(16, 185, 129, 0.14); }
+.ludo-yard__pad--teal { border-color: #EF4444; background-color: rgba(239, 68, 68, 0.14); }
+.ludo-yard__pad--yellow { border-color: #CA8A04; background-color: rgba(250, 204, 21, 0.18); }
+.ludo-yard__pad--pink { border-color: #2563EB; background-color: rgba(37, 99, 235, 0.14); }
 
 .ludo-goal {
   position: relative;
-  border: 1px solid #3A2B20;
+  border: 1px solid var(--border-hover);
   background-color: var(--bg-surface);
   overflow: clip;
 }
@@ -438,7 +455,7 @@
 
 .ludo-cell {
   position: relative;
-  border: 0.5px solid #D8CEBC;
+  border: 0.5px solid var(--border-crisp);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -451,15 +468,15 @@
   width: 78%;
   aspect-ratio: 1 / 1;
   border-radius: 50%;
-  border: 2px solid #FFFDF9;
-  box-shadow: 0 2px 0 rgba(31, 36, 33, 0.36);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 0 rgba(15, 23, 42, 0.34);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-body);
+  font-family: var(--font-display);
   font-size: clamp(0.58rem, 1.1vw, 0.75rem);
-  font-weight: 700;
-  color: #FFFDF9;
+  font-weight: 800;
+  color: #FFFFFF;
   padding: 0;
   line-height: 1;
   position: relative;
@@ -471,10 +488,10 @@
   width: 78%;
 }
 
-.ludo-token--navy { background-color: #1E4D3B; }
-.ludo-token--teal { background-color: #B85233; }
-.ludo-token--yellow { background-color: #E4B23C; color: #1F2421; border-color: #1F2421; }
-.ludo-token--pink { background-color: #394E7A; }
+.ludo-token--navy { background-color: #10B981; }
+.ludo-token--teal { background-color: #EF4444; }
+.ludo-token--yellow { background-color: #FACC15; color: #0F172A; border-color: #0F172A; }
+.ludo-token--pink { background-color: #2563EB; }
 
 .ludo-token.is-selectable {
   outline: 2.5px solid var(--ink-primary);
@@ -518,7 +535,7 @@
   height: 68px;
   border-radius: 14px;
   background-color: var(--bg-surface);
-  border: 2px solid #3A2B20;
+  border: 2px solid var(--border-hover);
   border-bottom-width: 4px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -747,16 +764,16 @@
   color: var(--brand-primary);
 }
 
-/* Handcrafted Walnut Connect Four Frame */
+/* Playground Pop Royal Cobalt Connect Four Rack */
 .c4-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
   padding: 14px;
-  background-color: #6B4429;
-  border: 3px solid #472B17;
+  background-color: #2563EB;
+  border: 3px solid #1E40AF;
   border-radius: var(--radius-lg);
-  box-shadow: 0 5px 0 rgba(31, 36, 33, 0.16);
+  box-shadow: 0 5px 0 #1E3A8A;
   max-width: max(300px, min(480px, calc(100vh - 360px)));
   max-width: max(300px, min(480px, calc(100dvh - 360px)));
   width: 100%;
@@ -767,19 +784,19 @@
   aspect-ratio: 1 / 1;
   border-radius: 50%;
   background-color: var(--bg-canvas);
-  border: 2px solid #472B17;
+  border: 2px solid #1E3A8A;
   transition: transform 140ms var(--ease-tactile);
 }
 
-.c4-slot--p1 { background-color: #E4B23C; }
-.c4-slot--p2 { background-color: #C24535; }
+.c4-slot--p1 { background-color: #FACC15; }
+.c4-slot--p2 { background-color: #EF4444; }
 
 .c4-slot.is-win-cell {
-  box-shadow: 0 0 0 3px #FFFDF9, 0 0 0 6px var(--accent-gold);
+  box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 6px var(--accent-gold);
   transform: scale(1.06);
 }
 
-/* Tactile Carved Checkers Discs */
+/* Tactile Checkers Discs */
 .checker-disc {
   width: 78%;
   height: 78%;
@@ -788,25 +805,25 @@
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 800;
   font-size: 0.9rem;
-  box-shadow: 0 3px 0 rgba(31, 36, 33, 0.28);
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.28);
   pointer-events: none;
 }
 
 .checker-disc--light {
-  background-color: #FBF4E4;
-  color: #593923;
-  border: 2.5px solid #8A5D3B;
+  background-color: #FFFFFF;
+  color: #1E3A8A;
+  border: 2.5px solid #94A3B8;
 }
 
 .checker-disc--dark {
-  background-color: #B84231;
-  color: #FFFDF9;
-  border: 2.5px solid #6E2318;
+  background-color: #EF4444;
+  color: #FFFFFF;
+  border: 2.5px solid #B91C1C;
 }
 
-/* Warm Tabletop Memory Tiles */
+/* Tactile Memory Tiles */
 .memory-grid-4x4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -823,13 +840,13 @@
   border: 1.5px solid var(--brand-primary-lip);
   border-bottom-width: 3px;
   background-color: var(--brand-primary);
-  color: #FBF2DF;
+  color: var(--brand-on-primary);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-display);
   font-size: 1.35rem;
-  font-weight: 700;
+  font-weight: 800;
   transition: transform 140ms var(--ease-tactile), background-color 140ms ease;
 }
 
@@ -884,15 +901,21 @@
 }
 
 .uno-felt {
-  background-color: #1E4D3B;
-  border: 4px solid #593923;
-  box-shadow: inset 0 0 0 2px #2A654E, 0 5px 0 rgba(31, 36, 33, 0.14);
+  background: linear-gradient(145deg, #0EA5E9 0%, #2563EB 58%, #1D4ED8 100%);
+  border: 3px solid #1E40AF;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16), 0 6px 0 #1E3A8A;
   border-radius: 26px;
   padding: 18px 24px 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  color: #FFFDF9;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .uno-felt {
+  background: radial-gradient(circle at 50% 40%, #14533D 0%, #0B2E22 100%);
+  border-color: #236B52;
+  box-shadow: inset 0 0 0 2px rgba(52, 211, 153, 0.16), 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 .uno-felt-top {
@@ -912,7 +935,7 @@
   justify-content: center;
 }
 
-/* Opponent seats on forest felt */
+/* Opponent seats on table felt */
 .uno-opp {
   position: relative;
   display: flex;
@@ -921,14 +944,24 @@
   gap: 8px;
   min-width: 170px;
   padding: 12px 16px 10px;
-  background-color: #163B2D;
-  border: 2px solid #2D6A52;
+  background-color: rgba(15, 23, 42, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.24);
   border-radius: 16px;
 }
 
 .uno-opp.is-turn {
-  border-color: var(--accent-gold);
-  background-color: #1D503D;
+  border-color: #FACC15;
+  background-color: rgba(15, 23, 42, 0.44);
+}
+
+[data-theme="dark"] .uno-opp {
+  background-color: rgba(9, 25, 19, 0.72);
+  border-color: #236B52;
+}
+
+[data-theme="dark"] .uno-opp.is-turn {
+  border-color: #F5A623;
+  background-color: rgba(20, 83, 61, 0.86);
 }
 
 .uno-turn-tag {
@@ -1083,39 +1116,39 @@
   margin-left: -26px;
 }
 
-/* UNO rich tabletop card pigments */
+/* UNO crisp Playground Pop card pigments */
 .uno-card {
-  --c: #2C4B7C;
-  --ink: #2C4B7C;
+  --c: #2563EB;
+  --ink: #1D4ED8;
   position: relative;
   display: block;
   width: 76px;
   height: 110px;
   padding: 0;
-  border: 3px solid #FFFDF9;
-  border-radius: 12px;
+  border: 3px solid #FFFFFF;
+  border-radius: 13px;
   background-color: var(--c);
-  box-shadow: 0 3px 0 rgba(15, 26, 20, 0.38);
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.34);
   overflow: clip;
-  color: #FFFDF9;
+  color: #FFFFFF;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 800;
   flex-shrink: 0;
   user-select: none;
   transition: transform var(--duration-fast) var(--ease-tactile), filter var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
 
-.uno-card--red { --c: #B83A4B; --ink: #9E2A3A; background-color: var(--c); }
-.uno-card--blue { --c: #2C4B7C; --ink: #233E68; background-color: var(--c); }
-.uno-card--green { --c: #247A59; --ink: #1B6146; background-color: var(--c); }
-.uno-card--yellow { --c: #E4B23C; --ink: #8C5E08; background-color: var(--c); color: #1F2421; }
-.uno-card--wild { --c: #25221E; --ink: #1F2421; background-color: var(--c); }
-.uno-card--back { --c: #241F1B; --ink: #E4B23C; background-color: var(--c); }
+.uno-card--red { --c: #EF4444; --ink: #DC2626; background-color: var(--c); }
+.uno-card--blue { --c: #2563EB; --ink: #1D4ED8; background-color: var(--c); }
+.uno-card--green { --c: #10B981; --ink: #059669; background-color: var(--c); }
+.uno-card--yellow { --c: #FACC15; --ink: #B45309; background-color: var(--c); color: #0F172A; }
+.uno-card--wild { --c: #0F172A; --ink: #0F172A; background-color: var(--c); }
+.uno-card--back { --c: #1E293B; --ink: #FACC15; background-color: var(--c); }
 
 .uno-card__corner {
   position: absolute;
-  font-family: var(--font-body);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 800;
   font-size: 0.78rem;
   line-height: 1;
 }
@@ -1130,14 +1163,14 @@
   width: 70%;
   height: 80%;
   transform: translate(-50%, -50%) rotate(-24deg);
-  background-color: #FFFDF9;
+  background-color: #FFFFFF;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.uno-card--back .uno-card__oval { background-color: #B83A4B; }
+.uno-card--back .uno-card__oval { background-color: #EF4444; }
 
 .uno-card__value {
   transform: rotate(24deg);
@@ -1362,11 +1395,13 @@
   gap: var(--space-3);
 }
 
-/* Warm High-Contrast Board Reinforcements */
-[data-contrast="high"] .chess-sq--light { background-color: #FFF7E8; }
-[data-contrast="high"] .chess-sq--dark { background-color: #8E5F3B; }
-[data-contrast="high"] .sudoku-cell { border-color: #9A8D78; }
-[data-contrast="high"] .ludo-cell { border-color: #7A6D5A; }
+/* High-Contrast Board Reinforcements (Light & Dark) */
+[data-contrast="high"] .chess-sq--light { background-color: #FFFFFF; }
+[data-contrast="high"] .chess-sq--dark { background-color: #60A5FA; }
+[data-theme="dark"][data-contrast="high"] .chess-sq--light { background-color: #E2E8F0; }
+[data-theme="dark"][data-contrast="high"] .chess-sq--dark { background-color: #334155; }
+[data-contrast="high"] .sudoku-cell { border-color: var(--border-hover); }
+[data-contrast="high"] .ludo-cell { border-color: var(--border-hover); }
 
 /* Responsive Arena Breakpoints */
 @media (max-width: 1023px) {

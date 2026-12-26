@@ -1,15 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#F6F1E7" />
-  <meta name="description" content="MINDORA — Pull up a chair for 21 handcrafted tabletop classics, logic puzzles, brain drills, and local vs AI matches. Instant play, zero login." />
-  <title>MINDORA — Tabletop &amp; Brain Games Club</title>
+  <meta name="theme-color" content="#F4F7FB" />
+  <meta name="description" content="MINDORA — Play 21 handcrafted board classics, card tables, logic puzzles, and quick brain drills in one tap. Zero sign-up, zero ads, Playground Pop &amp; Midnight Console modes." />
+  <title>MINDORA — Instant Board, Puzzle &amp; Brain Games</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    try {
+      var raw = localStorage.getItem('mindora_settings');
+      if (raw) {
+        var cfg = JSON.parse(raw);
+        if (cfg && cfg.theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', '#0C1018');
+        }
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>

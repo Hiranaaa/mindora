@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MINDORA SHELL, GRID & CLUBHOUSE RHYTHM
+   MINDORA v2 SHELL LAYOUT, NAVBAR SEARCH & DUAL-THEME GRIDS
    ========================================================================== */
 
 .app-shell {
@@ -7,7 +7,6 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  overflow-x: clip;
 }
 
 .container {
@@ -19,35 +18,36 @@
 
 .main-content {
   flex: 1 0 auto;
-  padding-top: var(--space-8);
+  padding-top: var(--space-6);
   padding-bottom: var(--space-16);
 }
 
 .section-block {
-  margin-top: var(--space-16);
+  margin-top: var(--space-10);
 }
 
 .section-block--compact {
-  margin-top: var(--space-12);
+  margin-top: var(--space-8);
 }
 
 .section-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
 }
 
 .section-header__copy {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 3px;
 }
 
 .section-subtitle {
   color: var(--ink-secondary);
-  font-size: 0.9625rem;
+  font-size: 0.92rem;
   max-width: 64ch;
 }
 
@@ -59,6 +59,12 @@
   height: var(--navbar-height);
   background-color: var(--bg-surface);
   border-bottom: 1.5px solid var(--border-crisp);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+[data-theme="dark"] .site-header {
+  background-color: rgba(16, 21, 32, 0.94);
+  backdrop-filter: blur(12px);
 }
 
 .site-header__inner {
@@ -66,19 +72,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-6);
+  gap: var(--space-4);
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 10px;
   font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 1.28rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   color: var(--ink-primary);
   flex-shrink: 0;
+  transition: transform var(--duration-fast) var(--ease-tactile);
+}
+
+.brand-mark:hover {
+  transform: translateY(-1px);
+}
+
+[data-theme="dark"] .brand-mark {
+  letter-spacing: 0.02em;
 }
 
 .brand-mark__icon {
@@ -87,24 +102,62 @@
   flex-shrink: 0;
 }
 
+/* Inline Navbar Quick Search (Desktop) */
+.navbar-search {
+  flex: 0 1 240px;
+  min-width: 170px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 13px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-subtle);
+  border: 1.5px solid var(--border-crisp);
+  color: var(--ink-secondary);
+  transition: border-color var(--duration-fast) ease, background-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+}
+
+.navbar-search:focus-within {
+  border-color: var(--brand-primary);
+  background-color: var(--bg-surface);
+  box-shadow: 0 0 0 3px var(--brand-primary-soft);
+}
+
+.navbar-search__input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.navbar-search__input::placeholder {
+  color: var(--ink-muted);
+}
+
 .primary-nav {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 4px;
 }
 
 .primary-nav__link {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  min-height: 42px;
-  border-radius: var(--radius-pill);
-  font-size: 0.9375rem;
-  font-weight: 600;
+  padding: 8px 14px;
+  min-height: 40px;
+  border-radius: var(--radius-md);
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
   color: var(--ink-secondary);
   transition: background-color var(--duration-fast) var(--ease-tactile),
-              color var(--duration-fast) var(--ease-tactile);
+              color var(--duration-fast) var(--ease-tactile),
+              transform var(--duration-fast) var(--ease-tactile);
   white-space: nowrap;
 }
 
@@ -114,16 +167,49 @@
 }
 
 .primary-nav__link.is-active {
-  background-color: var(--brand-primary-soft);
+  background-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+
+[data-theme="dark"] .primary-nav__link.is-active {
+  background-color: var(--bg-elevated);
   color: var(--brand-primary);
-  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(245, 166, 35, 0.28);
 }
 
 .header-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.theme-toggle-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+  border: 1.5px solid var(--border-crisp);
+  color: var(--ink-primary);
+  transition: transform var(--duration-fast) var(--ease-tactile),
+              border-color var(--duration-fast) ease,
+              background-color var(--duration-fast) ease,
+              color var(--duration-fast) ease;
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+  transform: translateY(-1px);
+}
+
+.theme-toggle-btn:active {
+  transform: translateY(1px);
 }
 
 .mobile-only-nav-action,
@@ -131,23 +217,25 @@
   display: none;
 }
 
-/* Clubhouse Player Pill */
+/* Player Pill */
 .guest-pill {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 4px 14px 4px 5px;
-  min-height: 44px;
-  background-color: var(--bg-canvas);
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  min-height: 42px;
+  background-color: var(--bg-elevated);
   border: 1.5px solid var(--border-crisp);
   border-radius: var(--radius-pill);
   transition: border-color var(--duration-fast) var(--ease-tactile),
-              background-color var(--duration-fast) var(--ease-tactile);
+              background-color var(--duration-fast) var(--ease-tactile),
+              transform var(--duration-fast) var(--ease-tactile);
 }
 
 .guest-pill:hover {
   border-color: var(--border-hover);
   background-color: var(--bg-subtle);
+  transform: translateY(-1px);
 }
 
 .guest-pill.is-active {
@@ -158,23 +246,23 @@
 .guest-pill__meta {
   display: flex;
   flex-direction: column;
-  line-height: 1.18;
+  line-height: 1.15;
   text-align: left;
 }
 
 .guest-pill__name {
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: var(--ink-primary);
-  max-width: 120px;
+  max-width: 112px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .guest-pill__level {
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.71rem;
+  font-weight: 800;
   color: var(--brand-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -184,11 +272,12 @@
   display: none;
 }
 
-/* Minimal Warm Clubhouse Footer */
+/* Footer */
 .site-footer {
   border-top: 1.5px solid var(--border-crisp);
   background-color: var(--bg-surface);
   padding-block: var(--space-8);
+  transition: background-color 180ms ease, border-color 180ms ease;
 }
 
 .site-footer__inner {
@@ -206,7 +295,7 @@
 }
 
 .site-footer__tagline {
-  font-size: 0.875rem;
+  font-size: 0.86rem;
   color: var(--ink-secondary);
 }
 
@@ -218,7 +307,7 @@
 }
 
 .site-footer__link {
-  font-size: 0.875rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--ink-secondary);
   padding-block: var(--space-2);
@@ -265,7 +354,7 @@
 .play-topbar__title {
   font-family: var(--font-display);
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--ink-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -277,21 +366,21 @@
   padding-block: var(--space-6);
 }
 
-/* Grid Helpers */
+/* Grid Helpers (4-Column Playground Pop Game Store Grid!) */
 .grid-games {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-6);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
 }
 
 .grid-cards-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
 .grid-cards-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
