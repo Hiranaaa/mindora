@@ -5,6 +5,8 @@ import { ensureGuestProfile, getLevelProgress } from '../services/guest.js';
 import {
   addSimulatedPeerToRoom,
   createPrivateRoom,
+  fillRoomWithBots,
+  getArenaGameConfig,
   getMatchResultById,
   getRealtimeStatusLabel,
   getRoomByCode,
@@ -18,15 +20,27 @@ import { GAMES_CATALOG, getGameById } from '../utils/constants.js';
 import { copyToClipboard, escapeHtml, formatNumber, formatTime, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
 
-const MULTI_GAMES = GAMES_CATALOG.filter((g) => g.modes.includes('Multiplayer'));
+const ARENA_GAME_IDS = ['uno-2v2', 'quiz-battle', 'chess', 'ludo', 'memory-battle', 'typing-race'];
+const ARENA_GAMES = ARENA_GAME_IDS.map((id) => getGameById(id)).filter(Boolean);
+
+function formatRoomSettingSummary(room) {
+  const cfg = getArenaGameConfig(room.gameId);
+  if (cfg.controlType === 'chess_clock') {
+    const mode = room.opponentMode === 'local' ? 'Local 2P' : 'vs AI';
+    return `${mode} · ${room.clockMinutes || 10} min clock`;
+  }
+  if (cfg.controlType === 'quiz_timer') {
+    return `${room.turnTimer || 12}s per question`;
+  }
+  const paceLabel = room.aiPace === 'relaxed' ? 'Relaxed AI' : room.aiPace === 'snappy' ? 'Snappy AI' : 'Standard AI';
+  return `${room.opponentMode === 'local' ? 'Local 2P' : paceLabel}`;
+}
 
 export function renderMultiplayerHubPage() {
   const publicRooms = listPublicRooms();
   const statusLabel = getRealtimeStatusLabel();
 
-  const gameOptionsHtml = MULTI_GAMES.filter((g) =>
-    ['quiz-battle', 'uno-2v2', 'chess', 'ludo', 'memory-battle', 'typing-race'].includes(g.id)
-  )
+  const gameOptionsHtml = ARENA_GAMES
     .map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.title)}</option>`)
     .join('');
 
@@ -38,12 +52,12 @@ export function renderMultiplayerHubPage() {
           <div>
             <strong style="font-family:var(--font-display);">${escapeHtml(room.gameTitle)}</strong>
             <p style="font-size:0.8125rem;color:var(--ink-secondary);">
-              Host: ${escapeHtml(room.hostName)} • Seats: <span class="tabular-nums">${room.players.length}/${room.maxSeats}</span> • ${room.turnTimer}s turn
+              Host: ${escapeHtml(room.hostName)} • Seats: <span class="tabular-nums">${room.players.length}/${room.maxSeats}</span> • ${escapeHtml(formatRoomSettingSummary(room))}
             </p>
           </div>
         </div>
         <button type="button" class="btn btn--secondary btn--sm" data-quick-seat="${escapeHtml(room.code)}">
-          <span>Join Seat</span>
+          <span>Take Seat</span>
           ${iconSvg('arrowRight', 15)}
         </button>
       </div>
@@ -54,10 +68,10 @@ export function renderMultiplayerHubPage() {
     <section aria-labelledby="multi-hub-heading">
       <div class="section-header" style="margin-bottom:var(--space-5);flex-wrap:wrap;">
         <div class="section-header__copy">
-          <span class="eyebrow">Tabletop &amp; Arena</span>
-          <h1 id="multi-hub-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.5rem);">Multiplayer Hub</h1>
+          <span class="section-kicker">Tabletop Arena</span>
+          <h1 id="multi-hub-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.5rem);">Play Against Smart AI &amp; Pass-and-Play</h1>
           <p class="section-subtitle">
-            Jump into team and arena matches right away against smart AI opponents, or practice custom table setups on this device.
+            Pull up a seat at an instant AI table, customize match clocks and AI pace, or play 2-player classics side by side on this device.
           </p>
         </div>
         <span class="badge badge--teal">${escapeHtml(statusLabel)}</span>
@@ -66,28 +80,17 @@ export function renderMultiplayerHubPage() {
       <div class="notice-banner" style="margin-bottom:var(--space-6);">
         <span class="notice-banner__icon">${iconSvg('info', 18)}</span>
         <p>
-          <strong>Practice Mode Active:</strong> All tables below currently match you with local AI opponents so you can play immediately with zero wait. Real-time online rooms across separate devices are coming in a future update.
+          <strong>Local Club Tables:</strong> Tables below pair you instantly with AI clubmates (or Pass-and-Play on 1v1 boards) with zero waiting. Online rooms across separate devices are planned for a future update.
         </p>
-      </div>
-
-      <div id="matchmaking-banner" class="bento-card" style="display:none;margin-bottom:var(--space-6);border-color:var(--accent-teal);">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
-          <div>
-            <span class="badge badge--teal">Matchmaking Active</span>
-            <h2 class="card-h3" id="matchmaking-title" style="margin-top:8px;">Searching for opponents...</h2>
-            <p class="tabular-nums" id="matchmaking-timer" style="font-size:0.875rem;color:var(--ink-secondary);">Elapsed: 00:00</p>
-          </div>
-          <button type="button" class="btn btn--secondary" id="cancel-matchmaking">Cancel Search</button>
-        </div>
       </div>
 
       <div class="multi-pillars">
         <article class="pillar-card">
           <div style="display:flex;flex-direction:column;gap:12px;">
-            <span class="eyebrow" style="color:var(--accent-teal-text);">01 / Instant Match</span>
-            <h2 class="card-h3">Quick Match</h2>
+            <span class="section-kicker" style="color:var(--accent-multi-text);">Instant Seat</span>
+            <h2 class="card-h3">Quick AI Table</h2>
             <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Jump straight into a table filled with smart AI opponents ready to play in seconds.
+              Pick any arena game and open a ready-to-play table with club AI opponents right away.
             </p>
             <div class="field-group">
               <label for="quick-match-game" class="field-label">Choose Game</label>
@@ -98,16 +101,16 @@ export function renderMultiplayerHubPage() {
           </div>
           <button type="button" class="btn btn--primary btn--full" id="start-quick-match">
             ${iconSvg('play', 16)}
-            <span>Find Match</span>
+            <span>Open Table Now</span>
           </button>
         </article>
 
         <article class="pillar-card">
           <div style="display:flex;flex-direction:column;gap:12px;">
-            <span class="eyebrow">02 / Custom Table</span>
-            <h2 class="card-h3">Create Practice Room</h2>
+            <span class="section-kicker">Custom Rules</span>
+            <h2 class="card-h3">Configure a Table</h2>
             <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Choose your game, seat count, and turn timer to set up a custom local match table.
+              Choose your game, Chess clock or Quiz timer, AI pace, and roster before starting.
             </p>
           </div>
           <a href="#/multiplayer/create" class="btn btn--primary btn--full">
@@ -118,13 +121,13 @@ export function renderMultiplayerHubPage() {
 
         <article class="pillar-card">
           <div style="display:flex;flex-direction:column;gap:12px;">
-            <span class="eyebrow">03 / Join Table</span>
-            <h2 class="card-h3">Enter Table Code</h2>
+            <span class="section-kicker">Saved Table Code</span>
+            <h2 class="card-h3">Reopen a Local Table</h2>
             <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Enter a local table code such as <strong>MND482</strong> or <strong>QUIZ99</strong> to jump right into a lobby.
+              Re-enter a local preset code like <strong>MND482</strong>, <strong>QUIZ99</strong>, or <strong>CHSS10</strong>.
             </p>
             <form id="hub-join-form" style="display:flex;flex-direction:column;gap:10px;" novalidate>
-              <label for="hub-join-input" class="sr-only">Room code</label>
+              <label for="hub-join-input" class="sr-only">Table code</label>
               <input
                 id="hub-join-input"
                 type="text"
@@ -135,7 +138,7 @@ export function renderMultiplayerHubPage() {
               />
               <p id="hub-join-error" class="field-error" style="min-height:18px;" aria-live="polite"></p>
               <button type="submit" class="btn btn--secondary btn--full">
-                <span>Join Room</span>
+                <span>Open Table</span>
               </button>
             </form>
           </div>
@@ -146,8 +149,8 @@ export function renderMultiplayerHubPage() {
     <section class="section-block--compact" aria-labelledby="public-rooms-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <span class="eyebrow">Ready-to-Play Directory</span>
-          <h2 id="public-rooms-heading">Open Practice Tables</h2>
+          <span class="section-kicker">Ready-to-Play Directory</span>
+          <h2 id="public-rooms-heading">Open Club Tables</h2>
         </div>
         <a href="#/multiplayer/join" class="btn btn--ghost btn--sm">Enter Code</a>
       </div>
@@ -160,54 +163,18 @@ export function renderMultiplayerHubPage() {
   return {
     html,
     onMount(container) {
-      let queueTimer = null;
-      let matchTimeout = null;
-
-      const clearQueue = () => {
-        if (queueTimer) window.clearInterval(queueTimer);
-        if (matchTimeout) window.clearTimeout(matchTimeout);
-        queueTimer = null;
-        matchTimeout = null;
-      };
-
-      const banner = container.querySelector('#matchmaking-banner');
-      const titleEl = container.querySelector('#matchmaking-title');
-      const timerEl = container.querySelector('#matchmaking-timer');
       const gameSelect = container.querySelector('#quick-match-game');
 
       container.querySelector('#start-quick-match')?.addEventListener('click', () => {
-        clearQueue();
         const gameId = gameSelect?.value || 'quiz-battle';
-        const game = getGameById(gameId);
-        let elapsed = 0;
-
-        if (banner) banner.style.display = 'block';
-        if (titleEl) titleEl.textContent = `Pairing table for ${game?.title || 'Quick Match'}...`;
-        if (timerEl) timerEl.textContent = 'Elapsed: 00:00';
-
-        queueTimer = window.setInterval(() => {
-          elapsed += 1;
-          if (timerEl) timerEl.textContent = `Elapsed: ${formatTime(elapsed)}`;
-        }, 1000);
-
-        matchTimeout = window.setTimeout(() => {
-          clearQueue();
-          const room = createPrivateRoom({
-            gameId,
-            maxSeats: gameId === 'chess' ? 2 : 4,
-            turnTimer: 30,
-            visibility: 'public',
-            autoFillBots: true
-          });
-          showToast({ message: `Match found! Entering ${room.code} lobby.`, type: 'success' });
-          navigateTo(`/multiplayer/lobby/${room.code}`);
-        }, 1800);
-      });
-
-      container.querySelector('#cancel-matchmaking')?.addEventListener('click', () => {
-        clearQueue();
-        if (banner) banner.style.display = 'none';
-        showToast({ message: 'Matchmaking canceled.', type: 'info' });
+        const room = createPrivateRoom({
+          gameId,
+          visibility: 'public',
+          autoFillBots: true
+        });
+        fillRoomWithBots(room.code);
+        showToast({ message: `Table ${room.code} ready!`, type: 'success' });
+        navigateTo(`/multiplayer/lobby/${room.code}`);
       });
 
       const form = container.querySelector('#hub-join-form');
@@ -235,26 +202,91 @@ export function renderMultiplayerHubPage() {
           navigateTo(`/multiplayer/lobby/${res.room.code}`);
         });
       });
-
-      return clearQueue;
     }
   };
 }
 
 export function renderCreateRoomPage() {
-  const selectable = MULTI_GAMES.filter((g) =>
-    ['uno-2v2', 'quiz-battle', 'chess', 'ludo', 'memory-battle', 'typing-race'].includes(g.id)
-  );
   let selectedGameId = 'uno-2v2';
 
-  const optionsHtml = selectable.map((g) => `
+  const renderDynamicFields = (gameId) => {
+    const cfg = getArenaGameConfig(gameId);
+    const seatSummary = `
+      <div class="field-group">
+        <span class="field-label">Table Size</span>
+        <div class="badge badge--navy" style="align-self:flex-start;">
+          Locked to ${cfg.maxSeats} seats (empty seats auto-fill with AI on start)
+        </div>
+      </div>
+    `;
+
+    if (cfg.controlType === 'chess_clock') {
+      return `
+        ${seatSummary}
+        <div class="field-group">
+          <label for="create-opponent-mode" class="field-label">Opponent Mode</label>
+          <select id="create-opponent-mode" class="select-control">
+            <option value="bot" selected>Solo vs AI Tactician</option>
+            <option value="local">Local 2P Pass-and-Play</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="create-clock-minutes" class="field-label">Match Clock (per player)</label>
+          <select id="create-clock-minutes" class="select-control">
+            <option value="3">3 Minutes (Blitz)</option>
+            <option value="5">5 Minutes (Rapid)</option>
+            <option value="10" selected>10 Minutes (Standard)</option>
+          </select>
+        </div>
+      `;
+    }
+
+    if (cfg.controlType === 'quiz_timer') {
+      return `
+        ${seatSummary}
+        <div class="field-group">
+          <label for="create-timer" class="field-label">Time per Question</label>
+          <select id="create-timer" class="select-control">
+            <option value="10">10 Seconds (Fast)</option>
+            <option value="12" selected>12 Seconds (Standard)</option>
+            <option value="15">15 Seconds (Comfortable)</option>
+            <option value="20">20 Seconds (Relaxed)</option>
+          </select>
+        </div>
+      `;
+    }
+
+    const supportsLocal2P = gameId === 'memory-battle';
+    return `
+      ${seatSummary}
+      ${supportsLocal2P ? `
+        <div class="field-group">
+          <label for="create-opponent-mode" class="field-label">Opponent Mode</label>
+          <select id="create-opponent-mode" class="select-control">
+            <option value="bot" selected>Solo vs AI</option>
+            <option value="local">Local 2P Pass-and-Play</option>
+          </select>
+        </div>
+      ` : ''}
+      <div class="field-group">
+        <label for="create-ai-pace" class="field-label">AI Pace</label>
+        <select id="create-ai-pace" class="select-control">
+          <option value="relaxed">Relaxed</option>
+          <option value="standard" selected>Standard</option>
+          <option value="snappy">Snappy</option>
+        </select>
+      </div>
+    `;
+  };
+
+  const optionsHtml = ARENA_GAMES.map((g) => `
     <button
       type="button"
       class="selectable-game-option ${g.id === selectedGameId ? 'is-selected' : ''}"
       data-select-game="${escapeHtml(g.id)}"
       aria-pressed="${g.id === selectedGameId ? 'true' : 'false'}"
     >
-      <div style="width:72px;height:48px;border-radius:8px;overflow:hidden;border:1px solid var(--border-crisp);flex-shrink:0;">
+      <div style="width:76px;height:46px;border-radius:8px;overflow:hidden;border:1px solid var(--border-crisp);flex-shrink:0;">
         ${getGameArtSvg(g.id)}
       </div>
       <div style="min-width:0;">
@@ -269,62 +301,49 @@ export function renderCreateRoomPage() {
       <div style="margin-bottom:var(--space-5);">
         <a href="#/multiplayer" class="btn btn--ghost btn--sm">
           ${iconSvg('arrowLeft', 16)}
-          <span>Back to Multiplayer Hub</span>
+          <span>Back to Tabletop Arena</span>
         </a>
       </div>
 
       <div class="section-header" style="margin-bottom:var(--space-6);">
         <div class="section-header__copy">
-          <span class="eyebrow">Custom Match Builder</span>
-          <h1 id="create-room-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.4rem);">Create Practice Table</h1>
-          <p class="section-subtitle">Pick a multiplayer game and customize seat count, turn timer, and AI opponents on this device.</p>
+          <span class="section-kicker">Custom Match Builder</span>
+          <h1 id="create-room-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.4rem);">Configure a Table</h1>
+          <p class="section-subtitle">Pick an arena game — table size and clock controls adapt automatically to each game’s rules.</p>
         </div>
       </div>
 
       <div class="create-room-grid">
         <div class="bento-card">
-          <p class="eyebrow" style="margin-bottom:14px;">1. Select Game</p>
+          <p class="section-kicker" style="margin-bottom:14px;">1. Select Game</p>
           <div class="selectable-game-grid" id="create-game-options">
             ${optionsHtml}
           </div>
         </div>
 
         <form class="bento-card" id="create-room-form" style="display:flex;flex-direction:column;gap:16px;">
-          <p class="eyebrow">2. Room Settings</p>
+          <p class="section-kicker">2. Table Settings</p>
           <p style="font-weight:700;" id="create-selected-label">Selected: UNO 2v2 Team Mode</p>
 
-          <div class="field-group">
-            <label for="create-seats" class="field-label">Maximum Seats</label>
-            <select id="create-seats" class="select-control">
-              <option value="4" selected>4 Players (2v2 / Full Table)</option>
-              <option value="2">2 Players (1v1 Duel)</option>
-            </select>
+          <div id="create-dynamic-fields" style="display:flex;flex-direction:column;gap:14px;">
+            ${renderDynamicFields(selectedGameId)}
           </div>
 
           <div class="field-group">
-            <label for="create-timer" class="field-label">Turn Timer</label>
-            <select id="create-timer" class="select-control">
-              <option value="15">15 Seconds (Speed)</option>
-              <option value="30" selected>30 Seconds (Standard)</option>
-              <option value="60">60 Seconds (Relaxed)</option>
-            </select>
-          </div>
-
-          <div class="field-group">
-            <label for="create-visibility" class="field-label">Room Visibility</label>
+            <label for="create-visibility" class="field-label">Directory Listing</label>
             <select id="create-visibility" class="select-control">
-              <option value="private" selected>Private Code Only</option>
-              <option value="public">List in Open Rooms</option>
+              <option value="private" selected>Private Table Code</option>
+              <option value="public">List in Open Club Tables</option>
             </select>
           </div>
 
           <label style="display:flex;align-items:center;gap:10px;font-size:0.9rem;font-weight:600;cursor:pointer;">
             <input type="checkbox" id="create-autofill" checked style="width:18px;height:18px;" />
-            <span>Pre-seat 1 AI opponent for instant start</span>
+            <span>Pre-seat 1 AI clubmate in lobby</span>
           </label>
 
           <button type="submit" class="btn btn--primary btn--lg btn--full" style="margin-top:8px;">
-            <span>Create Room &amp; Generate Code</span>
+            <span>Create Table</span>
             ${iconSvg('arrowRight', 17)}
           </button>
         </form>
@@ -336,7 +355,7 @@ export function renderCreateRoomPage() {
     html,
     onMount(container) {
       const labelEl = container.querySelector('#create-selected-label');
-      const seatsSelect = container.querySelector('#create-seats');
+      const dynEl = container.querySelector('#create-dynamic-fields');
       const buttons = container.querySelectorAll('[data-select-game]');
 
       buttons.forEach((btn) => {
@@ -349,28 +368,30 @@ export function renderCreateRoomPage() {
             b.setAttribute('aria-pressed', active ? 'true' : 'false');
           });
           if (labelEl && game) labelEl.textContent = `Selected: ${game.title}`;
-          if (seatsSelect && selectedGameId === 'chess') {
-            seatsSelect.value = '2';
-          }
+          if (dynEl) dynEl.innerHTML = renderDynamicFields(selectedGameId);
         });
       });
 
       container.querySelector('#create-room-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
-        const maxSeats = Number(seatsSelect?.value || 4);
-        const turnTimer = Number(container.querySelector('#create-timer')?.value || 30);
+        const turnTimer = Number(container.querySelector('#create-timer')?.value || 0) || undefined;
+        const clockMinutes = Number(container.querySelector('#create-clock-minutes')?.value || 0) || undefined;
+        const aiPace = container.querySelector('#create-ai-pace')?.value || undefined;
+        const opponentMode = container.querySelector('#create-opponent-mode')?.value || undefined;
         const visibility = container.querySelector('#create-visibility')?.value || 'private';
         const autoFillBots = Boolean(container.querySelector('#create-autofill')?.checked);
 
         const room = createPrivateRoom({
           gameId: selectedGameId,
-          maxSeats,
           turnTimer,
+          clockMinutes,
+          aiPace,
+          opponentMode,
           visibility,
           autoFillBots
         });
 
-        showToast({ message: `Private room ${room.code} created!`, type: 'success' });
+        showToast({ message: `Table ${room.code} created!`, type: 'success' });
         navigateTo(`/multiplayer/lobby/${room.code}`);
       });
     }
@@ -383,22 +404,22 @@ export function renderJoinRoomPage() {
       <div style="margin-bottom:var(--space-5);">
         <a href="#/multiplayer" class="btn btn--ghost btn--sm">
           ${iconSvg('arrowLeft', 16)}
-          <span>Back to Multiplayer Hub</span>
+          <span>Back to Tabletop Arena</span>
         </a>
       </div>
 
       <div class="bento-card join-center-card" style="display:flex;flex-direction:column;gap:20px;">
         <div>
-          <span class="eyebrow">Join Room</span>
+          <span class="section-kicker">Open Saved Table</span>
           <h1 id="join-room-heading" class="section-h2" style="margin-top:6px;">Enter 6-Character Code</h1>
           <p style="color:var(--ink-secondary);margin-top:6px;">
-            Enter a table code created on this device, or pick one of the ready-to-play practice tables below.
+            Enter a table code created on this device, or pick one of the preset club tables below.
           </p>
         </div>
 
         <form id="join-room-form" style="display:flex;flex-direction:column;gap:14px;" novalidate>
           <div class="field-group">
-            <label for="join-code-input" class="field-label">Room Code</label>
+            <label for="join-code-input" class="field-label">Table Code</label>
             <input
               id="join-code-input"
               type="text"
@@ -411,13 +432,13 @@ export function renderJoinRoomPage() {
             <p id="join-code-error" class="field-error" style="min-height:18px;" role="alert"></p>
           </div>
           <button type="submit" class="btn btn--primary btn--lg btn--full">
-            <span>Enter Room Lobby</span>
+            <span>Enter Table Lobby</span>
             ${iconSvg('arrowRight', 17)}
           </button>
         </form>
 
         <div style="padding-top:16px;border-top:1.5px solid var(--border-crisp);">
-          <p class="eyebrow" style="margin-bottom:10px;">Demo Room Codes</p>
+          <p class="section-kicker" style="margin-bottom:10px;">Preset Club Tables</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <button type="button" class="btn btn--secondary btn--sm tabular-nums" data-demo-code="MND482">MND482 (UNO 2v2)</button>
             <button type="button" class="btn btn--secondary btn--sm tabular-nums" data-demo-code="QUIZ99">QUIZ99 (Quiz Battle)</button>
@@ -471,11 +492,11 @@ export function renderLobbyPage({ routeParams } = {}) {
     return {
       html: `
         <div class="error-state">
-          <h1 class="section-h2">Room "${escapeHtml(code)}" Not Found</h1>
+          <h1 class="section-h2">Table "${escapeHtml(code)}" Not Found</h1>
           <p class="error-state__desc">This table code does not exist or is no longer stored on this device.</p>
           <div style="display:flex;gap:12px;">
             <a href="#/multiplayer/join" class="btn btn--primary">Try Another Code</a>
-            <a href="#/multiplayer" class="btn btn--secondary">Back to Multiplayer Hub</a>
+            <a href="#/multiplayer" class="btn btn--secondary">Back to Tabletop Arena</a>
           </div>
         </div>
       `
@@ -485,6 +506,7 @@ export function renderLobbyPage({ routeParams } = {}) {
   const profile = ensureGuestProfile();
   const readyCount = room.players.filter((p) => p.ready).length;
   const game = getGameById(room.gameId);
+  const isLocal2P = room.opponentMode === 'local';
 
   const seatsHtml = [];
   for (let i = 0; i < room.maxSeats; i += 1) {
@@ -503,7 +525,7 @@ export function renderLobbyPage({ routeParams } = {}) {
                 <strong style="font-family:var(--font-display);">${escapeHtml(seat.username)}</strong>
                 ${isMe ? '<span class="badge badge--yellow">You</span>' : ''}
                 ${seat.isHost ? '<span class="badge badge--neutral">Host</span>' : ''}
-                ${seat.isBot ? '<span class="badge badge--neutral badge--tech">AI Bot</span>' : ''}
+                ${seat.isBot ? '<span class="badge badge--neutral badge--tech">Club AI</span>' : ''}
                 ${teamBadge}
               </div>
             </div>
@@ -513,13 +535,20 @@ export function renderLobbyPage({ routeParams } = {}) {
           </span>
         </div>
       `);
+    } else if (isLocal2P) {
+      seatsHtml.push(`
+        <div class="lobby-seat">
+          <span style="font-weight:700;">Player 2 (Same Device)</span>
+          <span class="badge badge--teal">PASS &amp; PLAY</span>
+        </div>
+      `);
     } else {
       seatsHtml.push(`
         <div class="lobby-seat lobby-seat--empty">
-          <span style="color:var(--ink-secondary);font-weight:700;">Empty Seat #${i + 1}</span>
+          <span style="color:var(--ink-secondary);font-weight:700;">Open Seat #${i + 1} (auto-fills on start)</span>
           <button type="button" class="btn btn--secondary btn--sm" data-add-bot="true">
             ${iconSvg('plus', 15)}
-            <span>Add AI Bot</span>
+            <span>Seat AI Now</span>
           </button>
         </div>
       `);
@@ -531,20 +560,20 @@ export function renderLobbyPage({ routeParams } = {}) {
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:var(--space-5);">
         <button type="button" class="btn btn--ghost btn--sm" id="lobby-leave-btn">
           ${iconSvg('arrowLeft', 16)}
-          <span>Leave Room</span>
+          <span>Leave Table</span>
         </button>
-        <span class="badge badge--teal tabular-nums">${readyCount}/${room.players.length} Ready • Max ${room.maxSeats}</span>
+        <span class="badge badge--teal tabular-nums">${readyCount}/${room.maxSeats} Seated</span>
       </div>
 
       <div class="room-code-card" style="margin-bottom:var(--space-6);">
         <div>
-          <span class="eyebrow">Local Table Code</span>
+          <span class="section-kicker">Local Table Code</span>
           <div class="room-code-card__code" id="lobby-code-text">${escapeHtml(room.code)}</div>
           <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">
-            Practice table on this device — add AI bots below to fill empty seats and start right away.
+            Saved locally on this device. Start immediately and any open seat fills automatically with a club AI.
           </p>
         </div>
-        <button type="button" class="btn btn--primary" id="copy-room-code-btn">
+        <button type="button" class="btn btn--secondary" id="copy-room-code-btn">
           ${iconSvg('copy', 16)}
           <span>Copy Code</span>
         </button>
@@ -553,8 +582,8 @@ export function renderLobbyPage({ routeParams } = {}) {
       <div class="lobby-grid">
         <div class="bento-card" style="display:flex;flex-direction:column;gap:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;">
-            <h1 id="lobby-heading" class="card-h3">${escapeHtml(room.gameTitle)} — Player Roster</h1>
-            <span class="badge badge--neutral">${room.visibility === 'public' ? 'Public' : 'Private'}</span>
+            <h1 id="lobby-heading" class="card-h3">${escapeHtml(room.gameTitle)} — Table Roster</h1>
+            <span class="badge badge--neutral">${room.visibility === 'public' ? 'Listed' : 'Private'}</span>
           </div>
           ${seatsHtml.join('')}
         </div>
@@ -567,12 +596,12 @@ export function renderLobbyPage({ routeParams } = {}) {
               <strong>${escapeHtml(room.gameTitle)}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;">
-              <span style="color:var(--ink-secondary);">Turn Timer</span>
-              <strong class="tabular-nums">${room.turnTimer}s</strong>
+              <span style="color:var(--ink-secondary);">Rules</span>
+              <strong>${escapeHtml(formatRoomSettingSummary(room))}</strong>
             </div>
             <div style="display:flex;justify-content:space-between;">
-              <span style="color:var(--ink-secondary);">Mode</span>
-              <strong>Local vs AI Bots</strong>
+              <span style="color:var(--ink-secondary);">Seats</span>
+              <strong class="tabular-nums">${room.maxSeats} Players</strong>
             </div>
           </div>
 
@@ -596,7 +625,7 @@ export function renderLobbyPage({ routeParams } = {}) {
       container.querySelector('#copy-room-code-btn')?.addEventListener('click', async () => {
         const ok = await copyToClipboard(room.code);
         showToast({
-          message: ok ? `Room code ${room.code} copied to clipboard!` : `Room code: ${room.code}`,
+          message: ok ? `Table code ${room.code} copied!` : `Table code: ${room.code}`,
           type: 'success'
         });
       });
@@ -608,7 +637,7 @@ export function renderLobbyPage({ routeParams } = {}) {
             showToast({ message: res.error, type: 'warning' });
             return;
           }
-          showToast({ message: 'AI Bot joined the table.', type: 'info' });
+          showToast({ message: 'Club AI joined the table.', type: 'info' });
           navigateTo(`/multiplayer/lobby/${room.code}`);
         });
       });
@@ -619,20 +648,16 @@ export function renderLobbyPage({ routeParams } = {}) {
       });
 
       container.querySelector('#lobby-start-match')?.addEventListener('click', () => {
-        const latestRoom = getRoomByCode(room.code);
-        if (latestRoom && latestRoom.players.length < 2) {
-          addSimulatedPeerToRoom(room.code);
-          showToast({ message: 'Added 1 AI opponent to start match.', type: 'info' });
-        }
+        fillRoomWithBots(room.code);
         const route = game?.route?.replace(/^#/, '') || `/play/${room.gameId}`;
         navigateTo(`${route}?room=${room.code}`);
       });
 
       container.querySelector('#lobby-leave-btn')?.addEventListener('click', () => {
         openConfirmModal({
-          title: 'Leave Room?',
-          message: `Exit room ${room.code} and return to Multiplayer Hub?`,
-          confirmLabel: 'Leave Room',
+          title: 'Leave Table?',
+          message: `Exit table ${room.code} and return to Tabletop Arena?`,
+          confirmLabel: 'Leave Table',
           danger: true,
           onConfirm: () => {
             leaveRoomByCode(room.code);
@@ -684,7 +709,7 @@ export function renderMatchResultsPage({ routeParams } = {}) {
       <div class="bento-card" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;">
         ${getTrophyIllustrationSvg()}
         <div>
-          <span class="eyebrow">${escapeHtml(record.gameTitle)} • ${escapeHtml(record.mode || 'Match')}</span>
+          <span class="section-kicker">${escapeHtml(record.gameTitle)} • ${escapeHtml(record.mode || 'Match')}</span>
           <h1 id="results-heading" class="section-h2" style="margin-top:6px;">${escapeHtml(record.outcome || 'Match Complete')}</h1>
         </div>
 
@@ -699,7 +724,7 @@ export function renderMatchResultsPage({ routeParams } = {}) {
           </div>
           <div class="stat-card">
             <span class="stat-card__label">XP Earned</span>
-            <span class="stat-card__value" style="font-size:1.35rem;color:var(--accent-teal-text);">+${formatNumber(record.xpEarned || 0)} XP</span>
+            <span class="stat-card__value" style="font-size:1.35rem;color:var(--accent-multi-text);">+${formatNumber(record.xpEarned || 0)} XP</span>
           </div>
         </div>
 
@@ -715,7 +740,7 @@ export function renderMatchResultsPage({ routeParams } = {}) {
 
         ${standingsHtml ? `
           <div style="width:100%;display:flex;flex-direction:column;gap:8px;text-align:left;">
-            <p class="eyebrow">Match Standings</p>
+            <p class="section-kicker">Match Standings</p>
             ${standingsHtml}
           </div>
         ` : ''}
@@ -726,7 +751,7 @@ export function renderMatchResultsPage({ routeParams } = {}) {
             <span>Rematch / Play Again</span>
           </a>
           <a href="#/multiplayer" class="btn btn--secondary btn--lg">
-            <span>Back to Multiplayer Hub</span>
+            <span>Back to Tabletop Arena</span>
           </a>
         </div>
       </div>
