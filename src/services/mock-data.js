@@ -1,3 +1,5 @@
+import { getTodayKey } from '../utils/helpers.js';
+
 /**
  * MINDORA Realistic Mock Data
  * Used for simulated leaderboard standings, public demo multiplayer lobbies,
@@ -68,25 +70,45 @@ export const DEMO_PUBLIC_ROOMS = [
   }
 ];
 
+export const DAILY_MINI_PUZZLES = [
+  { cells: [4, 9, 2, 3, 5, 7, 8, 1, null], answer: 6, options: [5, 6, 7, 9] },
+  { cells: [8, 1, 6, 3, null, 7, 4, 9, 2], answer: 5, options: [2, 5, 6, 8] },
+  { cells: [2, 7, 6, 9, 5, 1, null, 3, 8], answer: 4, options: [3, 4, 7, 9] },
+  { cells: [6, null, 8, 7, 5, 3, 2, 9, 4], answer: 1, options: [1, 3, 5, 8] },
+  { cells: [7, 2, 9, 4, 6, null, 1, 8, 5], answer: 3, options: [2, 3, 6, 9] },
+  { cells: [5, 3, null, 1, 9, 4, 6, 2, 7], answer: 8, options: [4, 6, 8, 9] },
+  { cells: [9, 4, 1, 8, 2, 6, 3, null, 5], answer: 7, options: [1, 5, 7, 8] }
+];
+
+export function getDailyMiniPuzzle(todayKey = getTodayKey()) {
+  const key = String(todayKey || getTodayKey());
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  const picked = DAILY_MINI_PUZZLES[hash % DAILY_MINI_PUZZLES.length];
+  return {
+    prompt: 'Find the missing digit in today’s 3×3 Sudoku block (1–9):',
+    cells: [...picked.cells],
+    answer: picked.answer,
+    options: [...picked.options]
+  };
+}
+
 export const DAILY_CHALLENGE_DATA = {
   title: 'Daily Logic & Calculation',
-  subtitle: 'Complete today’s 60-second Math Sprint or 9x9 Sudoku to extend your MINDORA streak.',
+  subtitle: 'Complete today’s 60-second Math Sprint or 9×9 Sudoku to earn your Daily Bonus XP.',
   bonusXp: 120,
   primaryGameId: 'math-challenge',
   secondaryGameId: 'sudoku',
-  miniPuzzle: {
-    prompt: 'Find the missing digit in this 3x3 Sudoku block (digits 1–9):',
-    cells: [4, 9, 2, 3, 5, 7, 8, 1, null],
-    answer: 6,
-    options: [5, 6, 7, 9]
-  }
+  miniPuzzle: getDailyMiniPuzzle()
 };
 
 export const BRAIN_DOMAIN_LIST = [
-  { id: 'calculation', label: 'Calculation', gameId: 'math-challenge', baseline: 62 },
-  { id: 'reasoning', label: 'Logic & Reasoning', gameId: 'iq-logic', baseline: 58 },
-  { id: 'memory', label: 'Working Memory', gameId: 'memory-match', baseline: 66 },
-  { id: 'attention', label: 'Selective Focus', gameId: 'attention-challenge', baseline: 60 },
-  { id: 'speed', label: 'Reaction Speed', gameId: 'reaction-test', baseline: 71 },
-  { id: 'spatial', label: 'Spatial Rotation', gameId: 'shape-rotation', baseline: 64 }
+  { id: 'calculation', label: 'Calculation', gameId: 'math-challenge' },
+  { id: 'reasoning', label: 'Logic & Reasoning', gameId: 'iq-logic' },
+  { id: 'memory', label: 'Working Memory', gameId: 'memory-match' },
+  { id: 'attention', label: 'Selective Focus', gameId: 'attention-challenge' },
+  { id: 'speed', label: 'Reaction Speed', gameId: 'reaction-test' },
+  { id: 'spatial', label: 'Spatial Rotation', gameId: 'shape-rotation' }
 ];
