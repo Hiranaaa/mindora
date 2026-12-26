@@ -1,51 +1,83 @@
 :root {
   /* ==========================================================================
-     MINDORA DESIGN TOKENS — 80 / 15 / 5 PROPORTION DISCIPLINE
+     MINDORA DESIGN TOKENS — WARM TABLETOP CLUB SYSTEM (78 / 17 / 5)
      ========================================================================== */
 
-  /* 80% Canvas & Neutral Surfaces */
-  --bg-canvas: #F7F8FC;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #EEF1F7;
-  --border-crisp: #E2E6F0;
-  --border-hover: #C5CCE0;
+  /* 78% Warm Paper, Ivory & Linen Surfaces */
+  --bg-canvas: #F6F1E7;
+  --bg-surface: #FFFDF9;
+  --bg-subtle: #EDE5D6;
+  --bg-inset: #E4DAC7;
+  --border-crisp: #DCD1BD;
+  --border-hover: #B6A68C;
+  --btn-secondary-lip: #CBBCA2;
 
-  /* 15% Ink & Brand Anchor */
-  --ink-primary: #20233A;
-  --ink-secondary: #646980;
-  --ink-muted: #767C94;
-  --brand-navy: #253C78;
-  --brand-navy-hover: #1E3163;
-  --brand-navy-lip: #182954;
-  --brand-navy-soft: #EBF0FA;
+  /* 17% Ink & Clubhouse Forest Anchor */
+  --ink-primary: #1F2421;
+  --ink-secondary: #525850;
+  --ink-muted: #6A6F66;
+  --brand-primary: #1E4D3B;
+  --brand-primary-hover: #163B2D;
+  --brand-primary-lip: #0F2A20;
+  --brand-primary-soft: #E3EFE9;
 
-  /* 5% Surgical Category Accents (max 2 accents per card/component) */
-  --accent-purple: #7255D9;
-  --accent-purple-soft: #F1EDFC;
-  --accent-teal: #249FA0;
-  --accent-teal-fill: #31BFC0;
-  --accent-teal-text: #167273;
-  --accent-teal-soft: #E8F8F8;
-  --accent-yellow: #F4C85C;
-  --accent-yellow-lip: #C79A2B;
-  --accent-yellow-soft: #FEF7E4;
-  --accent-pink: #F6A9BD;
-  --accent-pink-text: #9E3B56;
-  --accent-pink-soft: #FDF0F4;
+  /* 5% Warm Analog Category & Highlight Pigments (WCAG AA verified) */
+  --accent-board: #B85233;
+  --accent-board-soft: #F9EAE4;
+  --accent-board-text: #8C381E;
 
-  /* Semantic Feedback */
-  --status-success: #187958;
-  --status-success-soft: #E9F7F1;
-  --status-warning: #9F6412;
-  --status-warning-soft: #FEF7E4;
-  --status-danger: #C93B48;
-  --status-danger-hover: #B12F3B;
-  --status-danger-lip: #962630;
-  --status-danger-soft: #FDECEE;
+  --accent-card: #B83A4B;
+  --accent-card-soft: #FCEBEE;
+  --accent-card-text: #8E2534;
+
+  --accent-logic: #394E7A;
+  --accent-logic-soft: #E8EEF7;
+  --accent-logic-text: #273A61;
+
+  --accent-brain: #B87B14;
+  --accent-brain-soft: #FBF2DF;
+  --accent-brain-text: #7A4E06;
+
+  --accent-multi: #1D7268;
+  --accent-multi-soft: #E3F3F0;
+  --accent-multi-text: #13544D;
+
+  --accent-gold: #E4B23C;
+  --accent-gold-hover: #D6A12A;
+  --accent-gold-lip: #B3841D;
+  --accent-gold-soft: #FCF4DC;
+
+  /* Legacy Variable Aliases (ensures uniform harmony across all game modules) */
+  --brand-navy: var(--brand-primary);
+  --brand-navy-hover: var(--brand-primary-hover);
+  --brand-navy-lip: var(--brand-primary-lip);
+  --brand-navy-soft: var(--brand-primary-soft);
+  --accent-purple: var(--accent-logic);
+  --accent-purple-soft: var(--accent-logic-soft);
+  --accent-teal: var(--accent-multi);
+  --accent-teal-fill: var(--accent-multi);
+  --accent-teal-text: var(--accent-multi-text);
+  --accent-teal-soft: var(--accent-multi-soft);
+  --accent-yellow: var(--accent-gold);
+  --accent-yellow-lip: var(--accent-gold-lip);
+  --accent-yellow-soft: var(--accent-gold-soft);
+  --accent-pink: var(--accent-card);
+  --accent-pink-text: var(--accent-card-text);
+  --accent-pink-soft: var(--accent-card-soft);
+
+  /* Semantic Status */
+  --status-success: #1B6E4F;
+  --status-success-soft: #E4F4EC;
+  --status-warning: #8F560C;
+  --status-warning-soft: #FCF3DC;
+  --status-danger: #B8333E;
+  --status-danger-hover: #9D2731;
+  --status-danger-lip: #87212A;
+  --status-danger-soft: #FBEAEC;
 
   /* Typography */
-  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body: 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-body: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* Spatial Scale (4px / 8px base) */
   --space-1: 4px;
@@ -63,33 +95,36 @@
 
   /* Radii */
   --radius-xs: 6px;
-  --radius-md: 10px;
+  --radius-md: 11px;
   --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-xl: 22px;
   --radius-pill: 999px;
 
-  /* Crisp Tactile Elevation (No blurry clouds) */
-  --shadow-crisp: 0 2px 0 rgba(32, 35, 58, 0.05);
-  --shadow-subtle: 0 1px 2px rgba(32, 35, 58, 0.06);
-  --shadow-card-hover: 0 3px 0 rgba(32, 35, 58, 0.06);
+  /* Crisp Tactile Tabletop Elevation */
+  --shadow-crisp: 0 2px 0 rgba(31, 36, 33, 0.06);
+  --shadow-subtle: 0 1px 2px rgba(31, 36, 33, 0.05);
+  --shadow-card-hover: 0 5px 0 rgba(31, 36, 33, 0.08);
 
   /* Motion */
   --ease-tactile: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration-fast: 180ms;
 
   /* Layout Dimensions */
-  --container-max: 1280px;
-  --navbar-height: 72px;
+  --container-max: 1240px;
+  --navbar-height: 70px;
   --playbar-height: 56px;
   --bottom-nav-height: 64px;
 }
 
-/* Optional High-Contrast Mode for Accessibility & Board Visibility */
+/* Warm High-Contrast Mode for Accessibility & Crisp Board Visibility */
 [data-contrast="high"] {
-  --bg-canvas: #F2F4FA;
-  --border-crisp: #AAB2C8;
-  --border-hover: #646980;
-  --ink-secondary: #43485E;
+  --bg-canvas: #F3ECE0;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #E6DBC6;
+  --border-crisp: #7A6D5A;
+  --border-hover: #4A3F32;
+  --ink-secondary: #373C36;
+  --ink-muted: #484E47;
 }
 
 [data-reduced-motion="true"] *,
