@@ -4,7 +4,7 @@ const BOTTOM_ITEMS = [
   { route: '/', label: 'Home', icon: 'home' },
   { route: '/games', label: 'Games', icon: 'gamepad' },
   { route: '/brain-training', label: 'Brain', icon: 'brain' },
-  { route: '/multiplayer', label: 'Multi', icon: 'users' },
+  { route: '/multiplayer', label: 'Arena', icon: 'users' },
   { route: '/profile', label: 'Profile', icon: 'user' }
 ];
 
@@ -29,7 +29,7 @@ export function renderBottomNavigation(activeRoute = '/') {
   }).join('');
 
   return `
-    <nav class="bottom-nav" aria-label="Mobile Navigation">
+    <nav class="bottom-nav" aria-label="Mobile">
       ${itemsHtml}
     </nav>
   `;

@@ -1,27 +1,48 @@
-import { getAvatarSvg, getGameArtSvg } from '../components/game-art.js';
+import { getAvatarSvg } from '../components/game-art.js';
 import { renderGameCard } from '../components/game-card.js';
-import { showToast } from '../components/toast.js';
 import { ensureGuestProfile, getLevelProgress } from '../services/guest.js';
-import { DAILY_CHALLENGE_DATA } from '../services/mock-data.js';
-import { getAchievements, getDailyState, getStats } from '../services/storage.js';
-import { joinRoomByCode } from '../services/supabase.js';
+import { DAILY_CHALLENGE_DATA, getDailyMiniPuzzle } from '../services/mock-data.js';
+import { getAchievements, getDailyState, getHistory, getStats } from '../services/storage.js';
 import { ACHIEVEMENTS_LIST, GAMES_CATALOG, getGameById } from '../utils/constants.js';
+import { getActiveStreak, getCurrentWeekStreakDays } from '../utils/date-streak.js';
 import { escapeHtml, formatNumber, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
 
-const WEEK_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const QUICK_CATEGORIES = [
+  { id: 'board', label: 'Board Classics' },
+  { id: 'card', label: 'Card Tables' },
+  { id: 'logic', label: 'Logic Puzzles' },
+  { id: 'brain', label: 'Brain Drills' },
+  { id: 'multi', label: 'Tabletop Arena' }
+];
 
 export function renderHomePage() {
   const profile = ensureGuestProfile();
   const levelInfo = getLevelProgress(profile);
   const stats = getStats();
   const daily = getDailyState();
+  const history = getHistory();
   const achievements = getAchievements();
 
-  const spotlight = getGameById('chess');
-  const popularGames = ['sudoku', 'uno-2v2', 'ludo', 'checkers'].map(getGameById).filter(Boolean);
-  const brainPicks = ['math-challenge', 'memory-match', 'reaction-test'].map(getGameById).filter(Boolean);
-  const multiPicks = ['quiz-battle', 'memory-battle', 'typing-race'].map(getGameById).filter(Boolean);
+  const recentGames = [];
+  const seenRecent = new Set();
+  for (const item of history) {
+    if (!item?.gameId || seenRecent.has(item.gameId)) continue;
+    const found = getGameById(item.gameId);
+    if (found) {
+      seenRecent.add(item.gameId);
+      recentGames.push(found);
+      if (recentGames.length >= 4) break;
+    }
+  }
+
+  const clubFavorites = ['chess', 'sudoku', 'uno-2v2', 'ludo'].map(getGameById).filter(Boolean);
+  const brainDrills = ['math-challenge', 'memory-match', 'reaction-test', 'attention-challenge']
+    .map(getGameById)
+    .filter(Boolean);
+  const tabletopVersus = ['quiz-battle', 'typing-race', 'checkers', 'connect-four']
+    .map(getGameById)
+    .filter(Boolean);
 
   const winRate = stats.totalGames > 0
     ? ((stats.wins / stats.totalGames) * 100).toFixed(1)
@@ -31,245 +52,214 @@ export function renderHomePage() {
     ? ACHIEVEMENTS_LIST.find((a) => a.id === achievements[0].id)
     : null;
 
-  const activeStreak = daily.streakDays || stats.currentStreak || 0;
-  const completedDots = Math.min(7, activeStreak);
+  const activeStreak = getActiveStreak(stats);
+  const weekDays = getCurrentWeekStreakDays(stats.playedDates);
+  const miniPuzzle = getDailyMiniPuzzle();
 
-  const miniCellsHtml = DAILY_CHALLENGE_DATA.miniPuzzle.cells.map((val) => {
+  const miniCellsHtml = miniPuzzle.cells.map((val) => {
     if (val === null) {
       return '<div class="mini-sudoku-cell mini-sudoku-cell--target" id="hero-mini-target">?</div>';
     }
     return `<div class="mini-sudoku-cell">${val}</div>`;
   }).join('');
 
-  const miniOptionsHtml = DAILY_CHALLENGE_DATA.miniPuzzle.options.map((opt) => `
+  const miniOptionsHtml = miniPuzzle.options.map((opt) => `
     <button type="button" class="btn btn--secondary btn--sm tabular-nums" data-mini-choice="${opt}">
       ${opt}
     </button>
   `).join('');
 
+  const quickChipsHtml = QUICK_CATEGORIES.map((cat) => `
+    <a href="#/games?category=${escapeHtml(cat.id)}" class="quick-chip">
+      <span class="category-dot category-dot--${escapeHtml(cat.id)}" aria-hidden="true"></span>
+      <span>${escapeHtml(cat.label)}</span>
+    </a>
+  `).join('');
+
+  const jumpBackSection = recentGames.length > 0 ? `
+    <section class="section-block--compact" aria-labelledby="recent-heading">
+      <div class="section-header">
+        <div class="section-header__copy">
+          <h2 id="recent-heading">Jump Back In</h2>
+          <p class="section-subtitle">Pick up right where you left off on this device.</p>
+        </div>
+        <a href="#/profile" class="btn btn--ghost btn--sm">
+          <span>Match Log</span>
+          ${iconSvg('arrowRight', 15)}
+        </a>
+      </div>
+      <div class="curated-row">
+        ${recentGames.map((g, idx) => renderGameCard(g, { eager: idx < 2 })).join('')}
+      </div>
+    </section>
+  ` : '';
+
   const html = `
     <section class="hero-grid" aria-labelledby="hero-heading">
       <div class="hero-copy">
-        <span class="eyebrow">Instant Browser Arcade &amp; Brain Studio</span>
-        <h1 id="hero-heading">Play. Train.<br>Compete.</h1>
+        <span class="hero-kicker">Tabletop &amp; Brain Club &middot; Instant Play</span>
+        <h1 id="hero-heading">Pull up a chair.<br>Play something sharp.</h1>
         <p class="hero-copy__lead">
-          21 board classics, logic puzzles, and brain drills built for distraction-free play. Start immediately with zero sign-up, zero ads, and progress saved privately on your device.
+          21 wooden board classics, card tables, logic puzzles, and quick brain drills — ready in one click with zero sign-up, zero ads, and your progress kept privately on this device.
         </p>
         <div class="hero-copy__actions">
           <a href="#/games" class="btn btn--primary btn--lg">
-            ${iconSvg('play', 18)}
-            <span>Play Now</span>
+            ${iconSvg('play', 17)}
+            <span>Browse All 21 Games</span>
           </a>
-          <a href="#/brain-training" class="btn btn--secondary btn--lg">
-            <span>Brain Training</span>
-            ${iconSvg('arrowRight', 18)}
-          </a>
+          <button type="button" id="home-surprise-btn" class="btn btn--secondary btn--lg">
+            ${iconSvg('shuffle', 17)}
+            <span>Surprise Me</span>
+          </button>
         </div>
-        <div class="hero-trust-strip" aria-label="Platform highlights">
-          <span class="hero-trust-item">${iconSvg('check', 16)} 21 Playable Games</span>
-          <span class="hero-trust-item">${iconSvg('check', 16)} No Account Needed</span>
-          <span class="hero-trust-item">${iconSvg('check', 16)} 100% Free &amp; Ad-Free</span>
+        <div class="hero-quick-chips" aria-label="Quick category shortcuts">
+          ${quickChipsHtml}
         </div>
       </div>
 
-      <aside class="hero-showcase" aria-label="Daily Brain Challenge Preview">
+      <aside class="hero-showcase" aria-label="Today's Quick Puzzle">
         <div class="hero-showcase__top">
-          <span class="badge badge--purple">Daily Brain Challenge</span>
-          <span class="badge badge--yellow tabular-nums">+${DAILY_CHALLENGE_DATA.bonusXp} XP</span>
+          <span class="badge badge--purple">Today’s Quick Puzzle</span>
+          <span class="badge ${daily.completedToday ? 'badge--success' : 'badge--yellow'} tabular-nums">
+            ${daily.completedToday ? 'Daily Complete' : `+${DAILY_CHALLENGE_DATA.bonusXp} XP Daily`}
+          </span>
         </div>
         <div>
           <h2 class="card-h3">${escapeHtml(DAILY_CHALLENGE_DATA.title)}</h2>
           <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">
-            ${escapeHtml(DAILY_CHALLENGE_DATA.miniPuzzle.prompt)}
+            ${escapeHtml(miniPuzzle.prompt)}
           </p>
         </div>
 
-        <div class="mini-sudoku-preview" aria-label="Interactive 3 by 3 puzzle preview">
+        <div class="mini-sudoku-preview" aria-label="Interactive 3 by 3 Sudoku block">
           ${miniCellsHtml}
         </div>
 
         <div class="mini-options-row" id="hero-mini-options">
           ${miniOptionsHtml}
         </div>
-        <p id="hero-mini-feedback" style="font-size:0.8125rem;font-weight:700;color:var(--ink-secondary);min-height:20px;">
-          Tap a digit above to solve the teaser.
+        <p id="hero-mini-feedback" style="font-size:0.8125rem;font-weight:700;color:var(--ink-secondary);min-height:20px;" aria-live="polite">
+          Tap a digit to complete today’s warm-up block.
         </p>
 
         <a href="#/daily-challenge" class="btn btn--primary btn--full">
-          <span>Start Daily Challenge</span>
+          <span>Open Daily Challenge</span>
           ${iconSvg('arrowRight', 16)}
         </a>
       </aside>
     </section>
 
-    <section class="section-block" aria-labelledby="bento-heading">
+    ${jumpBackSection}
+
+    <section class="section-block--compact" aria-labelledby="favorites-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <span class="eyebrow">Quick Start &amp; Daily Rhythm</span>
-          <h2 id="bento-heading">Built for Immediate Play</h2>
-        </div>
-      </div>
-
-      <div class="bento-grid">
-        <article class="bento-card bento-spotlight">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-            <span class="badge badge--navy">Featured Strategy</span>
-            <span class="badge badge--neutral">Solo vs Bot • 2P</span>
-          </div>
-          <div class="bento-spotlight__art">
-            ${getGameArtSvg(spotlight.id)}
-          </div>
-          <div>
-            <h3 class="section-h2" style="font-size:1.5rem;">${escapeHtml(spotlight.title)} — 8x8 Tactical Duel</h3>
-            <p style="color:var(--ink-secondary);margin-top:6px;">
-              ${escapeHtml(spotlight.description)}
-            </p>
-          </div>
-          <div style="display:flex;align-items:center;gap:12px;">
-            <a href="#/play/chess" class="btn btn--primary" style="flex:1;">
-              ${iconSvg('play', 16)}
-              <span>Play Chess</span>
-            </a>
-            <button type="button" class="btn btn--secondary btn--icon" data-open-rules="chess" aria-label="Chess rules">
-              ${iconSvg('help', 18)}
-            </button>
-          </div>
-        </article>
-
-        <article class="bento-card bento-streak">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-            <div>
-              <span class="eyebrow">Daily Challenge Streak</span>
-              <h3 class="card-h3 tabular-nums" style="margin-top:4px;">${activeStreak} Day${activeStreak === 1 ? '' : 's'} Active</h3>
-            </div>
-            <a href="#/brain-training" class="btn btn--ghost btn--sm">
-              <span>Brain Hub</span>
-              ${iconSvg('arrowRight', 15)}
-            </a>
-          </div>
-          <div class="streak-week" aria-label="7-day streak progress">
-            ${WEEK_LABELS.map((day, idx) => {
-              const done = idx < completedDots;
-              return `
-                <div class="streak-day ${done ? 'is-done' : ''}">
-                  <span>${day}</span>
-                  <span class="streak-day__dot">${done ? iconSvg('check', 13) : ''}</span>
-                </div>
-              `;
-            }).join('')}
-          </div>
-          <p style="font-size:0.875rem;color:var(--ink-secondary);">
-            ${daily.completedToday ? 'Today’s Daily Challenge is complete. Great consistency.' : 'Complete a Brain Training session today to keep your streak climbing.'}
-          </p>
-        </article>
-
-        <article class="bento-card bento-join">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-            <div>
-              <span class="eyebrow">Practice Tables</span>
-              <h3 class="card-h3" style="margin-top:4px;">Join a Table by Code</h3>
-            </div>
-            <a href="#/multiplayer/create" class="btn btn--ghost btn--sm">New Table</a>
-          </div>
-          <form id="home-quick-join-form" class="quick-join-form" novalidate>
-            <label for="home-room-code" class="sr-only">6-character table code</label>
-            <input
-              id="home-room-code"
-              type="text"
-              maxlength="6"
-              placeholder="Try MND482"
-              class="input-control input-control--code"
-              autocomplete="off"
-            />
-            <button type="submit" class="btn btn--primary">
-              <span>Enter Table</span>
-            </button>
-          </form>
-          <p id="home-join-error" class="field-error" style="min-height:18px;" aria-live="polite"></p>
-        </article>
-      </div>
-    </section>
-
-    <section class="section-block" aria-labelledby="popular-heading">
-      <div class="section-header">
-        <div class="section-header__copy">
-          <span class="eyebrow">Curated Lineup</span>
-          <h2 id="popular-heading">Popular Games</h2>
+          <h2 id="favorites-heading">Club Favorites</h2>
+          <p class="section-subtitle">Our four signature tables — click any card to sit down and play.</p>
         </div>
         <a href="#/games" class="btn btn--ghost btn--sm">
-          <span>View All (21)</span>
+          <span>All 21 Games</span>
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
       <div class="curated-row">
-        ${popularGames.map((g) => renderGameCard(g)).join('')}
+        ${clubFavorites.map((g, idx) => renderGameCard(g, { eager: recentGames.length === 0 && idx < 2 })).join('')}
       </div>
     </section>
 
     <section class="section-block--compact" aria-labelledby="brain-picks-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <span class="eyebrow">Cognitive Practice</span>
-          <h2 id="brain-picks-heading">Brain Training Picks</h2>
+          <h2 id="brain-picks-heading">Quick Brain Drills</h2>
+          <p class="section-subtitle">Short two-minute sessions for arithmetic, memory, focus, and reflexes.</p>
         </div>
         <a href="#/brain-training" class="btn btn--ghost btn--sm">
           <span>Brain Hub</span>
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
-      <div class="curated-row curated-row--3">
-        ${brainPicks.map((g) => renderGameCard(g, { ctaLabel: 'Train' })).join('')}
+      <div class="curated-row">
+        ${brainDrills.map((g) => renderGameCard(g, { ctaLabel: 'Train' })).join('')}
       </div>
     </section>
 
     <section class="section-block--compact" aria-labelledby="multi-picks-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <span class="eyebrow">Play Together</span>
-          <h2 id="multi-picks-heading">Multiplayer Picks</h2>
+          <h2 id="multi-picks-heading">Tabletop &amp; Versus</h2>
+          <p class="section-subtitle">Challenge smart bots solo or share the board in Local 2P Pass-and-Play.</p>
         </div>
         <a href="#/multiplayer" class="btn btn--ghost btn--sm">
-          <span>Multiplayer Hub</span>
+          <span>Open Arena</span>
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
-      <div class="curated-row curated-row--3">
-        ${multiPicks.map((g) => renderGameCard(g)).join('')}
+      <div class="curated-row">
+        ${tabletopVersus.map((g) => renderGameCard(g)).join('')}
       </div>
     </section>
 
-    <section class="section-block" aria-label="Player Progress Summary">
-      <div class="player-snapshot">
-        <div class="player-snapshot__identity">
-          ${getAvatarSvg(profile.avatarId, 'avatar--lg')}
-          <div>
-            <span class="eyebrow">Your Player Card</span>
-            <h2 class="card-h3" style="margin-top:2px;">${escapeHtml(profile.username)} • Level ${levelInfo.level}</h2>
-            <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">
-              Latest Badge: <strong>${escapeHtml(latestAchObj ? latestAchObj.title : 'Complete any game to unlock')}</strong>
-            </p>
+    <section class="section-block--compact" aria-label="Club Membership Card">
+      <div class="club-card">
+        <div class="club-card__left">
+          <div class="club-card__identity">
+            ${getAvatarSvg(profile.avatarId, 'avatar--lg')}
+            <div style="min-width:0;">
+              <span class="eyebrow">Your Club Card</span>
+              <h2 class="card-h3" style="margin-top:2px;">${escapeHtml(profile.username)} &middot; Level ${levelInfo.level}</h2>
+              <p style="font-size:0.85rem;color:var(--ink-secondary);margin-top:3px;">
+                Latest badge: <strong>${escapeHtml(latestAchObj ? latestAchObj.title : 'Complete any game to unlock')}</strong>
+              </p>
+            </div>
+          </div>
+
+          <div class="xp-bar">
+            <div class="xp-bar__meta">
+              <span>Level ${levelInfo.level} Progress</span>
+              <span>${levelInfo.current} / ${levelInfo.needed} XP</span>
+            </div>
+            <div class="xp-bar__track"><div class="xp-bar__fill" style="width:${levelInfo.pct}%;"></div></div>
+          </div>
+
+          <div class="club-card__metrics">
+            <div class="snapshot-stat">
+              <span class="snapshot-stat__label">Games Played</span>
+              <span class="snapshot-stat__value">${formatNumber(stats.totalGames)}</span>
+            </div>
+            <div class="snapshot-stat">
+              <span class="snapshot-stat__label">Win Rate</span>
+              <span class="snapshot-stat__value">${winRate}%</span>
+            </div>
+            <div class="snapshot-stat">
+              <span class="snapshot-stat__label">Best Streak</span>
+              <span class="snapshot-stat__value">${stats.bestStreak || 0}d</span>
+            </div>
           </div>
         </div>
 
-        <div class="player-snapshot__metrics">
-          <div class="snapshot-stat">
-            <span class="snapshot-stat__label">Games</span>
-            <span class="snapshot-stat__value">${formatNumber(stats.totalGames)}</span>
-          </div>
-          <div class="snapshot-stat">
-            <span class="snapshot-stat__label">Win Rate</span>
-            <span class="snapshot-stat__value">${winRate}%</span>
-          </div>
-          <div class="snapshot-stat" style="min-width:160px;">
-            <span class="snapshot-stat__label">Level Progress</span>
-            <div class="xp-bar" style="margin-top:4px;">
-              <div class="xp-bar__track"><div class="xp-bar__fill" style="width:${levelInfo.pct}%;"></div></div>
-              <span class="tabular-nums" style="font-size:0.75rem;color:var(--ink-secondary);">${levelInfo.current} / ${levelInfo.needed} XP</span>
+        <div class="club-card__right">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div>
+              <span class="eyebrow">Play Streak</span>
+              <h3 class="card-h3 tabular-nums" style="margin-top:2px;">${activeStreak} Day${activeStreak === 1 ? '' : 's'} Active</h3>
             </div>
+            <a href="#/profile" class="btn btn--secondary btn--sm">Customize Profile</a>
           </div>
-          <a href="#/profile" class="btn btn--secondary">
-            <span>Customize Profile</span>
-          </a>
+
+          <div class="streak-week" aria-label="This week's play calendar">
+            ${weekDays.map((day) => `
+              <div class="streak-day ${day.done ? 'is-done' : ''} ${day.isToday ? 'is-today' : ''}" title="${escapeHtml(day.dateKey)}">
+                <span>${day.label}</span>
+                <span class="streak-day__dot">${day.done ? iconSvg('check', 13) : ''}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <p style="font-size:0.84rem;color:var(--ink-secondary);">
+            ${activeStreak > 0
+              ? 'Finish any game each day to keep your tabletop streak burning.'
+              : 'Play any game today to start your calendar streak.'}
+          </p>
         </div>
       </div>
     </section>
@@ -278,48 +268,33 @@ export function renderHomePage() {
   return {
     html,
     onMount(container) {
-      // Interactive Daily Challenge mini-Sudoku teaser
+      // Surprise Me random game launcher
+      container.querySelector('#home-surprise-btn')?.addEventListener('click', () => {
+        const pick = GAMES_CATALOG[Math.floor(Math.random() * GAMES_CATALOG.length)];
+        if (pick) navigateTo(pick.route.replace(/^#/, ''));
+      });
+
+      // Interactive daily rotating 3x3 Sudoku teaser
       const targetCell = container.querySelector('#hero-mini-target');
       const feedback = container.querySelector('#hero-mini-feedback');
       container.querySelectorAll('[data-mini-choice]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const picked = Number(btn.getAttribute('data-mini-choice'));
-          if (picked === DAILY_CHALLENGE_DATA.miniPuzzle.answer) {
+          if (picked === miniPuzzle.answer) {
             if (targetCell) {
               targetCell.textContent = String(picked);
               targetCell.classList.remove('mini-sudoku-cell--target');
               targetCell.classList.add('mini-sudoku-cell--solved');
             }
             if (feedback) {
-              feedback.style.color = 'var(--accent-teal-text)';
-              feedback.textContent = 'Correct! 6 completes the 1-9 block. Launch full Daily Challenge below.';
+              feedback.style.color = 'var(--status-success)';
+              feedback.textContent = `Spot on! ${picked} completes today’s 1–9 block. Ready for the full Daily Challenge?`;
             }
-          } else {
-            if (feedback) {
-              feedback.style.color = 'var(--status-danger)';
-              feedback.textContent = `${picked} is already in the 3x3 block. Try another digit.`;
-            }
+          } else if (feedback) {
+            feedback.style.color = 'var(--status-danger)';
+            feedback.textContent = `${picked} is already in the 3×3 block — try another digit.`;
           }
         });
-      });
-
-      // Quick Join Room form
-      const form = container.querySelector('#home-quick-join-form');
-      const input = container.querySelector('#home-room-code');
-      const errEl = container.querySelector('#home-join-error');
-      form?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const code = (input?.value || '').trim().toUpperCase();
-        const res = joinRoomByCode(code);
-        if (!res.ok) {
-          input?.classList.add('is-error');
-          if (errEl) errEl.textContent = res.error;
-          showToast({ message: res.error, type: 'error' });
-          return;
-        }
-        input?.classList.remove('is-error');
-        if (errEl) errEl.textContent = '';
-        navigateTo(`/multiplayer/lobby/${res.room.code}`);
       });
     }
   };

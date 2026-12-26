@@ -2,6 +2,7 @@ import { getEmptyStateSvg } from '../components/game-art.js';
 import { renderGameCard } from '../components/game-card.js';
 import { CATEGORIES, GAMES_CATALOG } from '../utils/constants.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
+import { navigateTo } from '../utils/router.js';
 
 export function renderGamesPage({ queryParams } = {}) {
   const initialCategory = queryParams?.get('category') || 'all';
@@ -26,6 +27,7 @@ export function renderGamesPage({ queryParams } = {}) {
         data-category-pill="${escapeHtml(cat.id)}"
         aria-pressed="${active ? 'true' : 'false'}"
       >
+        <span class="category-dot category-dot--${escapeHtml(cat.id)}" aria-hidden="true"></span>
         <span>${escapeHtml(cat.label)}</span>
         <span class="filter-pill__count">(${countByCategory(cat.id)})</span>
       </button>
@@ -36,10 +38,9 @@ export function renderGamesPage({ queryParams } = {}) {
     <section aria-labelledby="library-heading">
       <div class="section-header" style="margin-bottom:var(--space-6);">
         <div class="section-header__copy">
-          <span class="eyebrow">Complete Game Catalog</span>
-          <h1 id="library-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.5rem);">Games Library</h1>
+          <h1 id="library-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.45rem);">Games Library</h1>
           <p class="section-subtitle">
-            Browse 21 board, card, logic, brain training, and multiplayer titles. Every game launches immediately without an account.
+            21 handcrafted board classics, card tables, logic puzzles, and brain drills — instant play with zero sign-up.
           </p>
         </div>
         <span class="badge badge--navy tabular-nums" id="library-count-badge">${GAMES_CATALOG.length} Titles</span>
@@ -74,9 +75,14 @@ export function renderGamesPage({ queryParams } = {}) {
             <select id="filter-mode" class="select-control">
               <option value="all">Mode: All</option>
               <option value="Solo">Solo</option>
-              <option value="Multiplayer">Multiplayer</option>
+              <option value="Multiplayer">Versus / Arena</option>
             </select>
           </div>
+
+          <button type="button" id="library-surprise-btn" class="btn btn--secondary">
+            ${iconSvg('shuffle', 16)}
+            <span>Surprise Me</span>
+          </button>
         </div>
 
         <div class="filter-pills filter-pills--scroll" role="group" aria-label="Game categories">
@@ -96,11 +102,12 @@ export function renderGamesPage({ queryParams } = {}) {
       const searchInput = container.querySelector('#library-search');
       const diffSelect = container.querySelector('#filter-difficulty');
       const modeSelect = container.querySelector('#filter-mode');
+      const surpriseBtn = container.querySelector('#library-surprise-btn');
       const pillBtns = container.querySelectorAll('[data-category-pill]');
 
-      const renderFiltered = () => {
+      const getFiltered = () => {
         const q = state.search.trim().toLowerCase();
-        const filtered = GAMES_CATALOG.filter((game) => {
+        return GAMES_CATALOG.filter((game) => {
           if (state.category !== 'all' && game.category !== state.category) return false;
           if (state.difficulty !== 'all' && game.difficulty !== state.difficulty) return false;
           if (state.mode !== 'all' && !game.modes.includes(state.mode)) return false;
@@ -110,6 +117,10 @@ export function renderGamesPage({ queryParams } = {}) {
           }
           return true;
         });
+      };
+
+      const renderFiltered = () => {
+        const filtered = getFiltered();
 
         if (countBadge) {
           countBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'Title' : 'Titles'}`;
@@ -123,7 +134,7 @@ export function renderGamesPage({ queryParams } = {}) {
               ${getEmptyStateSvg()}
               <h2 class="card-h3">No games match "${escapeHtml(state.search || state.difficulty)}"</h2>
               <p class="empty-state__desc">
-                Try clearing one of your active filters or searching by mechanic such as "sudoku", "chess", or "card".
+                Clear one of your active filters or search by mechanic such as "sudoku", "chess", or "card".
               </p>
               <button type="button" class="btn btn--primary" id="library-reset-filters">
                 ${iconSvg('refresh', 16)}
@@ -149,8 +160,15 @@ export function renderGamesPage({ queryParams } = {}) {
           return;
         }
 
-        resultsEl.innerHTML = `<div class="grid-games">${filtered.map((g) => renderGameCard(g)).join('')}</div>`;
+        resultsEl.innerHTML = `<div class="grid-games">${filtered.map((g, idx) => renderGameCard(g, { eager: idx < 2 })).join('')}</div>`;
       };
+
+      surpriseBtn?.addEventListener('click', () => {
+        const pool = getFiltered();
+        const source = pool.length > 0 ? pool : GAMES_CATALOG;
+        const pick = source[Math.floor(Math.random() * source.length)];
+        if (pick) navigateTo(pick.route.replace(/^#/, ''));
+      });
 
       searchInput?.addEventListener('input', (e) => {
         state.search = e.target.value;
