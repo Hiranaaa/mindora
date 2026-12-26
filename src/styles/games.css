@@ -1439,8 +1439,9 @@
   .uno-hand-scroll {
     flex-wrap: wrap;
     overflow: visible;
-    gap: 6px;
-    padding: 14px 0 6px;
+    row-gap: 20px;
+    column-gap: 8px;
+    padding: 16px 0 8px;
   }
 
   .uno-hand-scroll.is-crowded .uno-hand-card + .uno-hand-card { margin-left: 0; }

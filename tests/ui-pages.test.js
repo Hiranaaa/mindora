@@ -5,6 +5,7 @@ import { renderHomePage } from '../src/pages/home.js';
 import { renderGamesPage } from '../src/pages/games.js';
 import { renderBrainTrainingPage } from '../src/pages/brain-training.js';
 import { renderLeaderboardPage } from '../src/pages/leaderboard.js';
+import { showToast } from '../src/components/toast.js';
 import { GAMES_CATALOG } from '../src/utils/constants.js';
 
 describe('UI pages & navigation UX', () => {
@@ -57,5 +58,12 @@ describe('UI pages & navigation UX', () => {
     const tabs = [...wrap.querySelectorAll('[role="tab"]')];
     expect(tabs).toHaveLength(3);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('deduplicates rapid identical toast messages instead of stacking them', () => {
+    showToast({ message: 'Preference saved.', type: 'success' });
+    showToast({ message: 'Preference saved.', type: 'success' });
+    showToast({ message: 'Preference saved.', type: 'success' });
+    expect(document.querySelectorAll('#toast-root .toast')).toHaveLength(1);
   });
 });
