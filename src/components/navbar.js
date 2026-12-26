@@ -1,3 +1,4 @@
+import { getSettings } from '../services/storage.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 import { getAvatarSvg, getBrandMarkSvg } from './game-art.js';
 
@@ -14,7 +15,7 @@ function isRouteActive(activeRoute, itemRoute) {
   return activeRoute === itemRoute || activeRoute.startsWith(`${itemRoute}/`);
 }
 
-export function renderNavbar({ activeRoute = '/', profile } = {}) {
+export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
   const navLinks = NAV_ITEMS.map((item) => {
     const active = isRouteActive(activeRoute, item.route);
     return `
@@ -32,6 +33,8 @@ export function renderNavbar({ activeRoute = '/', profile } = {}) {
   const level = profile?.level || 1;
   const avatarId = profile?.avatarId || 'avatar-01';
   const profileActive = isRouteActive(activeRoute, '/profile');
+  const activeTheme = theme || getSettings().theme || 'light';
+  const isDark = activeTheme === 'dark';
 
   return `
     <header class="site-header">
@@ -41,11 +44,35 @@ export function renderNavbar({ activeRoute = '/', profile } = {}) {
           <span>MINDORA</span>
         </a>
 
+        <form class="navbar-search" id="navbar-search-form" role="search" aria-label="Quick search games">
+          ${iconSvg('search', 16)}
+          <input
+            type="search"
+            id="navbar-search-input"
+            class="navbar-search__input"
+            placeholder="Search 21 games..."
+            aria-label="Search 21 games"
+            autocomplete="off"
+          />
+        </form>
+
         <nav class="primary-nav" aria-label="Primary">
           ${navLinks}
         </nav>
 
         <div class="header-actions">
+          <button
+            type="button"
+            id="navbar-theme-toggle"
+            class="theme-toggle-btn"
+            data-toggle-theme="true"
+            aria-pressed="${isDark ? 'true' : 'false'}"
+            aria-label="${isDark ? 'Switch to Playground Pop Light Mode' : 'Switch to Midnight Console Dark Mode'}"
+            title="${isDark ? 'Switch to Light Mode (Playground Pop)' : 'Switch to Dark Mode (Midnight Console)'}"
+          >
+            ${iconSvg(isDark ? 'sun' : 'moon', 18)}
+          </button>
+
           <a
             href="#/leaderboard"
             class="btn btn--ghost btn--icon mobile-only-nav-action"
@@ -87,8 +114,8 @@ export function renderFooter() {
     <footer class="site-footer">
       <div class="container site-footer__inner">
         <div class="site-footer__brand">
-          <strong style="font-family:var(--font-display);font-size:1rem;">MINDORA &bull; Tabletop &amp; Brain Games Club</strong>
-          <p class="site-footer__tagline">21 handcrafted browser games &bull; No account, ads, or trackers &bull; Progress saved privately on your device.</p>
+          <strong style="font-family:var(--font-display);font-size:1rem;">MINDORA &bull; Instant Board, Puzzle &amp; Brain Games</strong>
+          <p class="site-footer__tagline">21 handcrafted browser games &bull; Zero sign-up, zero ads &bull; Progress saved privately on this device.</p>
         </div>
         <nav class="site-footer__links" aria-label="Footer">
           <a href="#/about" class="site-footer__link">About</a>
