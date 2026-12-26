@@ -78,11 +78,22 @@ function buildText(style, lengthKey, previous = '') {
   return previous;
 }
 
-export function mountTypingRace(container, { game, onFinish } = {}) {
+const TYPING_PACE_MULT = { relaxed: 0.78, standard: 1, snappy: 1.25 };
+
+export function mountTypingRace(container, { game, roomConfig = null, shellControl = null, onFinish } = {}) {
   const profile = ensureGuestProfile();
+  const paceMult = TYPING_PACE_MULT[roomConfig?.aiPace] || 1;
+  const lobbyBots = (roomConfig?.players || []).filter((p) => p.isBot);
+  const rivalsSpec = RIVALS.map((r, idx) => ({
+    name: lobbyBots[idx]?.username || r.name,
+    avatarId: lobbyBots[idx]?.avatarId || r.avatarId,
+    baseWpm: Math.round(r.baseWpm * paceMult)
+  }));
   const settings = { style: 'sentences', length: 'short' };
   let state = null;
   let interval = null;
+
+  shellControl?.hideTimer?.();
 
   const stopTimer = () => {
     if (interval) window.clearInterval(interval);
@@ -91,14 +102,15 @@ export function mountTypingRace(container, { game, onFinish } = {}) {
 
   const newRace = (text) => {
     stopTimer();
+    shellControl?.markFinished?.(false);
     const raceText = text || buildText(settings.style, settings.length, state?.text || '');
     state = {
       text: raceText,
       typed: '',
       startedAt: null,
       done: false,
-      rivals: RIVALS.map((r) => {
-        const wpm = Math.max(24, Math.round(r.baseWpm + (Math.random() * 16 - 8)));
+      rivals: rivalsSpec.map((r) => {
+        const wpm = Math.max(20, Math.round(r.baseWpm + (Math.random() * 14 - 7)));
         return { ...r, wpm, finishAt: raceText.length / ((wpm * 5) / 60), pct: 0 };
       })
     };
@@ -197,6 +209,7 @@ export function mountTypingRace(container, { game, onFinish } = {}) {
   const finishRace = () => {
     stopTimer();
     state.done = true;
+    shellControl?.markFinished?.(true);
     const t = Math.max(1, elapsedSec());
     const correct = countCorrect(state.typed, state.text);
     const wpm = Math.round(correct / 5 / (t / 60));
