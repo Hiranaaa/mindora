@@ -360,15 +360,15 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   };
 
   const renderTrackCellStyle = (r, c) => {
-    if (r === 7 && c >= 1 && c <= 5) return 'background:#1E4D3B;color:#FFFDF9;';
-    if (c === 7 && r >= 1 && r <= 5) return 'background:#B85233;color:#FFFDF9;';
-    if (r === 7 && c >= 9 && c <= 13) return 'background:#E4B23C;color:#1F2421;';
-    if (c === 7 && r >= 9 && r <= 13) return 'background:#394E7A;color:#FFFDF9;';
-    if (r === 6 && c === 1) return 'background:#1E4D3B;color:#FFFDF9;';
-    if (r === 1 && c === 8) return 'background:#B85233;color:#FFFDF9;';
-    if (r === 8 && c === 13) return 'background:#E4B23C;color:#1F2421;';
-    if (r === 13 && c === 6) return 'background:#394E7A;color:#FFFDF9;';
-    return 'background:#FFFDF9;color:#525850;';
+    if (r === 7 && c >= 1 && c <= 5) return 'background:#10B981;color:#FFFFFF;';
+    if (c === 7 && r >= 1 && r <= 5) return 'background:#EF4444;color:#FFFFFF;';
+    if (r === 7 && c >= 9 && c <= 13) return 'background:#FACC15;color:#0F172A;';
+    if (c === 7 && r >= 9 && r <= 13) return 'background:#2563EB;color:#FFFFFF;';
+    if (r === 6 && c === 1) return 'background:#10B981;color:#FFFFFF;';
+    if (r === 1 && c === 8) return 'background:#EF4444;color:#FFFFFF;';
+    if (r === 8 && c === 13) return 'background:#FACC15;color:#0F172A;';
+    if (r === 13 && c === 6) return 'background:#2563EB;color:#FFFFFF;';
+    return 'background:var(--bg-surface);color:var(--ink-secondary);';
   };
 
   const render = () => {

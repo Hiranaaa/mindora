@@ -36,49 +36,49 @@ export const QUESTION_SETS = {
       q: 'An L-shaped tile points UP-RIGHT. Rotate it 90° clockwise. Which direction does the tip point?',
       opts: ['DOWN-RIGHT', 'UP-LEFT', 'DOWN-LEFT', 'UP-RIGHT'],
       ans: 0,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="16" y="12" width="16" height="44" rx="3" fill="#1E4D3B"/><rect x="16" y="12" width="38" height="16" rx="3" fill="#B85233"/></svg>'
+      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="16" y="12" width="16" height="44" rx="3" fill="#2563EB"/><rect x="16" y="12" width="38" height="16" rx="3" fill="#EF4444"/></svg>'
     },
     {
       q: 'An arrow points NORTH (Up). Rotate it 180° clockwise, then 90° counter-clockwise. Final direction?',
       opts: ['North', 'East', 'South', 'West'],
       ans: 1,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><polygon points="36,10 56,34 44,34 44,60 28,60 28,34 16,34" fill="#1E4D3B"/></svg>'
+      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><polygon points="36,10 56,34 44,34 44,60 28,60 28,34 16,34" fill="#10B981"/></svg>'
     },
     {
       q: 'How many small unit cubes of a painted 3×3×3 cube have exactly 2 painted sides?',
       opts: ['8', '12', '6', '16'],
       ans: 1,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="16" y="16" width="40" height="40" rx="6" fill="#EDE5D6" stroke="#1F2421" stroke-width="2.5"/><line x1="29" y1="16" x2="29" y2="56" stroke="#1F2421" stroke-width="2"/><line x1="43" y1="16" x2="43" y2="56" stroke="#1F2421" stroke-width="2"/><line x1="16" y1="29" x2="56" y2="29" stroke="#1F2421" stroke-width="2"/><line x1="16" y1="43" x2="56" y2="43" stroke="#1F2421" stroke-width="2"/></svg>'
+      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="16" y="16" width="40" height="40" rx="6" fill="#E2E8F0" stroke="#0F172A" stroke-width="2.5"/><line x1="29" y1="16" x2="29" y2="56" stroke="#0F172A" stroke-width="2"/><line x1="43" y1="16" x2="43" y2="56" stroke="#0F172A" stroke-width="2"/><line x1="16" y1="29" x2="56" y2="29" stroke="#0F172A" stroke-width="2"/><line x1="16" y1="43" x2="56" y2="43" stroke="#0F172A" stroke-width="2"/></svg>'
     },
     {
       q: 'A right triangle sits on its bottom leg facing RIGHT. Flip it horizontally, then rotate 180°. Tip faces:',
       opts: ['UP-RIGHT', 'DOWN-RIGHT', 'UP-LEFT', 'DOWN-LEFT'],
       ans: 0,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><polygon points="16,56 16,16 56,56" fill="#1D7268"/></svg>'
+      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><polygon points="16,56 16,16 56,56" fill="#0EA5E9"/></svg>'
     },
     {
       q: 'A pointer faces EAST (Right). Rotate it 270° clockwise. Which direction does it face now?',
       opts: ['North', 'South', 'West', 'East'],
       ans: 0,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><polygon points="62,36 38,16 38,28 12,28 12,44 38,44 38,56" fill="#B85233"/></svg>'
+      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><polygon points="62,36 38,16 38,28 12,28 12,44 38,44 38,56" fill="#F97316"/></svg>'
     },
     {
       q: 'A small dot sits in the TOP-LEFT corner of a square card. Rotate the card 90° counter-clockwise. Where is the dot?',
       opts: ['Bottom-Left', 'Top-Right', 'Bottom-Right', 'Top-Left'],
       ans: 0,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="12" y="12" width="48" height="48" rx="8" fill="#FFFDF9" stroke="#1F2421" stroke-width="2.5"/><circle cx="24" cy="24" r="7" fill="#B83A4B"/></svg>'
+      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="12" y="12" width="48" height="48" rx="8" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5"/><circle cx="24" cy="24" r="7" fill="#EF4444"/></svg>'
     },
     {
       q: 'How many corner unit cubes on a painted 3×3×3 cube have 3 painted faces?',
       opts: ['4', '6', '8', '12'],
       ans: 2,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="16" y="16" width="40" height="40" rx="6" fill="#FCF4DC" stroke="#1F2421" stroke-width="2.5"/><circle cx="22" cy="22" r="3.5" fill="#B85233"/><circle cx="50" cy="22" r="3.5" fill="#B85233"/><circle cx="22" cy="50" r="3.5" fill="#B85233"/><circle cx="50" cy="50" r="3.5" fill="#B85233"/></svg>'
+      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="16" y="16" width="40" height="40" rx="6" fill="#FEF3C7" stroke="#0F172A" stroke-width="2.5"/><circle cx="22" cy="22" r="3.5" fill="#EF4444"/><circle cx="50" cy="22" r="3.5" fill="#EF4444"/><circle cx="22" cy="50" r="3.5" fill="#EF4444"/><circle cx="50" cy="50" r="3.5" fill="#EF4444"/></svg>'
     },
     {
       q: 'A flag points UP-LEFT. Flip it vertically across a horizontal mirror line. Which way does the flag point?',
       opts: ['UP-RIGHT', 'DOWN-LEFT', 'DOWN-RIGHT', 'UP-LEFT'],
       ans: 1,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="44" y="14" width="6" height="44" rx="2" fill="#1F2421"/><polygon points="44,14 16,24 44,34" fill="#394E7A"/></svg>'
+      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="44" y="14" width="6" height="44" rx="2" fill="#0F172A"/><polygon points="44,14 16,24 44,34" fill="#7C3AED"/></svg>'
     }
   ]
 };
@@ -113,7 +113,7 @@ export const WORD_SCRAMBLE_BANK = [
 ];
 
 const DRILL_SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hex'];
-const DRILL_COLORS = ['#1E4D3B', '#B85233', '#394E7A', '#E4B23C', '#B83A4B', '#1D7268'];
+const DRILL_COLORS = ['#10B981', '#EF4444', '#2563EB', '#FACC15', '#7C3AED', '#0EA5E9'];
 
 function shuffle(arr) {
   const copy = [...arr];
@@ -134,8 +134,8 @@ export function drawWords(count = 5) {
 }
 
 export function renderDrillShapeSvg(shape, color, size = 34) {
-  const stroke = color === '#E4B23C' ? '#1F2421' : 'none';
-  const sw = color === '#E4B23C' ? '1.8' : '0';
+  const stroke = color === '#FACC15' ? '#0F172A' : 'none';
+  const sw = color === '#FACC15' ? '1.8' : '0';
   const bodies = {
     circle: `<circle cx="20" cy="20" r="12" fill="${color}" stroke="${stroke}" stroke-width="${sw}"/>`,
     square: `<rect x="8" y="8" width="24" height="24" rx="5" fill="${color}" stroke="${stroke}" stroke-width="${sw}"/>`,

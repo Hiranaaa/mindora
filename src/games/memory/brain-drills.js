@@ -206,10 +206,10 @@ export function mountReactionTest(container, { game, shellControl = null, onFini
 /* 2. ATTENTION CHALLENGE (STROOP) */
 export function mountAttentionChallenge(container, { game, shellControl = null, onFinish } = {}) {
   const ITEMS = [
-    { name: 'FOREST', hex: '#1E4D3B' },
-    { name: 'GOLD', hex: '#B87B14' },
-    { name: 'INDIGO', hex: '#394E7A' },
-    { name: 'BERRY', hex: '#B83A4B' }
+    { name: 'GREEN', hex: '#10B981' },
+    { name: 'AMBER', hex: '#D97706' },
+    { name: 'BLUE', hex: '#2563EB' },
+    { name: 'RED', hex: '#EF4444' }
   ];
   const MAX_MISTAKES = 3;
   let round = 0;
