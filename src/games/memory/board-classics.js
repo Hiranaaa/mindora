@@ -3,40 +3,44 @@ import { showToast } from '../../components/toast.js';
 import { recordCompletedGame } from '../../services/guest.js';
 import { iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
+import {
+  checkConnectFourWinner,
+  checkTicTacToeWinner,
+  getAllCheckersMoves,
+  getCheckersMovesForPiece
+} from './board-classics-engine.js';
 
-export function mountTicTacToe(container, { game, onFinish } = {}) {
+export function mountTicTacToe(container, { game, shellControl = null, onFinish } = {}) {
+  let opponentMode = 'bot'; // 'bot' | 'local'
   let board = Array(9).fill(null);
+  let turn = 'X';
   let winner = null;
+  let winningLine = [];
   let botTimeout = null;
 
-  const checkWin = (b) => {
-    const lines = [
-      [0, 1, 2], [3, 4, 5], [6, 7, 8],
-      [0, 3, 6], [1, 4, 7], [2, 5, 8],
-      [0, 4, 8], [2, 4, 6]
-    ];
-    for (const [a, c, d] of lines) {
-      if (b[a] && b[a] === b[c] && b[a] === b[d]) return b[a];
-    }
-    return b.every(Boolean) ? 'draw' : null;
-  };
-
-  const reset = () => {
+  const reset = (nextMode = opponentMode) => {
     if (botTimeout) window.clearTimeout(botTimeout);
+    botTimeout = null;
+    opponentMode = nextMode;
     board = Array(9).fill(null);
+    turn = 'X';
     winner = null;
+    winningLine = [];
+    shellControl?.markFinished?.(false);
     render();
   };
 
-  const endGame = (res) => {
+  const endGame = (res, line) => {
     winner = res;
+    winningLine = line || [];
+    shellControl?.markFinished?.(true);
     const outcome = res === 'X' ? 'win' : res === 'draw' ? 'draw' : 'loss';
     playTone(outcome === 'win' ? 'win' : 'tap');
     const summary = recordCompletedGame({
       gameId: 'tic-tac-toe',
       gameTitle: game.title,
       category: game.category,
-      mode: 'Solo vs Bot',
+      mode: opponentMode === 'bot' ? 'Solo vs AI' : 'Local 2P',
       result: outcome,
       score: outcome === 'win' ? 100 : outcome === 'draw' ? 50 : 10,
       xpEarned: outcome === 'win' ? game.xpBase : 15,
@@ -48,44 +52,74 @@ export function mountTicTacToe(container, { game, onFinish } = {}) {
   };
 
   const botMove = () => {
+    if (winner || turn !== 'O' || opponentMode !== 'bot') return;
     const empty = board.map((v, i) => (v === null ? i : -1)).filter((i) => i !== -1);
     if (!empty.length) return;
-    // Win or block
+
     for (const sym of ['O', 'X']) {
       for (const idx of empty) {
         const copy = [...board];
         copy[idx] = sym;
-        if (checkWin(copy) === sym) {
+        if (checkTicTacToeWinner(copy).winner === sym) {
           board[idx] = 'O';
-          const res = checkWin(board);
-          if (res) endGame(res);
-          else render();
+          const res = checkTicTacToeWinner(board);
+          if (res.winner) endGame(res.winner, res.line);
+          else {
+            turn = 'X';
+            render();
+          }
           return;
         }
       }
     }
+
     const pick = empty.includes(4) ? 4 : empty[Math.floor(Math.random() * empty.length)];
     board[pick] = 'O';
-    const res = checkWin(board);
-    if (res) endGame(res);
-    else render();
+    const res = checkTicTacToeWinner(board);
+    if (res.winner) endGame(res.winner, res.line);
+    else {
+      turn = 'X';
+      render();
+    }
   };
 
   const render = () => {
+    const winSet = new Set(winningLine);
+    const statusLabel = winner
+      ? (winner === 'draw' ? 'Draw!' : `${winner} Wins!`)
+      : opponentMode === 'local'
+        ? `Player ${turn}’s Turn`
+        : (turn === 'X' ? 'Your Turn (X)' : 'AI Thinking...');
+
     container.innerHTML = `
-      <div class="bento-card" style="max-width:440px;margin-inline:auto;display:flex;flex-direction:column;align-items:center;gap:20px;">
+      <div class="bento-card" style="max-width:440px;margin-inline:auto;display:flex;flex-direction:column;align-items:center;gap:18px;">
+        <div style="display:flex;gap:8px;width:100%;">
+          <button type="button" class="btn btn--sm ${opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-ttt-mode="bot" style="flex:1;">vs AI</button>
+          <button type="button" class="btn btn--sm ${opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-ttt-mode="local" style="flex:1;">Local 2P</button>
+        </div>
+
         <div class="arena-hud-bar" style="width:100%;">
-          <span class="badge badge--navy">You: X</span>
-          <span class="badge badge--teal">${winner ? (winner === 'draw' ? 'Draw!' : `${winner} Wins!`) : 'Your Turn'}</span>
-          <span class="badge badge--neutral">Bot: O</span>
+          <span class="badge badge--navy">${opponentMode === 'bot' ? 'You: X' : 'P1: X'}</span>
+          <span class="badge badge--teal">${statusLabel}</span>
+          <span class="badge badge--neutral">${opponentMode === 'bot' ? 'AI: O' : 'P2: O'}</span>
         </div>
 
         <div class="mini-board-3x3">
-          ${board.map((cell, idx) => `
-            <button type="button" data-ttt="${idx}" ${cell || winner ? 'disabled' : ''} style="color:${cell === 'X' ? 'var(--brand-navy)' : 'var(--accent-teal)'};">
-              ${cell || ''}
-            </button>
-          `).join('')}
+          ${board.map((cell, idx) => {
+            const isLocked = Boolean(cell) || Boolean(winner) || (opponentMode === 'bot' && turn !== 'X');
+            const isWinCell = winSet.has(idx);
+            return `
+              <button
+                type="button"
+                class="${isWinCell ? 'is-win-cell' : ''}"
+                data-ttt="${idx}"
+                ${isLocked ? 'disabled' : ''}
+                style="color:${cell === 'X' ? 'var(--brand-primary)' : 'var(--accent-board)'};"
+              >
+                ${cell || ''}
+              </button>
+            `;
+          }).join('')}
         </div>
 
         <button type="button" class="btn btn--secondary btn--full" id="ttt-reset">
@@ -94,65 +128,62 @@ export function mountTicTacToe(container, { game, onFinish } = {}) {
       </div>
     `;
 
+    container.querySelectorAll('[data-ttt-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => reset(btn.getAttribute('data-ttt-mode')));
+    });
+
     container.querySelectorAll('[data-ttt]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (winner || (opponentMode === 'bot' && turn !== 'X')) return;
         const idx = Number(btn.getAttribute('data-ttt'));
-        if (board[idx] || winner) return;
-        board[idx] = 'X';
+        if (board[idx]) return;
+
+        board[idx] = turn;
         playTone('tap');
-        const res = checkWin(board);
-        if (res) {
-          endGame(res);
+        const res = checkTicTacToeWinner(board);
+        if (res.winner) {
+          endGame(res.winner, res.line);
           return;
         }
+
+        turn = turn === 'X' ? 'O' : 'X';
         render();
-        botTimeout = window.setTimeout(botMove, 300);
+
+        if (opponentMode === 'bot' && turn === 'O') {
+          botTimeout = window.setTimeout(botMove, 300);
+        }
       });
     });
 
-    container.querySelector('#ttt-reset')?.addEventListener('click', reset);
+    container.querySelector('#ttt-reset')?.addEventListener('click', () => reset(opponentMode));
   };
 
-  reset();
+  reset('bot');
   return () => {
     if (botTimeout) window.clearTimeout(botTimeout);
   };
 }
 
-export function mountConnectFour(container, { game, onFinish } = {}) {
+export function mountConnectFour(container, { game, shellControl = null, onFinish } = {}) {
   const ROWS = 6;
   const COLS = 7;
+  let opponentMode = 'bot';
   let grid = [];
-  let turn = 1; // 1 = Player (Yellow), 2 = Bot (Pink)
+  let turn = 1; // 1 = Player 1 (Gold), 2 = AI / Player 2 (Terracotta)
   let winner = null;
+  let winningCells = [];
   let botTimeout = null;
 
-  const reset = () => {
+  const reset = (nextMode = opponentMode) => {
     if (botTimeout) window.clearTimeout(botTimeout);
+    botTimeout = null;
+    opponentMode = nextMode;
     grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
     turn = 1;
     winner = null;
+    winningCells = [];
+    shellControl?.markFinished?.(false);
     render();
-  };
-
-  const checkWinner = (g) => {
-    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
-    for (let r = 0; r < ROWS; r += 1) {
-      for (let c = 0; c < COLS; c += 1) {
-        const p = g[r][c];
-        if (!p) continue;
-        for (const [dr, dc] of dirs) {
-          let count = 1;
-          for (let k = 1; k < 4; k += 1) {
-            const nr = r + dr * k;
-            const nc = c + dc * k;
-            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && g[nr][nc] === p) count += 1;
-          }
-          if (count === 4) return p;
-        }
-      }
-    }
-    return g[0].every((v) => v !== 0) ? 'draw' : null;
   };
 
   const dropInCol = (col, player) => {
@@ -165,15 +196,17 @@ export function mountConnectFour(container, { game, onFinish } = {}) {
     return -1;
   };
 
-  const finish = (res) => {
+  const finish = (res, cells) => {
     winner = res;
+    winningCells = cells || [];
+    shellControl?.markFinished?.(true);
     const outcome = res === 1 ? 'win' : res === 'draw' ? 'draw' : 'loss';
     playTone(outcome === 'win' ? 'win' : 'tap');
     const summary = recordCompletedGame({
       gameId: 'connect-four',
       gameTitle: game.title,
       category: game.category,
-      mode: 'Solo vs Bot',
+      mode: opponentMode === 'bot' ? 'Solo vs AI' : 'Local 2P',
       result: outcome,
       score: outcome === 'win' ? 400 : 120,
       xpEarned: outcome === 'win' ? game.xpBase : 20,
@@ -185,13 +218,14 @@ export function mountConnectFour(container, { game, onFinish } = {}) {
   };
 
   const botTurn = () => {
+    if (winner || turn !== 2 || opponentMode !== 'bot') return;
     const openCols = Array.from({ length: COLS }, (_, c) => c).filter((c) => grid[0][c] === 0);
     if (!openCols.length) return;
     let chosen = openCols[Math.floor(Math.random() * openCols.length)];
     searchLoop: for (const p of [2, 1]) {
       for (const c of openCols) {
         const r = dropInCol(c, p);
-        const w = checkWinner(grid);
+        const w = checkConnectFourWinner(grid).winner;
         grid[r][c] = 0;
         if (w === p) {
           chosen = c;
@@ -201,8 +235,8 @@ export function mountConnectFour(container, { game, onFinish } = {}) {
     }
     dropInCol(chosen, 2);
     playTone('tap');
-    const res = checkWinner(grid);
-    if (res) finish(res);
+    const res = checkConnectFourWinner(grid);
+    if (res.winner) finish(res.winner, res.cells);
     else {
       turn = 1;
       render();
@@ -210,70 +244,94 @@ export function mountConnectFour(container, { game, onFinish } = {}) {
   };
 
   const render = () => {
+    const winSet = new Set(winningCells.map(([r, c]) => `${r}-${c}`));
     const cells = [];
     for (let r = 0; r < ROWS; r += 1) {
       for (let c = 0; c < COLS; c += 1) {
         const v = grid[r][c];
+        const isWin = winSet.has(`${r}-${c}`);
+        const locked = Boolean(winner) || (opponentMode === 'bot' && turn !== 1) || grid[0][c] !== 0;
         cells.push(`
           <button
             type="button"
-            class="c4-slot ${v === 1 ? 'c4-slot--p1' : v === 2 ? 'c4-slot--p2' : ''}"
+            class="c4-slot ${v === 1 ? 'c4-slot--p1' : v === 2 ? 'c4-slot--p2' : ''} ${isWin ? 'is-win-cell' : ''}"
             data-c4-col="${c}"
-            ${winner || turn !== 1 || grid[0][c] !== 0 ? 'disabled' : ''}
+            ${locked ? 'disabled' : ''}
             aria-label="Drop disc in column ${c + 1}"
           ></button>
         `);
       }
     }
 
+    const statusText = winner
+      ? (winner === 'draw' ? 'Draw!' : winner === 1 ? (opponentMode === 'bot' ? 'You Win!' : 'Player 1 Wins!') : (opponentMode === 'bot' ? 'AI Wins!' : 'Player 2 Wins!'))
+      : opponentMode === 'local'
+        ? (turn === 1 ? 'Player 1 (Gold) — Tap Column' : 'Player 2 (Berry) — Tap Column')
+        : (turn === 1 ? 'Your Turn — Tap Column' : 'AI Thinking...');
+
     container.innerHTML = `
       <div class="bento-card" style="max-width:540px;margin-inline:auto;display:flex;flex-direction:column;gap:16px;align-items:center;">
+        <div style="display:flex;gap:8px;width:100%;">
+          <button type="button" class="btn btn--sm ${opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-c4-mode="bot" style="flex:1;">vs AI</button>
+          <button type="button" class="btn btn--sm ${opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-c4-mode="local" style="flex:1;">Local 2P</button>
+        </div>
         <div class="arena-hud-bar" style="width:100%;">
-          <span class="badge badge--yellow">You (Yellow)</span>
-          <span class="badge badge--navy">${winner ? (winner === 'draw' ? 'Draw!' : winner === 1 ? 'You Win!' : 'Bot Wins!') : turn === 1 ? 'Your Turn — Tap Column' : 'Bot Thinking...'}</span>
-          <span class="badge badge--pink">Bot (Pink)</span>
+          <span class="badge badge--yellow">${opponentMode === 'bot' ? 'You (Gold)' : 'P1 (Gold)'}</span>
+          <span class="badge badge--navy">${statusText}</span>
+          <span class="badge badge--pink">${opponentMode === 'bot' ? 'AI (Berry)' : 'P2 (Berry)'}</span>
         </div>
         <div class="c4-grid">${cells.join('')}</div>
         <button type="button" class="btn btn--secondary" id="c4-reset">${iconSvg('refresh', 16)}<span>New Match</span></button>
       </div>
     `;
 
+    container.querySelectorAll('[data-c4-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => reset(btn.getAttribute('data-c4-mode')));
+    });
+
     container.querySelectorAll('[data-c4-col]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (winner || turn !== 1) return;
+        if (winner || (opponentMode === 'bot' && turn !== 1)) return;
         const col = Number(btn.getAttribute('data-c4-col'));
-        if (dropInCol(col, 1) === -1) return;
+        if (dropInCol(col, turn) === -1) return;
         playTone('tap');
-        const res = checkWinner(grid);
-        if (res) {
-          finish(res);
+        const res = checkConnectFourWinner(grid);
+        if (res.winner) {
+          finish(res.winner, res.cells);
           return;
         }
-        turn = 2;
+        turn = turn === 1 ? 2 : 1;
         render();
-        botTimeout = window.setTimeout(botTurn, 380);
+        if (opponentMode === 'bot' && turn === 2) {
+          botTimeout = window.setTimeout(botTurn, 380);
+        }
       });
     });
 
-    container.querySelector('#c4-reset')?.addEventListener('click', reset);
+    container.querySelector('#c4-reset')?.addEventListener('click', () => reset(opponentMode));
   };
 
-  reset();
+  reset('bot');
   return () => {
     if (botTimeout) window.clearTimeout(botTimeout);
   };
 }
 
-export function mountCheckers(container, { game, onFinish } = {}) {
+export function mountCheckers(container, { game, shellControl = null, onFinish } = {}) {
+  let opponentMode = 'bot';
   let board = [];
   let turn = 'w';
   let selected = null;
+  let lockedJumpPiece = null;
   let moves = [];
   let winner = null;
+  let winReason = '';
   let botTimeout = null;
 
-  const init = () => {
+  const init = (nextMode = opponentMode) => {
     if (botTimeout) window.clearTimeout(botTimeout);
+    botTimeout = null;
+    opponentMode = nextMode;
     board = Array.from({ length: 8 }, (_, r) =>
       Array.from({ length: 8 }, (__, c) => {
         if ((r + c) % 2 === 1) {
@@ -285,46 +343,27 @@ export function mountCheckers(container, { game, onFinish } = {}) {
     );
     turn = 'w';
     selected = null;
+    lockedJumpPiece = null;
     moves = [];
     winner = null;
+    winReason = '';
+    shellControl?.markFinished?.(false);
     render();
-  };
-
-  const getMovesForPiece = (r, c) => {
-    const p = board[r][c];
-    if (!p) return [];
-    const dirs = p.king ? [-1, 1] : p.color === 'w' ? [-1] : [1];
-    const result = [];
-    dirs.forEach((dr) => {
-      [-1, 1].forEach((dc) => {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
-          if (!board[nr][nc]) result.push({ r: nr, c: nc, cap: null });
-          else if (board[nr][nc].color !== p.color) {
-            const jr = nr + dr;
-            const jc = nc + dc;
-            if (jr >= 0 && jr < 8 && jc >= 0 && jc < 8 && !board[jr][jc]) {
-              result.push({ r: jr, c: jc, cap: { r: nr, c: nc } });
-            }
-          }
-        }
-      });
-    });
-    return result;
   };
 
   const countColor = (color) => board.flat().filter((p) => p?.color === color).length;
 
-  const finish = (winColor) => {
+  const finish = (winColor, reason = '') => {
     winner = winColor;
+    winReason = reason;
+    shellControl?.markFinished?.(true);
     const won = winColor === 'w';
     playTone(won ? 'win' : 'tap');
     const summary = recordCompletedGame({
       gameId: 'checkers',
       gameTitle: game.title,
       category: game.category,
-      mode: 'Solo vs Bot',
+      mode: opponentMode === 'bot' ? 'Solo vs AI' : 'Local 2P',
       result: won ? 'win' : 'loss',
       score: won ? 500 : 120,
       xpEarned: won ? game.xpBase : 20,
@@ -335,52 +374,85 @@ export function mountCheckers(container, { game, onFinish } = {}) {
     render();
   };
 
+  const scheduleBotMove = () => {
+    botTimeout = window.setTimeout(() => {
+      if (winner || turn !== 'b' || opponentMode !== 'bot') return;
+      const all = lockedJumpPiece
+        ? getCheckersMovesForPiece(board, lockedJumpPiece.r, lockedJumpPiece.c)
+          .filter((m) => m.cap)
+          .map((move) => ({ fromR: lockedJumpPiece.r, fromC: lockedJumpPiece.c, move }))
+        : getAllCheckersMoves(board, 'b');
+
+      if (!all.length) {
+        finish('w', 'AI has no legal moves left.');
+        return;
+      }
+      const captures = all.filter((x) => x.move.cap);
+      const pool = captures.length ? captures : all;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      applyMove(pick.fromR, pick.fromC, pick.move);
+    }, 420);
+  };
+
   const applyMove = (fromR, fromC, move) => {
     const p = board[fromR][fromC];
-    board[move.r][move.c] = { ...p };
+    const promotedNow = !p.king && ((p.color === 'w' && move.r === 0) || (p.color === 'b' && move.r === 7));
+    board[move.r][move.c] = { ...p, king: p.king || promotedNow };
     board[fromR][fromC] = null;
     if (move.cap) board[move.cap.r][move.cap.c] = null;
-    if ((p.color === 'w' && move.r === 0) || (p.color === 'b' && move.r === 7)) {
-      board[move.r][move.c].king = true;
-    }
     playTone(move.cap ? 'success' : 'tap');
 
-    if (countColor('b') === 0) { finish('w'); return; }
-    if (countColor('w') === 0) { finish('b'); return; }
+    if (countColor('b') === 0) { finish('w', 'All dark pieces captured.'); return; }
+    if (countColor('w') === 0) { finish('b', 'All light pieces captured.'); return; }
 
+    // Multi-jump capture continuation if same piece has another capture (and wasn't just crowned)
+    if (move.cap && !promotedNow) {
+      const followCaptures = getCheckersMovesForPiece(board, move.r, move.c).filter((m) => m.cap);
+      if (followCaptures.length > 0) {
+        lockedJumpPiece = { r: move.r, c: move.c };
+        selected = { r: move.r, c: move.c };
+        moves = followCaptures;
+        render();
+        if (opponentMode === 'bot' && turn === 'b') {
+          scheduleBotMove();
+        }
+        return;
+      }
+    }
+
+    lockedJumpPiece = null;
     turn = turn === 'w' ? 'b' : 'w';
     selected = null;
     moves = [];
+
+    // Check stalemate / blocked condition for BOTH White and Black
+    const nextLegal = getAllCheckersMoves(board, turn);
+    if (nextLegal.length === 0) {
+      finish(turn === 'w' ? 'b' : 'w', `${turn === 'w' ? 'Light' : 'Dark'} has no legal moves.`);
+      return;
+    }
+
     render();
 
-    if (turn === 'b' && !winner) {
-      botTimeout = window.setTimeout(() => {
-        const all = [];
-        for (let r = 0; r < 8; r += 1) {
-          for (let c = 0; c < 8; c += 1) {
-            if (board[r][c]?.color === 'b') {
-              getMovesForPiece(r, c).forEach((m) => all.push({ r, c, m }));
-            }
-          }
-        }
-        if (!all.length) { finish('w'); return; }
-        const captures = all.filter((x) => x.m.cap);
-        const pick = (captures.length ? captures : all)[Math.floor(Math.random() * (captures.length ? captures.length : all.length))];
-        applyMove(pick.r, pick.c, pick.m);
-      }, 420);
+    if (opponentMode === 'bot' && turn === 'b' && !winner) {
+      scheduleBotMove();
     }
   };
 
   const render = () => {
     if (winner) {
+      const title = opponentMode === 'local'
+        ? (winner === 'w' ? 'Player 1 (Light) Wins!' : 'Player 2 (Forest) Wins!')
+        : (winner === 'w' ? 'Checkers Victory!' : 'AI Wins Checkers');
       container.innerHTML = `
         <div class="bento-card" style="max-width:500px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;">
           ${getTrophyIllustrationSvg()}
-          <h1 class="section-h2">${winner === 'w' ? 'Checkers Victory!' : 'Bot Wins Checkers'}</h1>
+          <h1 class="section-h2">${title}</h1>
+          ${winReason ? `<p style="color:var(--ink-secondary);">${winReason}</p>` : ''}
           <button type="button" class="btn btn--primary" id="chk-replay">${iconSvg('refresh', 16)}<span>Play Again</span></button>
         </div>
       `;
-      container.querySelector('#chk-replay')?.addEventListener('click', init);
+      container.querySelector('#chk-replay')?.addEventListener('click', () => init(opponentMode));
       return;
     }
 
@@ -398,28 +470,42 @@ export function mountCheckers(container, { game, onFinish } = {}) {
             data-chk-r="${r}"
             data-chk-c="${c}"
           >
-            ${p ? `<span style="width:74%;height:74%;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:800;border:2px solid #20233A;background:${p.color === 'w' ? '#FFFFFF' : '#253C78'};color:${p.color === 'w' ? '#20233A' : '#FFFFFF'};">${p.king ? 'K' : ''}</span>` : ''}
+            ${p ? `<span class="checker-disc ${p.color === 'w' ? 'checker-disc--light' : 'checker-disc--dark'}">${p.king ? 'K' : ''}</span>` : ''}
             ${isTarget ? '<span class="chess-sq__dot"></span>' : ''}
           </button>
         `);
       }
     }
 
+    const turnText = lockedJumpPiece
+      ? 'Chain Jump Available!'
+      : opponentMode === 'local'
+        ? (turn === 'w' ? 'Player 1 Turn (Light)' : 'Player 2 Turn (Forest)')
+        : (turn === 'w' ? 'Your Turn' : 'AI Moving...');
+
     container.innerHTML = `
       <div class="chess-board-wrap">
+        <div style="display:flex;gap:8px;width:100%;">
+          <button type="button" class="btn btn--sm ${opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-chk-mode="bot" style="flex:1;">vs AI</button>
+          <button type="button" class="btn btn--sm ${opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-chk-mode="local" style="flex:1;">Local 2P</button>
+        </div>
         <div class="arena-hud-bar">
-          <span class="badge badge--navy tabular-nums">You (White): ${countColor('w')}</span>
-          <span class="badge badge--teal">${turn === 'w' ? 'Your Turn' : 'Bot Moving...'}</span>
-          <span class="badge badge--neutral tabular-nums">Bot (Navy): ${countColor('b')}</span>
+          <span class="badge badge--navy tabular-nums">${opponentMode === 'bot' ? 'You' : 'P1'} (Light): ${countColor('w')}</span>
+          <span class="badge badge--teal">${turnText}</span>
+          <span class="badge badge--neutral tabular-nums">${opponentMode === 'bot' ? 'AI' : 'P2'} (Forest): ${countColor('b')}</span>
         </div>
         <div class="chess-board">${cells.join('')}</div>
         <button type="button" class="btn btn--secondary" id="chk-reset">${iconSvg('refresh', 16)}<span>Restart Checkers</span></button>
       </div>
     `;
 
+    container.querySelectorAll('[data-chk-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => init(btn.getAttribute('data-chk-mode')));
+    });
+
     container.querySelectorAll('[data-chk-r]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (turn !== 'w' || winner) return;
+        if (winner || (opponentMode === 'bot' && turn !== 'w')) return;
         const r = Number(btn.getAttribute('data-chk-r'));
         const c = Number(btn.getAttribute('data-chk-c'));
         const target = moves.find((m) => m.r === r && m.c === c);
@@ -427,18 +513,19 @@ export function mountCheckers(container, { game, onFinish } = {}) {
           applyMove(selected.r, selected.c, target);
           return;
         }
-        if (board[r][c]?.color === 'w') {
+        if (lockedJumpPiece) return;
+        if (board[r][c]?.color === turn) {
           selected = { r, c };
-          moves = getMovesForPiece(r, c);
+          moves = getCheckersMovesForPiece(board, r, c);
           render();
         }
       });
     });
 
-    container.querySelector('#chk-reset')?.addEventListener('click', init);
+    container.querySelector('#chk-reset')?.addEventListener('click', () => init(opponentMode));
   };
 
-  init();
+  init('bot');
   return () => {
     if (botTimeout) window.clearTimeout(botTimeout);
   };
