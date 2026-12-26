@@ -1,4 +1,4 @@
-import { getAvatarSvg } from '../components/game-art.js';
+import { getAvatarSvg, getHeroDioramaSvg } from '../components/game-art.js';
 import { renderGameCard } from '../components/game-card.js';
 import { ensureGuestProfile, getLevelProgress } from '../services/guest.js';
 import { DAILY_CHALLENGE_DATA, getDailyMiniPuzzle } from '../services/mock-data.js';
@@ -8,12 +8,24 @@ import { getActiveStreak, getCurrentWeekStreakDays } from '../utils/date-streak.
 import { escapeHtml, formatNumber, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
 
-const QUICK_CATEGORIES = [
+const HOME_CATEGORIES = [
+  { id: 'all', label: 'All 21' },
   { id: 'board', label: 'Board Classics' },
   { id: 'card', label: 'Card Tables' },
   { id: 'logic', label: 'Logic Puzzles' },
   { id: 'brain', label: 'Brain Drills' },
-  { id: 'multi', label: 'Tabletop Arena' }
+  { id: 'multi', label: '2P & Arena' }
+];
+
+const FEATURED_DEFAULT_IDS = [
+  'chess',
+  'uno-2v2',
+  'sudoku',
+  'ludo',
+  'math-challenge',
+  'memory-match',
+  'quiz-battle',
+  'typing-race'
 ];
 
 export function renderHomePage() {
@@ -36,11 +48,11 @@ export function renderHomePage() {
     }
   }
 
-  const clubFavorites = ['chess', 'sudoku', 'uno-2v2', 'ludo'].map(getGameById).filter(Boolean);
-  const brainDrills = ['math-challenge', 'memory-match', 'reaction-test', 'attention-challenge']
+  const featuredGames = FEATURED_DEFAULT_IDS.map(getGameById).filter(Boolean);
+  const brainDrills = ['reaction-test', 'attention-challenge', 'visual-search', 'iq-logic']
     .map(getGameById)
     .filter(Boolean);
-  const tabletopVersus = ['quiz-battle', 'typing-race', 'checkers', 'connect-four']
+  const tabletopVersus = ['checkers', 'connect-four', 'tic-tac-toe', 'memory-battle']
     .map(getGameById)
     .filter(Boolean);
 
@@ -69,11 +81,16 @@ export function renderHomePage() {
     </button>
   `).join('');
 
-  const quickChipsHtml = QUICK_CATEGORIES.map((cat) => `
-    <a href="#/games?category=${escapeHtml(cat.id)}" class="quick-chip">
-      <span class="category-dot category-dot--${escapeHtml(cat.id)}" aria-hidden="true"></span>
+  const catStripHtml = HOME_CATEGORIES.map((cat) => `
+    <button
+      type="button"
+      class="quick-chip ${cat.id === 'all' ? 'is-active' : ''}"
+      data-home-cat="${escapeHtml(cat.id)}"
+      aria-pressed="${cat.id === 'all' ? 'true' : 'false'}"
+    >
+      ${cat.id !== 'all' ? `<span class="category-dot category-dot--${escapeHtml(cat.id)}" aria-hidden="true"></span>` : ''}
       <span>${escapeHtml(cat.label)}</span>
-    </a>
+    </button>
   `).join('');
 
   const jumpBackSection = recentGames.length > 0 ? `
@@ -88,47 +105,43 @@ export function renderHomePage() {
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
-      <div class="curated-row">
-        ${recentGames.map((g, idx) => renderGameCard(g, { eager: idx < 2 })).join('')}
+      <div class="grid-games">
+        ${recentGames.map((g, idx) => renderGameCard(g, { eager: idx < 4 })).join('')}
       </div>
     </section>
   ` : '';
 
   const html = `
-    <section class="hero-grid" aria-labelledby="hero-heading">
-      <div class="hero-copy">
-        <span class="hero-kicker">Tabletop &amp; Brain Club &middot; Instant Play</span>
-        <h1 id="hero-heading">Pull up a chair.<br>Play something sharp.</h1>
-        <p class="hero-copy__lead">
-          21 wooden board classics, card tables, logic puzzles, and quick brain drills — ready in one click with zero sign-up, zero ads, and your progress kept privately on this device.
-        </p>
-        <div class="hero-copy__actions">
-          <a href="#/games" class="btn btn--primary btn--lg">
-            ${iconSvg('play', 17)}
-            <span>Browse All 21 Games</span>
-          </a>
-          <button type="button" id="home-surprise-btn" class="btn btn--secondary btn--lg">
-            ${iconSvg('shuffle', 17)}
-            <span>Surprise Me</span>
-          </button>
+    <section class="home-top-strip" aria-labelledby="hero-heading">
+      <div class="home-hero-banner">
+        <div class="home-hero-banner__copy">
+          <span class="hero-kicker">Play Instantly &middot; 21 Games</span>
+          <h1 id="hero-heading">Pick a game.<br>Play in one tap.</h1>
+          <p class="hero-copy__lead">
+            Chess, UNO 2v2, Sudoku, Ludo, and rapid brain drills — zero sign-up, zero ads, private local progress.
+          </p>
+          <div class="hero-copy__actions">
+            <a href="#/play/chess" class="btn btn--sun">
+              ${iconSvg('play', 16)}
+              <span>Quick Play Chess</span>
+            </a>
+            <button type="button" id="home-surprise-btn" class="btn btn--glass">
+              ${iconSvg('shuffle', 16)}
+              <span>Surprise Me</span>
+            </button>
+          </div>
         </div>
-        <div class="hero-quick-chips" aria-label="Quick category shortcuts">
-          ${quickChipsHtml}
+        <div class="home-hero-diorama">
+          ${getHeroDioramaSvg()}
         </div>
       </div>
 
-      <aside class="hero-showcase" aria-label="Today's Quick Puzzle">
+      <aside class="hero-showcase" aria-label="Today's 30-Sec Warmup">
         <div class="hero-showcase__top">
-          <span class="badge badge--purple">Today’s Quick Puzzle</span>
-          <span class="badge ${daily.completedToday ? 'badge--success' : 'badge--yellow'} tabular-nums">
-            ${daily.completedToday ? 'Daily Complete' : `+${DAILY_CHALLENGE_DATA.bonusXp} XP Daily`}
+          <strong style="font-family:var(--font-display);font-size:0.96rem;">Today’s 30-Sec Warmup</strong>
+          <span class="badge ${daily.completedToday ? 'badge--success' : 'badge--yellow'} tabular-nums" id="hero-mini-xp">
+            ${daily.completedToday ? '✓ Complete' : `+${DAILY_CHALLENGE_DATA.bonusXp} XP`}
           </span>
-        </div>
-        <div>
-          <h2 class="card-h3">${escapeHtml(DAILY_CHALLENGE_DATA.title)}</h2>
-          <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">
-            ${escapeHtml(miniPuzzle.prompt)}
-          </p>
         </div>
 
         <div class="mini-sudoku-preview" aria-label="Interactive 3 by 3 Sudoku block">
@@ -138,32 +151,37 @@ export function renderHomePage() {
         <div class="mini-options-row" id="hero-mini-options">
           ${miniOptionsHtml}
         </div>
-        <p id="hero-mini-feedback" style="font-size:0.8125rem;font-weight:700;color:var(--ink-secondary);min-height:20px;" aria-live="polite">
-          Tap a digit to complete today’s warm-up block.
-        </p>
 
-        <a href="#/daily-challenge" class="btn btn--primary btn--full">
-          <span>Open Daily Challenge</span>
-          ${iconSvg('arrowRight', 16)}
-        </a>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px;">
+          <p id="hero-mini-feedback" style="font-size:0.78rem;font-weight:700;color:var(--ink-secondary);line-height:1.3;" aria-live="polite">
+            ${escapeHtml(miniPuzzle.prompt)}
+          </p>
+          <a href="#/daily-challenge" style="font-family:var(--font-display);font-size:0.78rem;font-weight:800;color:var(--brand-primary);white-space:nowrap;">
+            Full Daily →
+          </a>
+        </div>
       </aside>
     </section>
 
+    <div class="home-cat-strip" role="group" aria-label="Filter featured games by category">
+      ${catStripHtml}
+    </div>
+
     ${jumpBackSection}
 
-    <section class="section-block--compact" aria-labelledby="favorites-heading">
+    <section class="section-block--compact" aria-labelledby="featured-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <h2 id="favorites-heading">Club Favorites</h2>
-          <p class="section-subtitle">Our four signature tables — click any card to sit down and play.</p>
+          <h2 id="featured-heading">Featured Games</h2>
+          <p class="section-subtitle" id="home-featured-subtitle">Tap any tile to jump straight into play.</p>
         </div>
-        <a href="#/games" class="btn btn--ghost btn--sm">
+        <a href="#/games" id="home-featured-all-link" class="btn btn--ghost btn--sm">
           <span>All 21 Games</span>
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
-      <div class="curated-row">
-        ${clubFavorites.map((g, idx) => renderGameCard(g, { eager: recentGames.length === 0 && idx < 2 })).join('')}
+      <div class="grid-games animate-fade-up" id="home-featured-grid">
+        ${featuredGames.map((g, idx) => renderGameCard(g, { eager: idx < 4 })).join('')}
       </div>
     </section>
 
@@ -171,43 +189,43 @@ export function renderHomePage() {
       <div class="section-header">
         <div class="section-header__copy">
           <h2 id="brain-picks-heading">Quick Brain Drills</h2>
-          <p class="section-subtitle">Short two-minute sessions for arithmetic, memory, focus, and reflexes.</p>
+          <p class="section-subtitle">Rapid 60-second sessions for reflexes, focus, visual search, and pattern logic.</p>
         </div>
         <a href="#/brain-training" class="btn btn--ghost btn--sm">
           <span>Brain Hub</span>
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
-      <div class="curated-row">
-        ${brainDrills.map((g) => renderGameCard(g, { ctaLabel: 'Train' })).join('')}
+      <div class="grid-games">
+        ${brainDrills.map((g) => renderGameCard(g)).join('')}
       </div>
     </section>
 
     <section class="section-block--compact" aria-labelledby="multi-picks-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <h2 id="multi-picks-heading">Tabletop &amp; Versus</h2>
-          <p class="section-subtitle">Challenge smart bots solo or share the board in Local 2P Pass-and-Play.</p>
+          <h2 id="multi-picks-heading">Classics &amp; Local 2P</h2>
+          <p class="section-subtitle">Face adaptive AI solo or share the board in Local 2P Pass-and-Play.</p>
         </div>
         <a href="#/multiplayer" class="btn btn--ghost btn--sm">
           <span>Open Arena</span>
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
-      <div class="curated-row">
+      <div class="grid-games">
         ${tabletopVersus.map((g) => renderGameCard(g)).join('')}
       </div>
     </section>
 
-    <section class="section-block--compact" aria-label="Club Membership Card">
+    <section class="section-block--compact" aria-label="Your Play Pass">
       <div class="club-card">
         <div class="club-card__left">
           <div class="club-card__identity">
             ${getAvatarSvg(profile.avatarId, 'avatar--lg')}
             <div style="min-width:0;">
-              <span class="eyebrow">Your Club Card</span>
+              <span class="eyebrow">Your Play Pass</span>
               <h2 class="card-h3" style="margin-top:2px;">${escapeHtml(profile.username)} &middot; Level ${levelInfo.level}</h2>
-              <p style="font-size:0.85rem;color:var(--ink-secondary);margin-top:3px;">
+              <p style="font-size:0.84rem;color:var(--ink-secondary);margin-top:3px;">
                 Latest badge: <strong>${escapeHtml(latestAchObj ? latestAchObj.title : 'Complete any game to unlock')}</strong>
               </p>
             </div>
@@ -243,7 +261,7 @@ export function renderHomePage() {
               <span class="eyebrow">Play Streak</span>
               <h3 class="card-h3 tabular-nums" style="margin-top:2px;">${activeStreak} Day${activeStreak === 1 ? '' : 's'} Active</h3>
             </div>
-            <a href="#/profile" class="btn btn--secondary btn--sm">Customize Profile</a>
+            <a href="#/profile" class="btn btn--secondary btn--sm">Edit Profile</a>
           </div>
 
           <div class="streak-week" aria-label="This week's play calendar">
@@ -255,10 +273,10 @@ export function renderHomePage() {
             `).join('')}
           </div>
 
-          <p style="font-size:0.84rem;color:var(--ink-secondary);">
+          <p style="font-size:0.83rem;color:var(--ink-secondary);">
             ${activeStreak > 0
-              ? 'Finish any game each day to keep your tabletop streak burning.'
-              : 'Play any game today to start your calendar streak.'}
+              ? 'Finish any game each day to keep your play streak alive.'
+              : 'Finish any game today to start your calendar streak.'}
           </p>
         </div>
       </div>
@@ -274,9 +292,45 @@ export function renderHomePage() {
         if (pick) navigateTo(pick.route.replace(/^#/, ''));
       });
 
-      // Interactive daily rotating 3x3 Sudoku teaser
+      // Live Home Category Filter Strip
+      const featuredGrid = container.querySelector('#home-featured-grid');
+      const featuredHeading = container.querySelector('#featured-heading');
+      const featuredSub = container.querySelector('#home-featured-subtitle');
+      const allLink = container.querySelector('#home-featured-all-link');
+      const catButtons = container.querySelectorAll('[data-home-cat]');
+
+      catButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const catId = btn.getAttribute('data-home-cat') || 'all';
+          catButtons.forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          if (!featuredGrid) return;
+          const list = catId === 'all'
+            ? featuredGames
+            : GAMES_CATALOG.filter((g) => g.category === catId);
+          featuredGrid.innerHTML = list.map((g, idx) => renderGameCard(g, { eager: idx < 4 })).join('');
+          if (featuredHeading) {
+            const label = HOME_CATEGORIES.find((c) => c.id === catId)?.label || 'Featured Games';
+            featuredHeading.textContent = catId === 'all' ? 'Featured Games' : label;
+          }
+          if (featuredSub) {
+            featuredSub.textContent = catId === 'all'
+              ? 'Tap any tile to jump straight into play.'
+              : `Showing ${list.length} games in this category — tap any tile to play.`;
+          }
+          if (allLink) {
+            allLink.setAttribute('href', catId === 'all' ? '#/games' : `#/games?category=${encodeURIComponent(catId)}`);
+          }
+        });
+      });
+
+      // Interactive daily rotating 3x3 Sudoku warmup
       const targetCell = container.querySelector('#hero-mini-target');
       const feedback = container.querySelector('#hero-mini-feedback');
+      const xpBadge = container.querySelector('#hero-mini-xp');
       container.querySelectorAll('[data-mini-choice]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const picked = Number(btn.getAttribute('data-mini-choice'));
@@ -286,13 +340,18 @@ export function renderHomePage() {
               targetCell.classList.remove('mini-sudoku-cell--target');
               targetCell.classList.add('mini-sudoku-cell--solved');
             }
+            if (xpBadge && !daily.completedToday) {
+              xpBadge.textContent = `✓ +${DAILY_CHALLENGE_DATA.bonusXp} XP`;
+              xpBadge.classList.remove('badge--yellow');
+              xpBadge.classList.add('badge--success');
+            }
             if (feedback) {
               feedback.style.color = 'var(--status-success)';
-              feedback.textContent = `Spot on! ${picked} completes today’s 1–9 block. Ready for the full Daily Challenge?`;
+              feedback.textContent = `Spot on! ${picked} completes the 1–9 block.`;
             }
           } else if (feedback) {
             feedback.style.color = 'var(--status-danger)';
-            feedback.textContent = `${picked} is already in the 3×3 block — try another digit.`;
+            feedback.textContent = `${picked} is already in the block — try again.`;
           }
         });
       });

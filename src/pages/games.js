@@ -160,7 +160,7 @@ export function renderGamesPage({ queryParams } = {}) {
           return;
         }
 
-        resultsEl.innerHTML = `<div class="grid-games">${filtered.map((g, idx) => renderGameCard(g, { eager: idx < 2 })).join('')}</div>`;
+        resultsEl.innerHTML = `<div class="grid-games animate-fade-up">${filtered.map((g, idx) => renderGameCard(g, { eager: idx < 4 })).join('')}</div>`;
       };
 
       surpriseBtn?.addEventListener('click', () => {
