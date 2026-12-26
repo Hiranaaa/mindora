@@ -74,10 +74,12 @@ function createEquation(difficulty = 'medium') {
   return { prompt, answer, options };
 }
 
-export function mountMathChallenge(container, { game, isDaily = false, onFinish } = {}) {
+export function mountMathChallenge(container, { game, isDaily = false, shellControl = null, onFinish } = {}) {
   let state = null;
   let interval = null;
   let flashTimeout = null;
+
+  shellControl?.hideTimer?.();
 
   const clearTimers = () => {
     if (interval) window.clearInterval(interval);
@@ -88,6 +90,7 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
 
   const startSprint = (difficulty = 'medium') => {
     clearTimers();
+    shellControl?.markFinished?.(false);
     state = {
       difficulty,
       duration: 60,
@@ -129,6 +132,7 @@ export function mountMathChallenge(container, { game, isDaily = false, onFinish 
   const finishSprint = (outcome = 'won') => {
     clearTimers();
     state.status = outcome;
+    shellControl?.markFinished?.(true);
     const isLoss = outcome === 'lost';
     const accuracy = state.total > 0 ? Math.round((state.correct / state.total) * 100) : 0;
     const xpEarned = isLoss

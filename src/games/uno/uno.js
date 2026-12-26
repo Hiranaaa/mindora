@@ -38,8 +38,12 @@ function cardShortLabel(value) {
   return value;
 }
 
-export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}) {
+const UNO_PACE_MS = { relaxed: 960, standard: 650, snappy: 380 };
+
+export function mountUnoGame(container, { game, teamMode = true, roomConfig = null, shellControl = null, onFinish } = {}) {
   const profile = ensureGuestProfile();
+  const botDelay = UNO_PACE_MS[roomConfig?.aiPace] || UNO_PACE_MS.standard;
+  const lobbyBots = (roomConfig?.players || []).filter((p) => p.isBot);
   let state = null;
   let botTimeout = null;
   let teamScore = { A: 0, B: 0 };
@@ -70,12 +74,16 @@ export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}
 
   const initRound = () => {
     clearTimers();
+    shellControl?.markFinished?.(false);
     const deck = buildDeck();
+    const b1 = lobbyBots[0] || { id: 'bot-1', username: 'Kai-714', avatarId: 'avatar-07' };
+    const b2 = lobbyBots[1] || { id: 'bot-2', username: 'Sora-309', avatarId: 'avatar-04' };
+    const b3 = lobbyBots[2] || { id: 'bot-3', username: 'Leo-220', avatarId: 'avatar-12' };
     const seats = [
       { id: profile.id, name: profile.username, avatarId: profile.avatarId, team: teamMode ? 'A' : null, isHuman: true, hand: [], unoCalled: false },
-      { id: 'bot-1', name: 'Kai-714', avatarId: 'avatar-07', team: teamMode ? 'B' : null, isHuman: false, hand: [], unoCalled: false },
-      { id: 'bot-2', name: teamMode ? 'Sora-309 (Ally)' : 'Sora-309', avatarId: 'avatar-04', team: teamMode ? 'A' : null, isHuman: false, hand: [], unoCalled: false },
-      { id: 'bot-3', name: 'Leo-220', avatarId: 'avatar-12', team: teamMode ? 'B' : null, isHuman: false, hand: [], unoCalled: false }
+      { id: b1.id, name: b1.username, avatarId: b1.avatarId, team: teamMode ? 'B' : null, isHuman: false, hand: [], unoCalled: false },
+      { id: b2.id, name: teamMode ? `${b2.username} (Ally)` : b2.username, avatarId: b2.avatarId, team: teamMode ? 'A' : null, isHuman: false, hand: [], unoCalled: false },
+      { id: b3.id, name: b3.username, avatarId: b3.avatarId, team: teamMode ? 'B' : null, isHuman: false, hand: [], unoCalled: false }
     ];
 
     for (let i = 0; i < 7; i += 1) {
@@ -116,6 +124,7 @@ export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}
   const finishRound = (winningSeat) => {
     clearTimers();
     state.winnerSeat = winningSeat;
+    shellControl?.markFinished?.(true);
     const playerWon = teamMode
       ? winningSeat.team === 'A'
       : winningSeat.isHuman;
@@ -280,7 +289,7 @@ export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}
         render();
         scheduleBotIfNeeded();
       }
-    }, 680);
+    }, botDelay);
   };
 
   const RING_COLORS = { red: '#FF8A95', blue: '#7FA2FF', green: '#4FD1C5', yellow: '#F4C85C' };
