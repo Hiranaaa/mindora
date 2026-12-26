@@ -17,6 +17,7 @@ import { mountQuizBattle } from '../games/quiz/quiz.js';
 import { mountSudokuGame } from '../games/sudoku/sudoku.js';
 import { mountUnoGame } from '../games/uno/uno.js';
 import { getSettings } from '../services/storage.js';
+import { getRoomByCode } from '../services/supabase.js';
 import { getGameById } from '../utils/constants.js';
 import { escapeHtml, formatTime, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
@@ -87,7 +88,8 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
     };
   }
 
-  const modeLabel = roomCode ? `Room ${roomCode}` : isDaily ? 'Daily Challenge' : game.modeBadge;
+  const roomConfig = roomCode ? getRoomByCode(roomCode) : null;
+  const modeLabel = roomCode ? `Table ${roomCode}` : isDaily ? 'Daily Challenge' : game.modeBadge;
 
   const html = `
     <header class="play-topbar">
@@ -123,8 +125,36 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
     html,
     onMount(container) {
       let seconds = 0;
+      let timerPaused = false;
+      let timerStopped = false;
+      let matchFinished = false;
+
+      const timerBadge = container.querySelector('#play-shell-timer');
       const timerEl = container.querySelector('#play-timer-text');
+
+      const shellControl = {
+        hideTimer() {
+          timerStopped = true;
+          if (timerBadge) timerBadge.hidden = true;
+        },
+        pauseTimer() {
+          timerPaused = true;
+        },
+        resumeTimer() {
+          timerPaused = false;
+        },
+        stopTimer() {
+          timerStopped = true;
+        },
+        markFinished(done = true) {
+          matchFinished = Boolean(done);
+          if (matchFinished) timerStopped = true;
+          else if (!timerBadge?.hidden) timerStopped = false;
+        }
+      };
+
       const interval = window.setInterval(() => {
+        if (timerPaused || timerStopped) return;
         seconds += 1;
         if (timerEl) timerEl.textContent = formatTime(seconds);
       }, 1000);
@@ -137,7 +167,7 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
       container.querySelector('#play-back-btn')?.addEventListener('click', () => {
         const settings = getSettings();
-        if (settings.confirmExit && seconds > 4) {
+        if (settings.confirmExit && !matchFinished && seconds > 4) {
           openConfirmModal({
             title: `Leave ${game.title}?`,
             message: 'Return to the hub? Unfinished match progress in this arena will be discarded.',
@@ -160,6 +190,8 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
           game,
           isDaily,
           roomCode,
+          roomConfig,
+          shellControl,
           onFinish: () => {
             if (typeof onProgressUpdate === 'function') onProgressUpdate();
           }
