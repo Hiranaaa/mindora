@@ -5,14 +5,14 @@ import { escapeHtml, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 
 const GLYPH_SHAPES = [
-  { id: 'tri', svg: '<polygon points="20,6 34,32 6,32" fill="#B85233"/>' },
-  { id: 'hex', svg: '<polygon points="20,5 33,12 33,28 20,35 7,28 7,12" fill="#1E4D3B"/>' },
-  { id: 'ring', svg: '<circle cx="20" cy="20" r="12" stroke="#1D7268" stroke-width="5" fill="none"/>' },
-  { id: 'star', svg: '<polygon points="20,4 24,15 36,15 26,22 30,34 20,27 10,34 14,22 4,15 16,15" fill="#E4B23C" stroke="#1F2421" stroke-width="1.5"/>' },
-  { id: 'box', svg: '<rect x="8" y="8" width="24" height="24" rx="5" fill="#B83A4B"/>' },
-  { id: 'dia', svg: '<polygon points="20,4 36,20 20,36 4,20" fill="#394E7A"/>' },
-  { id: 'cross', svg: '<path d="M16 6h8v10h10v8H24v10h-8V24H6v-8h10z" fill="#B87B14"/>' },
-  { id: 'arch', svg: '<path d="M8 32V20a12 12 0 0 1 24 0v12H8z" fill="#1E4D3B"/>' }
+  { id: 'tri', svg: '<polygon points="20,6 34,32 6,32" fill="#EF4444"/>' },
+  { id: 'hex', svg: '<polygon points="20,5 33,12 33,28 20,35 7,28 7,12" fill="#10B981"/>' },
+  { id: 'ring', svg: '<circle cx="20" cy="20" r="12" stroke="#0EA5E9" stroke-width="5" fill="none"/>' },
+  { id: 'star', svg: '<polygon points="20,4 24,15 36,15 26,22 30,34 20,27 10,34 14,22 4,15 16,15" fill="#FACC15" stroke="#0F172A" stroke-width="1.5"/>' },
+  { id: 'box', svg: '<rect x="8" y="8" width="24" height="24" rx="5" fill="#7C3AED"/>' },
+  { id: 'dia', svg: '<polygon points="20,4 36,20 20,36 4,20" fill="#2563EB"/>' },
+  { id: 'cross', svg: '<path d="M16 6h8v10h10v8H24v10h-8V24H6v-8h10z" fill="#F97316"/>' },
+  { id: 'arch', svg: '<path d="M8 32V20a12 12 0 0 1 24 0v12H8z" fill="#14B8A6"/>' }
 ];
 
 const PACE_MS = { relaxed: 820, standard: 520, snappy: 300 };

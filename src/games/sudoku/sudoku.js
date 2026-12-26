@@ -315,21 +315,21 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
     container.innerHTML = `
       <div class="arena-split arena-split--sudoku">
         <div style="display:flex;flex-direction:column;gap:14px;">
-          <div class="arena-hud-bar" style="gap:10px;padding:10px 14px;">
-            <div style="display:flex;align-items:center;gap:6px;">
+          <div class="arena-hud-bar" style="gap:6px;padding:8px 10px;">
+            <div style="display:flex;align-items:center;gap:5px;">
               ${['easy', 'medium', 'hard'].map((d) => `
-                <button type="button" class="btn btn--sm ${state.difficulty === d ? 'btn--primary' : 'btn--secondary'}" data-diff="${d}" style="text-transform:capitalize;padding:0 12px;min-height:34px;">
+                <button type="button" class="btn btn--sm ${state.difficulty === d ? 'btn--primary' : 'btn--secondary'}" data-diff="${d}" style="text-transform:capitalize;padding:0 10px;min-height:30px;font-size:0.78rem;">
                   ${escapeHtml(d)}
                 </button>
               `).join('')}
             </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums" style="font-size:0.74rem;padding:4px 8px;">
                 Mistakes: ${state.mistakes}/${state.maxMistakes}
               </span>
-              <span class="timer-badge" id="sudoku-timer" style="padding:5px 10px;font-size:0.86rem;">${iconSvg('clock', 14)} <span id="sudoku-time-val">${formatTime(state.seconds)}</span></span>
-              <button type="button" class="btn btn--secondary btn--sm" id="sudoku-pause-btn" style="padding:0 12px;min-height:34px;">
-                ${iconSvg(state.paused ? 'play' : 'pause', 14)}
+              <span class="timer-badge" id="sudoku-timer" style="padding:4px 8px;font-size:0.8rem;">${iconSvg('clock', 13)} <span id="sudoku-time-val">${formatTime(state.seconds)}</span></span>
+              <button type="button" class="btn btn--secondary btn--sm" id="sudoku-pause-btn" style="padding:0 10px;min-height:30px;font-size:0.78rem;">
+                ${iconSvg(state.paused ? 'play' : 'pause', 13)}
                 <span>${state.paused ? 'Resume' : 'Pause'}</span>
               </button>
             </div>
