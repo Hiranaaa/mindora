@@ -442,7 +442,7 @@ export function mountCheckers(container, { game, shellControl = null, onFinish }
   const render = () => {
     if (winner) {
       const title = opponentMode === 'local'
-        ? (winner === 'w' ? 'Player 1 (Light) Wins!' : 'Player 2 (Forest) Wins!')
+        ? (winner === 'w' ? 'Player 1 (Light) Wins!' : 'Player 2 (Crimson) Wins!')
         : (winner === 'w' ? 'Checkers Victory!' : 'AI Wins Checkers');
       container.innerHTML = `
         <div class="bento-card" style="max-width:500px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;">
@@ -480,7 +480,7 @@ export function mountCheckers(container, { game, shellControl = null, onFinish }
     const turnText = lockedJumpPiece
       ? 'Chain Jump Available!'
       : opponentMode === 'local'
-        ? (turn === 'w' ? 'Player 1 Turn (Light)' : 'Player 2 Turn (Forest)')
+        ? (turn === 'w' ? 'Player 1 Turn (Light)' : 'Player 2 Turn (Crimson)')
         : (turn === 'w' ? 'Your Turn' : 'AI Moving...');
 
     container.innerHTML = `
@@ -492,7 +492,7 @@ export function mountCheckers(container, { game, shellControl = null, onFinish }
         <div class="arena-hud-bar">
           <span class="badge badge--navy tabular-nums">${opponentMode === 'bot' ? 'You' : 'P1'} (Light): ${countColor('w')}</span>
           <span class="badge badge--teal">${turnText}</span>
-          <span class="badge badge--neutral tabular-nums">${opponentMode === 'bot' ? 'AI' : 'P2'} (Forest): ${countColor('b')}</span>
+          <span class="badge badge--neutral tabular-nums">${opponentMode === 'bot' ? 'AI' : 'P2'} (Crimson): ${countColor('b')}</span>
         </div>
         <div class="chess-board">${cells.join('')}</div>
         <button type="button" class="btn btn--secondary" id="chk-reset">${iconSvg('refresh', 16)}<span>Restart Checkers</span></button>

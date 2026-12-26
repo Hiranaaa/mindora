@@ -1,5 +1,5 @@
 import { getAvatarSvg, getTrophyIllustrationSvg } from '../../components/game-art.js';
-import { openConfirmModal, openModal } from '../../components/modal.js';
+import { closeModal, openConfirmModal, openModal } from '../../components/modal.js';
 import { showToast } from '../../components/toast.js';
 import { ensureGuestProfile, recordCompletedGame } from '../../services/guest.js';
 import { escapeHtml, formatTime, iconSvg } from '../../utils/helpers.js';
@@ -98,9 +98,11 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
   };
 
   const finalizeMatch = (status, reason) => {
+    if (!state || state.status !== 'playing') return;
     state.status = status;
     state.resultReason = reason;
     clearTimers();
+    closeModal();
     shellControl?.markFinished?.(true);
 
     const durationSec = Math.max(5, Math.round((Date.now() - state.startedAt) / 1000));
@@ -128,6 +130,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
   };
 
   const executeMove = (fromR, fromC, toR, toC, promoteTo = 'q') => {
+    if (!state || state.status !== 'playing') return;
     const piece = state.board[fromR][fromC];
     if (!piece) return;
 
@@ -464,7 +467,10 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
         message: 'Forfeit this game to your opponent?',
         confirmLabel: 'Resign',
         danger: true,
-        onConfirm: () => finalizeMatch(state.turn === 'w' ? 'won_b' : 'won_w', 'Resignation')
+        onConfirm: () => finalizeMatch(
+          state.opponentMode === 'bot' ? 'won_b' : (state.turn === 'w' ? 'won_b' : 'won_w'),
+          'Resignation'
+        )
       });
     });
 

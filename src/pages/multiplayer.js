@@ -697,7 +697,7 @@ export function renderMatchResultsPage({ routeParams } = {}) {
       <div class="leaderboard-row ${row.isUser ? 'leaderboard-row--guest' : ''}" style="margin-bottom:0;">
         <strong class="tabular-nums">#${row.rank}</strong>
         <strong>${escapeHtml(row.name)}</strong>
-        <span class="badge badge--navy tabular-nums" style="grid-column:span 3;justify-self:end;">${escapeHtml(row.score)}</span>
+        <span class="badge badge--navy tabular-nums" style="grid-column:-2 / -1;justify-self:end;">${escapeHtml(row.score)}</span>
       </div>
     `)
     .join('');

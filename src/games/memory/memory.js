@@ -60,7 +60,8 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     clearTimers();
     state.done = true;
     shellControl?.markFinished?.(true);
-    const won = isBattle ? state.scores[0] >= state.scores[1] : true;
+    const isTie = isBattle && state.scores[0] === state.scores[1];
+    const won = isBattle ? state.scores[0] > state.scores[1] : true;
     playTone(won ? 'win' : 'tap');
     const durationSec = Math.max(5, Math.round((Date.now() - state.startedAt) / 1000));
     const score = isBattle ? state.scores[0] * 120 : Math.max(150, 900 - state.moves * 22);
@@ -70,9 +71,9 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
       gameTitle: game.title,
       category: game.category,
       mode: isBattle ? (opponentMode === 'local' ? 'Local 2P Duel' : '2P vs AI') : 'Solo Memory',
-      result: won ? 'win' : 'loss',
+      result: isTie ? 'draw' : won ? 'win' : 'loss',
       score,
-      xpEarned: won ? game.xpBase : 25,
+      xpEarned: won ? game.xpBase : isTie ? 40 : 25,
       durationSec
     });
     summary.newlyUnlocked.forEach((ach) => showToast({ message: `Achievement Unlocked: ${ach.title}`, type: 'info' }));

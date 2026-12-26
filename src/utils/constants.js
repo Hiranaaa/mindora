@@ -379,7 +379,7 @@ export const GAMES_CATALOG = [
     multiPick: false,
     description: 'Measure millisecond visual reflex across 5 precision trials.',
     rules: [
-      'Wait calmly while the panel holds steady navy, then tap the instant it turns teal.',
+      'Wait calmly while the pad holds dark espresso, then tap the instant it flashes Gold.',
       'You have 3 chances if you tap early — 3 false starts end the run.'
     ],
     xpBase: 40,

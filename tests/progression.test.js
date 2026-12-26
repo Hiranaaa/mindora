@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   daysBetween,
   getActiveStreak,
@@ -8,10 +8,18 @@ import {
 } from '../src/utils/date-streak.js';
 import { getDailyMiniPuzzle } from '../src/services/mock-data.js';
 import { recordCompletedGame } from '../src/services/guest.js';
-import { getStats, getDailyState, writeStorage, STORAGE_KEYS } from '../src/services/storage.js';
+import { getStats, getHistory, getDailyState, writeStorage, STORAGE_KEYS } from '../src/services/storage.js';
 
 describe('progression, streaks & metrics', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-26T12:00:00'));
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('calculates calendar day differences accurately across month boundaries', () => {
     expect(daysBetween('2026-12-25', '2026-12-25')).toBe(0);
@@ -42,11 +50,41 @@ describe('progression, streaks & metrics', () => {
     expect(res.stats.currentStreak).toBe(1);
     expect(res.stats.bestStreak).toBe(4);
     expect(Array.isArray(res.stats.playedDates)).toBe(true);
-    expect(res.stats.playedDates.length).toBeGreaterThanOrEqual(1);
+    expect(res.stats.playedDates).toContain('2026-12-26');
+  });
+
+  it('increments streak on consecutive calendar days and recovers gracefully from corrupted/mismatched storage', () => {
+    writeStorage(STORAGE_KEYS.STATS, {
+      totalGames: 2,
+      wins: 2,
+      losses: 0,
+      draws: 0,
+      currentStreak: 2,
+      bestStreak: 2,
+      lastPlayedDate: '2026-12-25',
+      playedDates: ['2026-12-24', '2026-12-25'],
+      perGameStats: {}
+    });
+    const res = recordCompletedGame({
+      gameId: 'sudoku',
+      gameTitle: 'Sudoku',
+      category: 'logic',
+      result: 'win',
+      xpEarned: 80
+    });
+    expect(res.stats.currentStreak).toBe(3);
+    expect(res.stats.bestStreak).toBe(3);
+
+    // Corrupted JSON and wrong JSON types ("null", "{}") must safely fall back
+    localStorage.setItem(STORAGE_KEYS.STATS, '{broken json');
+    expect(getStats()).toMatchObject({ totalGames: 0, currentStreak: 0, playedDates: [] });
+    localStorage.setItem(STORAGE_KEYS.STATS, 'null');
+    expect(getStats()).toMatchObject({ totalGames: 0, currentStreak: 0, playedDates: [] });
+    localStorage.setItem(STORAGE_KEYS.HISTORY, '{}');
+    expect(Array.isArray(getHistory())).toBe(true);
   });
 
   it('maps Mon-Sun week days to real calendar dates instead of filling left-to-right', () => {
-    // 2026-12-26 is Saturday (index 5 in Mon..Sun)
     const week = getCurrentWeekStreakDays(['2026-12-26'], '2026-12-26');
     expect(week).toHaveLength(7);
     expect(week[0].done).toBe(false);

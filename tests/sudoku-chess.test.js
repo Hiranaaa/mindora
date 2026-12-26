@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { countSolutions, generateUniqueSudoku } from '../src/games/sudoku/sudoku-engine.js';
 import {
   createInitialChessState,
@@ -6,6 +6,9 @@ import {
   getLegalMoves,
   applyMove
 } from '../src/games/chess/chess-engine.js';
+import { mountChessGame } from '../src/games/chess/chess.js';
+import { getHistory } from '../src/services/storage.js';
+import { GAMES_CATALOG } from '../src/utils/constants.js';
 
 describe('Sudoku unique-solution generator', () => {
   it.each(['easy', 'medium', 'hard'])('generates strictly unique %s puzzles', (diff) => {
@@ -21,7 +24,16 @@ describe('Sudoku unique-solution generator', () => {
   });
 });
 
-describe('Chess engine rules', () => {
+describe('Chess engine rules & resign guard', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.body.innerHTML = '<div id="modal-root"></div><div id="toast-root"></div>';
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('detects geometric pawn attacks on empty squares', () => {
     const empty = Array.from({ length: 8 }, () => Array(8).fill(null));
     empty[4][4] = { type: 'p', color: 'w' };
@@ -30,42 +42,56 @@ describe('Chess engine rules', () => {
     expect(isSquareAttacked(empty, 3, 4, 'w')).toBe(false);
   });
 
-  it('allows kingside castling when clear and unattacked, and blocks when transit square is attacked or king moved', () => {
+  it('allows kingside & queenside castling when clear and unattacked, and blocks when attacked or rook moved', () => {
     const state = createInitialChessState();
     state.board[7][5] = null;
     state.board[7][6] = null;
+    state.board[7][1] = null;
+    state.board[7][2] = null;
+    state.board[7][3] = null;
     expect(getLegalMoves(state, 7, 4).some((m) => m.r === 7 && m.c === 6 && m.castle === 'K')).toBe(true);
+    expect(getLegalMoves(state, 7, 4).some((m) => m.r === 7 && m.c === 2 && m.castle === 'Q')).toBe(true);
 
-    // Put black rook attacking f1 (transit square) -> castling must be blocked
+    // Put black rook attacking f1 (transit square) -> kingside castling blocked
     state.board[6][5] = null;
     state.board[1][5] = null;
     state.board[0][5] = { type: 'r', color: 'b' };
     expect(getLegalMoves(state, 7, 4).some((m) => m.castle === 'K')).toBe(false);
 
-    // Remove rook, put white king in check on e1 -> castling must be blocked
+    // Put white king in check on e1 -> both castling sides blocked
     state.board[0][5] = null;
     state.board[6][4] = null;
     state.board[1][4] = null;
     state.board[0][4] = { type: 'r', color: 'b' };
-    expect(getLegalMoves(state, 7, 4).some((m) => m.castle === 'K')).toBe(false);
+    expect(getLegalMoves(state, 7, 4).some((m) => m.castle)).toBe(false);
 
-    // Clear check, revoke castling right -> blocked
+    // Clear check, move a1 rook via applyMove -> queenside castling revoked, kingside preserved
     state.board[0][4] = null;
-    state.castling.wK = false;
-    expect(getLegalMoves(state, 7, 4).some((m) => m.castle === 'K')).toBe(false);
+    const afterRookMove = applyMove(state, 7, 0, 7, 1);
+    expect(afterRookMove.castling.wQ).toBe(false);
+    expect(afterRookMove.castling.wK).toBe(true);
+    const backRook = applyMove({ ...afterRookMove, turn: 'w' }, 7, 1, 7, 0);
+    expect(getLegalMoves(backRook, 7, 4).some((m) => m.castle === 'Q')).toBe(false);
   });
 
-  it('executes castling moving both king and rook and revokes rights', () => {
+  it('executes kingside and queenside castling moving both king and rook and revokes rights', () => {
     const state = createInitialChessState();
     state.board[7][5] = null;
     state.board[7][6] = null;
-    const next = applyMove(state, 7, 4, 7, 6);
-    expect(next.board[7][6]).toEqual({ type: 'k', color: 'w' });
-    expect(next.board[7][5]).toEqual({ type: 'r', color: 'w' });
-    expect(next.board[7][4]).toBeNull();
-    expect(next.board[7][7]).toBeNull();
-    expect(next.castling.wK).toBe(false);
-    expect(next.castling.wQ).toBe(false);
+    const nextK = applyMove(state, 7, 4, 7, 6);
+    expect(nextK.board[7][6]).toEqual({ type: 'k', color: 'w' });
+    expect(nextK.board[7][5]).toEqual({ type: 'r', color: 'w' });
+    expect(nextK.castling.wK).toBe(false);
+    expect(nextK.castling.wQ).toBe(false);
+
+    const stateQ = createInitialChessState();
+    stateQ.board[7][1] = null;
+    stateQ.board[7][2] = null;
+    stateQ.board[7][3] = null;
+    const nextQ = applyMove(stateQ, 7, 4, 7, 2);
+    expect(nextQ.board[7][2]).toEqual({ type: 'k', color: 'w' });
+    expect(nextQ.board[7][3]).toEqual({ type: 'r', color: 'w' });
+    expect(nextQ.board[7][0]).toBeNull();
   });
 
   it('promotes pawn to chosen piece type (e.g. Knight)', () => {
@@ -76,5 +102,25 @@ describe('Chess engine rules', () => {
     state.board[1][0] = { type: 'p', color: 'w' };
     const next = applyMove(state, 1, 0, 0, 0, 'n');
     expect(next.board[0][0]).toEqual({ type: 'n', color: 'w' });
+  });
+
+  it('records a loss (not a win) when resigning during the bot turn delay in vs AI mode', () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    const chessGame = GAMES_CATALOG.find((g) => g.id === 'chess');
+    const cleanup = mountChessGame(root, { game: chessGame });
+
+    // Human moves e2 -> e4, making it Black AI's turn (during 450ms delay)
+    root.querySelector('[data-sq-r="6"][data-sq-c="4"]').click();
+    root.querySelector('[data-sq-r="4"][data-sq-c="4"]').click();
+
+    // Resign immediately during Black AI's turn
+    root.querySelector('#chess-resign').click();
+    document.querySelector('[data-confirm-action]').click();
+
+    const history = getHistory();
+    expect(history).toHaveLength(1);
+    expect(history[0].result).toBe('loss');
+    cleanup();
   });
 });

@@ -33,7 +33,14 @@ export function readStorage(key, fallbackValue) {
       ? window.localStorage.getItem(key)
       : memoryFallback.get(key);
     if (!raw) return structuredClone(fallbackValue);
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (parsed == null) return structuredClone(fallbackValue);
+    if (fallbackValue !== null && typeof fallbackValue === 'object') {
+      if (typeof parsed !== 'object' || Array.isArray(fallbackValue) !== Array.isArray(parsed)) {
+        return structuredClone(fallbackValue);
+      }
+    }
+    return parsed;
   } catch {
     return structuredClone(fallbackValue);
   }

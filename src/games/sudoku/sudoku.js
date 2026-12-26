@@ -208,6 +208,8 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
     } else if (e.key.toLowerCase() === 'p') {
       e.preventDefault();
       state.paused = !state.paused;
+      if (state.paused) shellControl?.pauseTimer?.();
+      else shellControl?.resumeTimer?.();
       render();
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();

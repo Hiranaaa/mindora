@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getArenaGameConfig, createPrivateRoom, fillRoomWithBots } from '../src/services/supabase.js';
 import { renderPlayShellPage } from '../src/pages/play-shell.js';
+import { mountUnoGame } from '../src/games/uno/uno.js';
 import { GAMES_CATALOG, AVATARS } from '../src/utils/constants.js';
 
 describe('Arena config & Play Shell controller', () => {
@@ -37,13 +38,18 @@ describe('Arena config & Play Shell controller', () => {
     expect(GAMES_CATALOG.find((g) => g.id === 'uno-2v2').modeBadge).toBe('2v2 · vs AI');
   });
 
-  it('hides topbar timer for self-timed games like Sudoku and skips exit-confirm once finished', () => {
+  it('hides topbar timer for self-timed games like Sudoku while keeping confirm-exit active mid-game', () => {
     const view = renderPlayShellPage({ routeParams: { slug: 'sudoku' } });
     const app = document.getElementById('app');
     app.innerHTML = view.html;
     const cleanup = view.onMount(app);
     const topTimer = app.querySelector('#play-shell-timer');
     expect(topTimer.hidden).toBe(true);
+
+    // After 10s of active Sudoku play, Back must open the leave-confirmation modal
+    vi.advanceTimersByTime(10000);
+    app.querySelector('#play-back-btn').click();
+    expect(document.getElementById('modal-root').textContent).toContain('Leave Sudoku?');
     cleanup();
   });
 
@@ -53,7 +59,6 @@ describe('Arena config & Play Shell controller', () => {
     app.innerHTML = view.html;
     const cleanup = view.onMount(app);
 
-    // Switch to Local 2P and win quickly with X on top row (0, 1, 2)
     app.querySelector('[data-ttt-mode="local"]').click();
     app.querySelector('[data-ttt="0"]').click();
     app.querySelector('[data-ttt="3"]').click();
@@ -64,6 +69,26 @@ describe('Arena config & Play Shell controller', () => {
     vi.advanceTimersByTime(10000);
     app.querySelector('#play-back-btn').click();
     expect(document.getElementById('modal-root').innerHTML.trim()).toBe('');
+    cleanup();
+  });
+
+  it('preserves lobby team A/B assignments in UNO 2v2 instead of overwriting by seat index', () => {
+    const root = document.createElement('div');
+    const cleanup = mountUnoGame(root, {
+      game: GAMES_CATALOG.find((g) => g.id === 'uno-2v2'),
+      teamMode: true,
+      roomConfig: {
+        aiPace: 'standard',
+        players: [
+          { id: 'bot-sora', username: 'Sora-309', avatarId: 'avatar-04', team: 'A', isBot: true },
+          { id: 'bot-kai', username: 'Kai-714', avatarId: 'avatar-07', team: 'B', isBot: true },
+          { id: 'bot-leo', username: 'Leo-220', avatarId: 'avatar-12', team: 'B', isBot: true }
+        ]
+      }
+    });
+    const topAlly = root.querySelector('.uno-felt-top .uno-opp');
+    expect(topAlly.textContent).toContain('Sora-309 (Ally)');
+    expect(topAlly.textContent).toContain('Team A');
     cleanup();
   });
 });

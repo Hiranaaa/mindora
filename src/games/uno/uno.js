@@ -76,9 +76,20 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     clearTimers();
     shellControl?.markFinished?.(false);
     const deck = buildDeck();
-    const b1 = lobbyBots[0] || { id: 'bot-1', username: 'Kai-714', avatarId: 'avatar-07' };
-    const b2 = lobbyBots[1] || { id: 'bot-2', username: 'Sora-309', avatarId: 'avatar-04' };
-    const b3 = lobbyBots[2] || { id: 'bot-3', username: 'Leo-220', avatarId: 'avatar-12' };
+    let b1;
+    let b2;
+    let b3;
+    if (teamMode && lobbyBots.length > 0) {
+      const allyFromLobby = lobbyBots.find((b) => b.team === 'A') || lobbyBots[0];
+      const others = lobbyBots.filter((b) => b !== allyFromLobby);
+      b2 = allyFromLobby || { id: 'bot-2', username: 'Sora-309', avatarId: 'avatar-04' };
+      b1 = others[0] || { id: 'bot-1', username: 'Kai-714', avatarId: 'avatar-07' };
+      b3 = others[1] || { id: 'bot-3', username: 'Leo-220', avatarId: 'avatar-12' };
+    } else {
+      b1 = lobbyBots[0] || { id: 'bot-1', username: 'Kai-714', avatarId: 'avatar-07' };
+      b2 = lobbyBots[1] || { id: 'bot-2', username: 'Sora-309', avatarId: 'avatar-04' };
+      b3 = lobbyBots[2] || { id: 'bot-3', username: 'Leo-220', avatarId: 'avatar-12' };
+    }
     const seats = [
       { id: profile.id, name: profile.username, avatarId: profile.avatarId, team: teamMode ? 'A' : null, isHuman: true, hand: [], unoCalled: false },
       { id: b1.id, name: b1.username, avatarId: b1.avatarId, team: teamMode ? 'B' : null, isHuman: false, hand: [], unoCalled: false },
@@ -150,6 +161,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       durationSec
     });
 
+    const allyBaseName = state.seats[2].name.replace(/ \(Ally\)$/, '');
     const matchRecord = saveMatchResultRecord({
       gameId: game.id,
       gameTitle: game.title,
@@ -162,8 +174,8 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       xpEarned,
       standings: teamMode
         ? [
-            { rank: winningSeat.team === 'A' ? 1 : 2, name: `${profile.username} & Sora-309 (Team A)`, score: `${teamScore.A} wins`, isUser: true },
-            { rank: winningSeat.team === 'B' ? 1 : 2, name: 'Kai-714 & Leo-220 (Team B)', score: `${teamScore.B} wins`, isUser: false }
+            { rank: winningSeat.team === 'A' ? 1 : 2, name: `${profile.username} & ${allyBaseName} (Team A)`, score: `${teamScore.A} wins`, isUser: true },
+            { rank: winningSeat.team === 'B' ? 1 : 2, name: `${state.seats[1].name} & ${state.seats[3].name} (Team B)`, score: `${teamScore.B} wins`, isUser: false }
           ]
         : state.seats
             .slice()
@@ -239,7 +251,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
         <p style="color:var(--ink-secondary);">Pick the color opponents must match next:</p>
         <div class="grid-cards-2" style="gap:12px;">
           ${COLORS.map((c) => `
-            <button type="button" class="btn btn--lg uno-card--${c}" data-pick-wild="${c}" style="color:${c === 'yellow' ? '#20233A' : '#FFFFFF'};border:2px solid #20233A;">
+            <button type="button" class="btn btn--lg uno-card--${c}" data-pick-wild="${c}" style="color:${c === 'yellow' ? 'var(--ink-primary)' : '#FFFDF9'};border:2px solid var(--ink-primary);">
               ${COLOR_LABELS[c]}
             </button>
           `).join('')}
