@@ -200,6 +200,8 @@
   font-size: 0.83rem;
   font-weight: 700;
   color: var(--ink-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color var(--duration-fast) var(--ease-tactile),
               border-color var(--duration-fast) var(--ease-tactile),
               color var(--duration-fast) var(--ease-tactile),

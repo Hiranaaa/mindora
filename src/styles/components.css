@@ -416,7 +416,6 @@
 .game-card__category--multi { color: var(--accent-multi-text); }
 
 .game-card__rules-btn {
-  position: relative;
   z-index: 2;
   flex-shrink: 0;
 }
