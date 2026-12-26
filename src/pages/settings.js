@@ -31,7 +31,7 @@ export function renderSettingsPage({ onReset, onThemeChange } = {}) {
   `;
 
   const html = `
-    <section aria-labelledby="settings-heading">
+    <section aria-labelledby="settings-heading" style="max-width:820px;margin-inline:auto;">
       <div class="section-header" style="margin-bottom:var(--space-6);">
         <div class="section-header__copy">
           <span class="eyebrow">Preferences &amp; Display</span>

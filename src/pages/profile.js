@@ -98,7 +98,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
               </a>
             </div>
 
-            <form id="profile-name-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;" novalidate>
+            <form id="profile-name-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;" novalidate>
               <div style="flex:1 1 220px;">
                 <label for="profile-username-input" class="sr-only">Display name</label>
                 <input
@@ -109,7 +109,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
                   value="${escapeHtml(profile.username)}"
                   placeholder="Enter display name"
                 />
-                <p id="profile-name-error" class="field-error" style="min-height:18px;margin-top:4px;" role="alert"></p>
+                <p id="profile-name-error" class="field-error" style="margin-top:4px;" role="alert"></p>
               </div>
               <button type="submit" class="btn btn--primary">Save Name</button>
             </form>
@@ -127,7 +127,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
         </div>
 
         <div style="padding-top:16px;border-top:1.5px solid var(--border-crisp);">
-          <p class="eyebrow" style="margin-bottom:12px;">Choose Your Club Portrait</p>
+          <p class="eyebrow" style="margin-bottom:12px;">Choose Your Mascot Avatar</p>
           <div class="avatar-picker-grid">
             ${avatarGridHtml}
           </div>
@@ -171,7 +171,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
 
         <article class="bento-card" style="display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <h2 class="card-h3">Club Achievements</h2>
+            <h2 class="card-h3">Achievements</h2>
             <span class="badge badge--yellow tabular-nums">${unlocked.length} / ${ACHIEVEMENTS_LIST.length}</span>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">

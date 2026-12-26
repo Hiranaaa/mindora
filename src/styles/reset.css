@@ -61,6 +61,10 @@ a {
   text-decoration: none;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 /* Geometric Gaming Typography Hierarchy (Outfit + Inter) */
 .display-h1, h1 {
   font-family: var(--font-display);

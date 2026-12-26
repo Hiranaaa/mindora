@@ -315,20 +315,20 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
     container.innerHTML = `
       <div class="arena-split arena-split--sudoku">
         <div style="display:flex;flex-direction:column;gap:14px;">
-          <div class="arena-hud-bar">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="arena-hud-bar" style="gap:10px;padding:10px 14px;">
+            <div style="display:flex;align-items:center;gap:6px;">
               ${['easy', 'medium', 'hard'].map((d) => `
-                <button type="button" class="btn btn--sm ${state.difficulty === d ? 'btn--primary' : 'btn--secondary'}" data-diff="${d}" style="text-transform:capitalize;">
+                <button type="button" class="btn btn--sm ${state.difficulty === d ? 'btn--primary' : 'btn--secondary'}" data-diff="${d}" style="text-transform:capitalize;padding:0 12px;min-height:34px;">
                   ${escapeHtml(d)}
                 </button>
               `).join('')}
             </div>
-            <div style="display:flex;align-items:center;gap:12px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums">
                 Mistakes: ${state.mistakes}/${state.maxMistakes}
               </span>
-              <span class="timer-badge" id="sudoku-timer">${iconSvg('clock', 15)} <span id="sudoku-time-val">${formatTime(state.seconds)}</span></span>
-              <button type="button" class="btn btn--secondary btn--sm" id="sudoku-pause-btn">
+              <span class="timer-badge" id="sudoku-timer" style="padding:5px 10px;font-size:0.86rem;">${iconSvg('clock', 14)} <span id="sudoku-time-val">${formatTime(state.seconds)}</span></span>
+              <button type="button" class="btn btn--secondary btn--sm" id="sudoku-pause-btn" style="padding:0 12px;min-height:34px;">
                 ${iconSvg(state.paused ? 'play' : 'pause', 14)}
                 <span>${state.paused ? 'Resume' : 'Pause'}</span>
               </button>
@@ -382,7 +382,7 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
 
           <button type="button" class="btn btn--secondary btn--full" id="sudoku-restart">
             ${iconSvg('refresh', 16)}
-            <span>New ${escapeHtml(state.difficulty)} Puzzle</span>
+            <span>New ${escapeHtml(state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1))} Puzzle</span>
           </button>
         </aside>
       </div>

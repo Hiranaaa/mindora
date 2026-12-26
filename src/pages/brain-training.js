@@ -6,12 +6,12 @@ import { computeDomainReadiness, getActiveStreak, getCurrentWeekStreakDays } fro
 import { escapeHtml, formatNumber, iconSvg } from '../utils/helpers.js';
 
 const MODULE_ITEMS = [
-  { id: 'math-challenge', domain: 'Calculation' },
-  { id: 'iq-logic', domain: 'Logic & Reasoning' },
-  { id: 'memory-match', domain: 'Working Memory' },
-  { id: 'attention-challenge', domain: 'Selective Focus' },
-  { id: 'reaction-test', domain: 'Reaction Speed' },
-  { id: 'shape-rotation', domain: 'Spatial Rotation' }
+  { id: 'math-challenge', domain: '60s Sprint' },
+  { id: 'iq-logic', domain: 'Logic' },
+  { id: 'memory-match', domain: 'Memory' },
+  { id: 'attention-challenge', domain: 'Focus' },
+  { id: 'reaction-test', domain: 'Reflex' },
+  { id: 'shape-rotation', domain: 'Spatial' }
 ];
 
 export function renderBrainTrainingPage() {
@@ -20,7 +20,7 @@ export function renderBrainTrainingPage() {
   const streakCount = getActiveStreak(stats);
   const weekDays = getCurrentWeekStreakDays(stats.playedDates);
 
-  const moduleCardsHtml = MODULE_ITEMS.map((mod, idx) => {
+  const moduleCardsHtml = MODULE_ITEMS.map((mod) => {
     const game = getGameById(mod.id);
     if (!game) return '';
     const perGame = stats.perGameStats[mod.id] || { plays: 0, bestScore: 0 };
@@ -30,7 +30,7 @@ export function renderBrainTrainingPage() {
 
     return renderGameCard(game, {
       ctaLabel: 'Train',
-      eager: idx < 2,
+      eager: true,
       badgeOverride: mod.domain,
       subtitleStat: statLabel
     });
