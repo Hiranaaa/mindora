@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MINDORA BASE RESET & WARM EDITORIAL TYPOGRAPHY
+   MINDORA v2 BASE RESET, TYPOGRAPHY & MICRO-ANIMATIONS
    ========================================================================== */
 
 *,
@@ -23,10 +23,11 @@ body {
   font-family: var(--font-body);
   font-size: 1rem;
   font-weight: 500;
-  line-height: 1.6;
+  line-height: 1.58;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 h1, h2, h3, h4, p, ul, ol, figure, blockquote {
@@ -60,34 +61,31 @@ a {
   text-decoration: none;
 }
 
-/* Warm Editorial Typography Hierarchy */
+/* Geometric Gaming Typography Hierarchy (Outfit + Inter) */
 .display-h1, h1 {
   font-family: var(--font-display);
-  font-size: clamp(2.15rem, 4.2vw, 3.25rem);
-  font-weight: 700;
+  font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+  font-weight: 800;
   line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variation-settings: "opsz" 48;
+  letter-spacing: -0.025em;
   color: var(--ink-primary);
 }
 
 .section-h2, h2 {
   font-family: var(--font-display);
-  font-size: clamp(1.45rem, 2.4vw, 1.95rem);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
-  font-variation-settings: "opsz" 32;
+  font-size: clamp(1.32rem, 2.2vw, 1.7rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
   color: var(--ink-primary);
 }
 
 .card-h3, h3 {
   font-family: var(--font-display);
-  font-size: 1.125rem;
-  font-weight: 700;
-  line-height: 1.28;
-  letter-spacing: -0.01em;
-  font-variation-settings: "opsz" 20;
+  font-size: 1.08rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
   color: var(--ink-primary);
 }
 
@@ -95,14 +93,14 @@ a {
   max-width: 64ch;
 }
 
-/* Soft Editorial Section Kicker (replaces robotic all-caps SaaS eyebrow spam) */
 .eyebrow,
 .section-kicker {
   display: inline-block;
-  font-family: var(--font-body);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   line-height: 1.25;
   color: var(--brand-primary);
 }
@@ -126,7 +124,7 @@ a {
   z-index: 9999;
   padding: var(--space-3) var(--space-4);
   background: var(--brand-primary);
-  color: #FFFDF9;
+  color: var(--brand-on-primary);
   border-radius: var(--radius-md);
   font-weight: 700;
 }
@@ -146,6 +144,37 @@ a {
   clip-path: inset(50%) !important;
   white-space: nowrap !important;
   border: 0 !important;
+}
+
+/* Subtle GPU-Composited Micro-Animations */
+@keyframes mindora-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mindora-pop {
+  0% { transform: scale(0.92); }
+  65% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes mindora-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.animate-fade-up {
+  animation: mindora-fade-up 240ms var(--ease-tactile) both;
+}
+
+.animate-pop {
+  animation: mindora-pop 280ms var(--ease-tactile) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
