@@ -90,6 +90,7 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
   const roomConfig = roomCode ? getRoomByCode(roomCode) : null;
   const modeLabel = roomCode ? `Table ${roomCode}` : isDaily ? 'Daily Challenge' : game.modeBadge;
+  const isDark = getSettings().theme === 'dark';
 
   const html = `
     <header class="play-topbar">
@@ -105,6 +106,16 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
         <div class="play-topbar__right">
           <span class="timer-badge" id="play-shell-timer">${iconSvg('clock', 15)} <span id="play-timer-text">00:00</span></span>
+          <button
+            type="button"
+            class="btn btn--ghost btn--icon"
+            data-toggle-theme="true"
+            aria-pressed="${isDark ? 'true' : 'false'}"
+            aria-label="${isDark ? 'Switch to Playground Pop Light Mode' : 'Switch to Midnight Console Dark Mode'}"
+            title="${isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}"
+          >
+            ${iconSvg(isDark ? 'sun' : 'moon', 18)}
+          </button>
           <button type="button" class="btn btn--ghost btn--icon" id="play-rules-btn" aria-label="How to play ${escapeHtml(game.title)}">
             ${iconSvg('help', 18)}
           </button>

@@ -76,10 +76,10 @@ export function renderAboutPage() {
     html: `
       <section aria-labelledby="about-heading" style="max-width:800px;">
         <span class="eyebrow">About MINDORA</span>
-        <h1 id="about-heading" class="section-h2" style="margin-top:6px;">A Warm Tabletop &amp; Brain Games Club in Your Browser.</h1>
+        <h1 id="about-heading" class="section-h2" style="margin-top:6px;">21 Instant Board, Puzzle &amp; Brain Games in Your Browser.</h1>
         <div class="bento-card" style="margin-top:24px;display:flex;flex-direction:column;gap:16px;">
           <p class="prose-limit">
-            MINDORA is a calm, handcrafted browser game club designed around physical tabletop warmth, crisp board readability, zero ads, and instant one-click play.
+            MINDORA is a fast, modern browser game arcade built for crisp readability, tactile satisfaction, zero ads, and instant one-tap play — available in both bright Playground Pop and dark Midnight Console themes.
           </p>
           <p class="prose-limit" style="color:var(--ink-secondary);">
             Instead of account walls or downloads, MINDORA welcomes you straight to the table with 21 classic board, card, logic, and brain-training games while storing your profile, streaks, and match log privately on your device.

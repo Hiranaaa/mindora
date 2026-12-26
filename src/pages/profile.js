@@ -28,7 +28,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
         aria-pressed="${selected ? 'true' : 'false'}"
         title="${escapeHtml(av.name)}"
       >
-        ${getAvatarSvg(av.id, 'avatar--md')}
+        ${getAvatarSvg(av.id, 'avatar--md', { eager: true })}
         <span style="font-size:0.74rem;font-weight:700;color:var(--ink-secondary);text-align:center;line-height:1.2;">${escapeHtml(av.name)}</span>
       </button>
     `;
@@ -76,20 +76,20 @@ export function renderProfilePage({ onProfileChange } = {}) {
       <div class="notice-banner" style="margin-bottom:var(--space-6);">
         <span class="notice-banner__icon">${iconSvg('info', 18)}</span>
         <p>
-          <strong>Private Local Club Card:</strong> Your display name, character portrait, XP, calendar streak, and match log are saved strictly in this browser with zero sign-up or tracking.
+          <strong>Private Local Play Pass:</strong> Your display name, mascot avatar, XP, calendar streak, and match log are saved strictly in this browser with zero sign-up or tracking.
         </p>
       </div>
 
       <div class="bento-card profile-header-card">
         <div class="profile-identity-row">
           <div id="profile-avatar-preview">
-            ${getAvatarSvg(profile.avatarId, 'avatar--lg')}
+            ${getAvatarSvg(profile.avatarId, 'avatar--lg', { eager: true })}
           </div>
 
           <div style="flex:1 1 280px;display:flex;flex-direction:column;gap:12px;">
             <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
               <div>
-                <span class="eyebrow">Club Member &middot; #${escapeHtml(profile.id)}</span>
+                <span class="eyebrow">Play Pass &middot; #${escapeHtml(profile.id)}</span>
                 <h1 id="profile-heading" class="section-h2" style="margin-top:2px;">${escapeHtml(profile.username)}</h1>
               </div>
               <a href="#/settings" class="btn btn--secondary btn--sm">
