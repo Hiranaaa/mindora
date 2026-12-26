@@ -26,8 +26,8 @@ const LUDO_PACE_MS = { relaxed: 720, standard: 450, snappy: 260 };
 const PLAYER_CONFIGS = [
   {
     key: 'navy',
-    label: 'Forest',
-    colorHex: '#1E4D3B',
+    label: 'Emerald',
+    colorHex: '#10B981',
     startIndex: 0,
     yardGridArea: '1 / 1 / 7 / 7',
     homeLane: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
@@ -35,8 +35,8 @@ const PLAYER_CONFIGS = [
   },
   {
     key: 'teal',
-    label: 'Terracotta',
-    colorHex: '#B85233',
+    label: 'Red',
+    colorHex: '#EF4444',
     startIndex: 13,
     yardGridArea: '1 / 10 / 7 / 16',
     homeLane: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
@@ -44,8 +44,8 @@ const PLAYER_CONFIGS = [
   },
   {
     key: 'yellow',
-    label: 'Ochre',
-    colorHex: '#E4B23C',
+    label: 'Gold',
+    colorHex: '#FACC15',
     startIndex: 26,
     yardGridArea: '10 / 10 / 16 / 16',
     homeLane: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],
@@ -53,8 +53,8 @@ const PLAYER_CONFIGS = [
   },
   {
     key: 'pink',
-    label: 'Indigo',
-    colorHex: '#394E7A',
+    label: 'Blue',
+    colorHex: '#2563EB',
     startIndex: 39,
     yardGridArea: '10 / 1 / 16 / 7',
     homeLane: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
@@ -428,17 +428,17 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     const goalHtml = `
       <div class="ludo-goal" style="grid-area:7 / 7 / 10 / 10;" aria-label="Center Home Goal">
         <svg class="ludo-goal__svg" viewBox="0 0 90 90" aria-hidden="true">
-          <polygon points="0,0 45,45 0,90" fill="#1E4D3B" stroke="#1F2421" stroke-width="2"/>
-          <polygon points="0,0 90,0 45,45" fill="#B85233" stroke="#1F2421" stroke-width="2"/>
-          <polygon points="90,0 90,90 45,45" fill="#E4B23C" stroke="#1F2421" stroke-width="2"/>
-          <polygon points="0,90 90,90 45,45" fill="#394E7A" stroke="#1F2421" stroke-width="2"/>
-          <circle cx="45" cy="45" r="10" fill="#FFFDF9" stroke="#1F2421" stroke-width="2"/>
+          <polygon points="0,0 45,45 0,90" fill="#10B981" stroke="#0F172A" stroke-width="2"/>
+          <polygon points="0,0 90,0 45,45" fill="#EF4444" stroke="#0F172A" stroke-width="2"/>
+          <polygon points="90,0 90,90 45,45" fill="#FACC15" stroke="#0F172A" stroke-width="2"/>
+          <polygon points="0,90 90,90 45,45" fill="#2563EB" stroke="#0F172A" stroke-width="2"/>
+          <circle cx="45" cy="45" r="10" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>
         </svg>
         <div class="ludo-goal__counts">
-          <span style="position:absolute;left:10%;top:50%;transform:translateY(-50%);color:#FFFDF9;">${goalCounts[0] || ''}</span>
-          <span style="position:absolute;top:10%;left:50%;transform:translateX(-50%);color:#FFFDF9;">${goalCounts[1] || ''}</span>
-          <span style="position:absolute;right:10%;top:50%;transform:translateY(-50%);color:#1F2421;">${goalCounts[2] || ''}</span>
-          <span style="position:absolute;bottom:10%;left:50%;transform:translateX(-50%);color:#FFFDF9;">${goalCounts[3] || ''}</span>
+          <span style="position:absolute;left:10%;top:50%;transform:translateY(-50%);color:#FFFFFF;">${goalCounts[0] || ''}</span>
+          <span style="position:absolute;top:10%;left:50%;transform:translateX(-50%);color:#FFFFFF;">${goalCounts[1] || ''}</span>
+          <span style="position:absolute;right:10%;top:50%;transform:translateY(-50%);color:#0F172A;">${goalCounts[2] || ''}</span>
+          <span style="position:absolute;bottom:10%;left:50%;transform:translateX(-50%);color:#FFFFFF;">${goalCounts[3] || ''}</span>
         </div>
       </div>
     `;

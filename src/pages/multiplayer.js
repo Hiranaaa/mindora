@@ -68,10 +68,10 @@ export function renderMultiplayerHubPage() {
     <section aria-labelledby="multi-hub-heading">
       <div class="section-header" style="margin-bottom:var(--space-5);flex-wrap:wrap;">
         <div class="section-header__copy">
-          <span class="section-kicker">Tabletop Arena</span>
-          <h1 id="multi-hub-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.5rem);">Play Against Smart AI &amp; Pass-and-Play</h1>
+          <span class="section-kicker">Arena Hub</span>
+          <h1 id="multi-hub-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.35rem);">Play Against Smart AI &amp; Pass-and-Play</h1>
           <p class="section-subtitle">
-            Pull up a seat at an instant AI table, customize match clocks and AI pace, or play 2-player classics side by side on this device.
+            Jump straight into an instant AI table, customize match clocks and AI pace, or play 2-player classics side by side on this device.
           </p>
         </div>
         <span class="badge badge--teal">${escapeHtml(statusLabel)}</span>
@@ -80,7 +80,7 @@ export function renderMultiplayerHubPage() {
       <div class="notice-banner" style="margin-bottom:var(--space-6);">
         <span class="notice-banner__icon">${iconSvg('info', 18)}</span>
         <p>
-          <strong>Local Club Tables:</strong> Tables below pair you instantly with AI clubmates (or Pass-and-Play on 1v1 boards) with zero waiting. Online rooms across separate devices are planned for a future update.
+          <strong>Local Arena Tables:</strong> Tables below pair you instantly with adaptive AI opponents (or Local 2P Pass-and-Play on 1v1 boards) with zero waiting.
         </p>
       </div>
 
@@ -90,7 +90,7 @@ export function renderMultiplayerHubPage() {
             <span class="section-kicker" style="color:var(--accent-multi-text);">Instant Seat</span>
             <h2 class="card-h3">Quick AI Table</h2>
             <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Pick any arena game and open a ready-to-play table with club AI opponents right away.
+              Pick any arena game and open a ready-to-play table with smart AI opponents right away.
             </p>
             <div class="field-group">
               <label for="quick-match-game" class="field-label">Choose Game</label>
@@ -110,8 +110,14 @@ export function renderMultiplayerHubPage() {
             <span class="section-kicker">Custom Rules</span>
             <h2 class="card-h3">Configure a Table</h2>
             <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Choose your game, Chess clock or Quiz timer, AI pace, and roster before starting.
+              Customize game rules, Chess clock or Quiz timer, AI speed, and seat roster before starting.
             </p>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;">
+              <span class="badge badge--neutral">Chess Clock</span>
+              <span class="badge badge--neutral">Quiz Timer</span>
+              <span class="badge badge--neutral">AI Pace</span>
+              <span class="badge badge--neutral">Local 2P</span>
+            </div>
           </div>
           <a href="#/multiplayer/create" class="btn btn--primary btn--full">
             <span>Configure Table</span>
@@ -136,7 +142,7 @@ export function renderMultiplayerHubPage() {
                 class="input-control input-control--code"
                 autocomplete="off"
               />
-              <p id="hub-join-error" class="field-error" style="min-height:18px;" aria-live="polite"></p>
+              <p id="hub-join-error" class="field-error" aria-live="polite"></p>
               <button type="submit" class="btn btn--secondary btn--full">
                 <span>Open Table</span>
               </button>
@@ -150,7 +156,7 @@ export function renderMultiplayerHubPage() {
       <div class="section-header">
         <div class="section-header__copy">
           <span class="section-kicker">Ready-to-Play Directory</span>
-          <h2 id="public-rooms-heading">Open Club Tables</h2>
+          <h2 id="public-rooms-heading">Open Arena Tables</h2>
         </div>
         <a href="#/multiplayer/join" class="btn btn--ghost btn--sm">Enter Code</a>
       </div>

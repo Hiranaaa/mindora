@@ -136,8 +136,9 @@ export function renderLeaderboardPage() {
             <div class="leaderboard-row ${p.isGuest ? 'leaderboard-row--guest' : ''}" style="margin-bottom:0;">
               <strong class="tabular-nums">#${rank}</strong>
               <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                ${getAvatarSvg(p.avatarId, 'avatar--sm')}
+                ${getAvatarSvg(p.avatarId, 'avatar--sm', { eager: true })}
                 <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.username)}</strong>
+                ${p.isGuest ? '<span class="badge badge--navy" style="font-size:0.7rem;">You</span>' : ''}
               </div>
               <span class="leaderboard-row__hide-sm tabular-nums" style="color:var(--ink-secondary);">Lv.${p.level}</span>
               <span class="leaderboard-row__hide-sm tabular-nums" style="color:var(--ink-secondary);">${p.winRate}% Win</span>
@@ -149,15 +150,11 @@ export function renderLeaderboardPage() {
         contentEl.innerHTML = `
           <div class="podium-grid">${podiumHtml}</div>
 
-          <div class="leaderboard-row leaderboard-row--guest" aria-label="Your current rank">
-            <strong class="tabular-nums">#${guestRank}</strong>
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-              ${getAvatarSvg(guestRow.avatarId, 'avatar--sm')}
-              <strong>${escapeHtml(guestRow.username)}</strong>
-            </div>
-            <span class="leaderboard-row__hide-sm tabular-nums">Lv.${guestRow.level}</span>
-            <span class="leaderboard-row__hide-sm tabular-nums">${guestRow.winRate}% Win</span>
-            <strong class="tabular-nums" style="text-align:right;font-family:var(--font-display);">${formatNumber(guestRow.xp)} XP</strong>
+          <div class="leaderboard-summary-strip" aria-label="Your current standing">
+            <span style="font-size:0.84rem;color:var(--ink-secondary);font-weight:600;">
+              Your Standing: <strong style="color:var(--ink-primary);" class="tabular-nums">#${guestRank}</strong> of ${combined.length} &middot; <strong style="color:var(--brand-primary);" class="tabular-nums">${formatNumber(guestRow.xp)} XP</strong>
+            </span>
+            <span style="font-size:0.8rem;color:var(--ink-muted);">Play any game to climb the local league</span>
           </div>
 
           <div class="leaderboard-list">

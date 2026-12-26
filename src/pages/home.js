@@ -152,11 +152,11 @@ export function renderHomePage() {
           ${miniOptionsHtml}
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px;">
-          <p id="hero-mini-feedback" style="font-size:0.78rem;font-weight:700;color:var(--ink-secondary);line-height:1.3;" aria-live="polite">
-            ${escapeHtml(miniPuzzle.prompt)}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px;">
+          <p id="hero-mini-feedback" style="font-size:0.79rem;font-weight:700;color:var(--ink-secondary);line-height:1.3;" aria-live="polite">
+            Find the missing digit (1–9)
           </p>
-          <a href="#/daily-challenge" style="font-family:var(--font-display);font-size:0.78rem;font-weight:800;color:var(--brand-primary);white-space:nowrap;">
+          <a href="#/daily-challenge" style="font-family:var(--font-display);font-size:0.8rem;font-weight:800;color:var(--brand-primary);white-space:nowrap;">
             Full Daily →
           </a>
         </div>

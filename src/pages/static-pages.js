@@ -74,7 +74,7 @@ export function renderDailyChallengePage() {
 export function renderAboutPage() {
   return {
     html: `
-      <section aria-labelledby="about-heading" style="max-width:800px;">
+      <section aria-labelledby="about-heading" style="max-width:820px;margin-inline:auto;">
         <span class="eyebrow">About MINDORA</span>
         <h1 id="about-heading" class="section-h2" style="margin-top:6px;">21 Instant Board, Puzzle &amp; Brain Games in Your Browser.</h1>
         <div class="bento-card" style="margin-top:24px;display:flex;flex-direction:column;gap:16px;">
@@ -118,7 +118,7 @@ export function renderHelpPage() {
 
   return {
     html: `
-      <section aria-labelledby="help-heading" style="max-width:800px;">
+      <section aria-labelledby="help-heading" style="max-width:820px;margin-inline:auto;">
         <span class="eyebrow">Support</span>
         <h1 id="help-heading" class="section-h2" style="margin-top:6px;">Help Center</h1>
         <p class="section-subtitle" style="margin-top:6px;margin-bottom:24px;">Clear answers about guest play, local storage, Pass-and-Play, and Arena tables.</p>
@@ -138,7 +138,7 @@ export function renderHelpPage() {
 export function renderPrivacyPage() {
   return {
     html: `
-      <section aria-labelledby="privacy-heading" style="max-width:800px;">
+      <section aria-labelledby="privacy-heading" style="max-width:820px;margin-inline:auto;">
         <span class="eyebrow">Privacy &amp; Transparency</span>
         <h1 id="privacy-heading" class="section-h2" style="margin-top:6px;">Privacy Policy</h1>
         <div class="bento-card" style="margin-top:24px;display:flex;flex-direction:column;gap:14px;">
@@ -157,7 +157,7 @@ export function renderPrivacyPage() {
 export function renderTermsPage() {
   return {
     html: `
-      <section aria-labelledby="terms-heading" style="max-width:800px;">
+      <section aria-labelledby="terms-heading" style="max-width:820px;margin-inline:auto;">
         <span class="eyebrow">Club Rules</span>
         <h1 id="terms-heading" class="section-h2" style="margin-top:6px;">Terms of Use</h1>
         <div class="bento-card" style="margin-top:24px;display:flex;flex-direction:column;gap:14px;">
