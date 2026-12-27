@@ -65,12 +65,12 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
     return true;
   };
 
-  const placeDigit = (digit) => {
+  const placeDigit = (digit, { forceValue = false } = {}) => {
     if (state.status !== 'playing' || state.paused) return;
     const { row, col } = state.selected;
     if (isCellGiven(row, col)) return;
 
-    if (state.notesMode) {
+    if (state.notesMode && !forceValue) {
       if (state.grid[row][col] !== 0) return;
       state.undoStack.push(snapshot());
       state.redoStack = [];
@@ -187,7 +187,7 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
 
     state.selected = target;
     state.hintsLeft -= 1;
-    placeDigit(state.solution[target.row][target.col]);
+    placeDigit(state.solution[target.row][target.col], { forceValue: true });
     showToast({ message: 'Hint placed!', type: 'info' });
   };
 

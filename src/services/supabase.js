@@ -228,7 +228,7 @@ export function addSimulatedPeerToRoom(code) {
   const available = SIMULATED_BOT_PEERS.find((b) => !room.players.some((p) => p.id === b.id))
     || {
       id: `bot-${Date.now().toString(36)}-${room.players.length}`,
-      username: `ClubAI-${100 + room.players.length * 111}`,
+      username: `ArenaAI-${100 + room.players.length * 111}`,
       avatarId: 'avatar-06',
       isBot: true
     };

@@ -307,7 +307,7 @@ export function renderCreateRoomPage() {
       <div style="margin-bottom:var(--space-5);">
         <a href="#/multiplayer" class="btn btn--ghost btn--sm">
           ${iconSvg('arrowLeft', 16)}
-          <span>Back to Tabletop Arena</span>
+          <span>Back to Arena</span>
         </a>
       </div>
 
@@ -339,13 +339,13 @@ export function renderCreateRoomPage() {
             <label for="create-visibility" class="field-label">Directory Listing</label>
             <select id="create-visibility" class="select-control">
               <option value="private" selected>Private Table Code</option>
-              <option value="public">List in Open Club Tables</option>
+              <option value="public">List in Open Arena Tables</option>
             </select>
           </div>
 
           <label style="display:flex;align-items:center;gap:10px;font-size:0.9rem;font-weight:600;cursor:pointer;">
             <input type="checkbox" id="create-autofill" checked style="width:18px;height:18px;" />
-            <span>Pre-seat 1 AI clubmate in lobby</span>
+            <span>Pre-seat 1 AI opponent in lobby</span>
           </label>
 
           <button type="submit" class="btn btn--primary btn--lg btn--full" style="margin-top:8px;">
@@ -410,7 +410,7 @@ export function renderJoinRoomPage() {
       <div style="margin-bottom:var(--space-5);">
         <a href="#/multiplayer" class="btn btn--ghost btn--sm">
           ${iconSvg('arrowLeft', 16)}
-          <span>Back to Tabletop Arena</span>
+          <span>Back to Arena</span>
         </a>
       </div>
 
@@ -419,7 +419,7 @@ export function renderJoinRoomPage() {
           <span class="section-kicker">Open Saved Table</span>
           <h1 id="join-room-heading" class="section-h2" style="margin-top:6px;">Enter 6-Character Code</h1>
           <p style="color:var(--ink-secondary);margin-top:6px;">
-            Enter a table code created on this device, or pick one of the preset club tables below.
+            Enter a table code created on this device, or pick one of the preset arena tables below.
           </p>
         </div>
 
@@ -444,7 +444,7 @@ export function renderJoinRoomPage() {
         </form>
 
         <div style="padding-top:16px;border-top:1.5px solid var(--border-crisp);">
-          <p class="section-kicker" style="margin-bottom:10px;">Preset Club Tables</p>
+          <p class="section-kicker" style="margin-bottom:10px;">Preset Arena Tables</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <button type="button" class="btn btn--secondary btn--sm tabular-nums" data-demo-code="MND482">MND482 (UNO 2v2)</button>
             <button type="button" class="btn btn--secondary btn--sm tabular-nums" data-demo-code="QUIZ99">QUIZ99 (Quiz Battle)</button>
@@ -502,7 +502,7 @@ export function renderLobbyPage({ routeParams } = {}) {
           <p class="error-state__desc">This table code does not exist or is no longer stored on this device.</p>
           <div style="display:flex;gap:12px;">
             <a href="#/multiplayer/join" class="btn btn--primary">Try Another Code</a>
-            <a href="#/multiplayer" class="btn btn--secondary">Back to Tabletop Arena</a>
+            <a href="#/multiplayer" class="btn btn--secondary">Back to Arena</a>
           </div>
         </div>
       `
@@ -531,7 +531,7 @@ export function renderLobbyPage({ routeParams } = {}) {
                 <strong style="font-family:var(--font-display);">${escapeHtml(seat.username)}</strong>
                 ${isMe ? '<span class="badge badge--yellow">You</span>' : ''}
                 ${seat.isHost ? '<span class="badge badge--neutral">Host</span>' : ''}
-                ${seat.isBot ? '<span class="badge badge--neutral badge--tech">Club AI</span>' : ''}
+                ${seat.isBot ? '<span class="badge badge--neutral badge--tech">Arena AI</span>' : ''}
                 ${teamBadge}
               </div>
             </div>
@@ -576,7 +576,7 @@ export function renderLobbyPage({ routeParams } = {}) {
           <span class="section-kicker">Local Table Code</span>
           <div class="room-code-card__code" id="lobby-code-text">${escapeHtml(room.code)}</div>
           <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">
-            Saved locally on this device. Start immediately and any open seat fills automatically with a club AI.
+            Saved locally on this device. Start immediately and any open seat fills automatically with an AI opponent.
           </p>
         </div>
         <button type="button" class="btn btn--secondary" id="copy-room-code-btn">
@@ -643,7 +643,7 @@ export function renderLobbyPage({ routeParams } = {}) {
             showToast({ message: res.error, type: 'warning' });
             return;
           }
-          showToast({ message: 'Club AI joined the table.', type: 'info' });
+          showToast({ message: 'Arena AI joined the table.', type: 'info' });
           navigateTo(`/multiplayer/lobby/${room.code}`);
         });
       });
@@ -662,7 +662,7 @@ export function renderLobbyPage({ routeParams } = {}) {
       container.querySelector('#lobby-leave-btn')?.addEventListener('click', () => {
         openConfirmModal({
           title: 'Leave Table?',
-          message: `Exit table ${room.code} and return to Tabletop Arena?`,
+          message: `Exit table ${room.code} and return to Arena?`,
           confirmLabel: 'Leave Table',
           danger: true,
           onConfirm: () => {
@@ -757,7 +757,7 @@ export function renderMatchResultsPage({ routeParams } = {}) {
             <span>Rematch / Play Again</span>
           </a>
           <a href="#/multiplayer" class="btn btn--secondary btn--lg">
-            <span>Back to Tabletop Arena</span>
+            <span>Back to Arena</span>
           </a>
         </div>
       </div>

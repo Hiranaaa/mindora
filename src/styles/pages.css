@@ -491,9 +491,15 @@
 
 .create-room-grid {
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
   gap: var(--space-6);
   align-items: start;
+}
+
+.create-room-grid > *,
+.lobby-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .selectable-game-grid {
@@ -506,6 +512,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
   padding: var(--space-3);
   background-color: var(--bg-surface);
   border: 1.5px solid var(--border-crisp);
@@ -513,6 +521,13 @@
   text-align: left;
   transition: border-color var(--duration-fast) var(--ease-tactile),
               background-color var(--duration-fast) var(--ease-tactile);
+}
+
+.selectable-game-option img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .selectable-game-option:hover {
@@ -527,7 +542,7 @@
 
 .lobby-grid {
   display: grid;
-  grid-template-columns: 1.3fr 0.7fr;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
   gap: var(--space-6);
   align-items: start;
 }
@@ -773,7 +788,7 @@
   .create-room-grid,
   .lobby-grid,
   .profile-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
   }
 
@@ -802,7 +817,7 @@
   }
 
   .library-toolbar__top {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .library-toolbar__top .search-box {
@@ -820,7 +835,7 @@
 
 @media (max-width: 767px) {
   .home-hero-banner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 20px;
     gap: 16px;
   }
@@ -837,7 +852,7 @@
   .domain-bars-grid,
   .selectable-game-grid,
   .podium-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .podium-card--first {
@@ -853,7 +868,7 @@
   }
 
   .library-toolbar__top {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .library-toolbar__top .search-box {

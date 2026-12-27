@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "MINDORA — Tactile Editorial Multiplayer Brain & Gaming Platform",
+  "description": "MINDORA — Instant Board, Puzzle & Brain Games Platform (Playground Pop & Midnight Console)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
