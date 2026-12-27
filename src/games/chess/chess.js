@@ -2,11 +2,20 @@ import { getAvatarSvg, getTrophyIllustrationSvg } from '../../components/game-ar
 import { closeModal, openConfirmModal, openModal } from '../../components/modal.js';
 import { showToast } from '../../components/toast.js';
 import { ensureGuestProfile, recordCompletedGame } from '../../services/guest.js';
+import { getLanguage, t } from '../../services/i18n.js';
+import {
+  advanceGameLevelOnWin,
+  bindLevelBar,
+  getGameLevelState,
+  getLevelSpec,
+  renderLevelBar,
+  renderNextLevelButton,
+  setGameLevel
+} from '../../services/levels.js';
 import { escapeHtml, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 import {
   FILES,
-  PIECE_VALUES,
   applyMove,
   cloneBoard,
   createInitialChessState,
@@ -14,7 +23,7 @@ import {
   getAllLegalMoves,
   getLegalMoves,
   isKingInCheck,
-  isSquareAttacked,
+  pickChessBotMove,
   toNotation
 } from './chess-engine.js';
 
@@ -62,6 +71,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
   const botName = botPeer?.username || 'Tactician Bot';
   const botAvatar = botPeer?.avatarId || 'avatar-07';
 
+  let activeLevel = getGameLevelState('chess').currentLevel;
   let state = null;
   let timerInterval = null;
   let botTimeout = null;
@@ -92,6 +102,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
       clocks: { w: clockSec, b: clockSec },
       status: 'playing', // playing | won_w | won_b | draw
       resultReason: '',
+      lastAdvance: null,
       startedAt: Date.now()
     };
     render();
@@ -105,20 +116,29 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     closeModal();
     shellControl?.markFinished?.(true);
 
+    const spec = getLevelSpec(activeLevel);
     const durationSec = Math.max(5, Math.round((Date.now() - state.startedAt) / 1000));
     const result = status === 'won_w' ? 'win' : status === 'draw' ? 'draw' : 'loss';
-    const xpEarned = result === 'win' ? game.xpBase : result === 'draw' ? 35 : 20;
+    const xpEarned = result === 'win' ? Math.round(game.xpBase * spec.xpMult) : result === 'draw' ? 35 : 20;
 
-    if (result === 'win') playTone('win');
-    else playTone('tap');
+    if (result === 'win') {
+      playTone('win');
+      const adv = advanceGameLevelOnWin('chess', activeLevel);
+      state.lastAdvance = adv;
+      if (adv.newlyUnlocked) {
+        showToast({ message: t('level.unlockedToast', { level: adv.unlockedLevel }), type: 'success' });
+      }
+    } else {
+      playTone('tap');
+    }
 
     const summary = recordCompletedGame({
       gameId: 'chess',
       gameTitle: game.title,
       category: game.category,
-      mode: state.opponentMode === 'bot' ? 'Solo vs AI' : 'Local 2P',
+      mode: state.opponentMode === 'bot' ? `Solo vs AI · Lv.${activeLevel}` : 'Local 2P',
       result,
-      score: result === 'win' ? 1000 : result === 'draw' ? 500 : 150,
+      score: result === 'win' ? Math.round(1000 * spec.xpMult) : result === 'draw' ? 500 : 150,
       xpEarned,
       durationSec
     });
@@ -176,11 +196,17 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
 
     const oppMoves = getAllLegalMoves(state, nextTurn);
     if (oppMoves.length === 0) {
+      const isId = getLanguage() === 'id';
       if (givesCheck) {
         const winner = nextTurn === 'b' ? 'won_w' : 'won_b';
-        finalizeMatch(winner, nextTurn === 'b' ? 'Checkmate — White Wins' : 'Checkmate — Black Wins');
+        finalizeMatch(
+          winner,
+          nextTurn === 'b'
+            ? (isId ? 'Skakmat — Putih Menang' : 'Checkmate — White Wins')
+            : (isId ? 'Skakmat — Hitam Menang' : 'Checkmate — Black Wins')
+        );
       } else {
-        finalizeMatch('draw', 'Stalemate — Draw');
+        finalizeMatch('draw', isId ? 'Pat — Seri' : 'Stalemate — Draw');
       }
       return;
     }
@@ -188,23 +214,25 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     render();
 
     if (state.status === 'playing' && state.opponentMode === 'bot' && state.turn === 'b') {
-      botTimeout = window.setTimeout(runBotMove, 450);
+      const delay = Math.max(260, Math.round(440 * getLevelSpec(activeLevel).aiDelayMult));
+      botTimeout = window.setTimeout(runBotMove, delay);
     }
   };
 
   const promptPromotionChoice = (fromR, fromC, toR, toC, color) => {
+    const isId = getLanguage() === 'id';
     const choices = [
-      { type: 'q', label: 'Queen' },
-      { type: 'r', label: 'Rook' },
-      { type: 'b', label: 'Bishop' },
-      { type: 'n', label: 'Knight' }
+      { type: 'q', label: isId ? 'Ratu' : 'Queen' },
+      { type: 'r', label: isId ? 'Benteng' : 'Rook' },
+      { type: 'b', label: isId ? 'Gajah' : 'Bishop' },
+      { type: 'n', label: isId ? 'Kuda' : 'Knight' }
     ];
     openModal({
-      title: 'Promote Pawn',
+      title: isId ? 'Promosi Pion' : 'Promote Pawn',
       closeOnBackdrop: false,
       maxWidth: '400px',
       bodyHtml: `
-        <p style="color:var(--ink-secondary);">Choose the piece for your promoted pawn:</p>
+        <p style="color:var(--ink-secondary);">${isId ? 'Pilih bidak pengganti untuk pionmu:' : 'Choose the piece for your promoted pawn:'}</p>
         <div class="grid-cards-2" style="gap:10px;">
           ${choices.map((ch) => `
             <button type="button" class="btn btn--secondary btn--lg" data-promo-choice="${ch.type}" style="gap:10px;">
@@ -228,35 +256,8 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
 
   const runBotMove = () => {
     if (!state || state.status !== 'playing' || state.turn !== 'b') return;
-    const moves = getAllLegalMoves(state, 'b');
-    if (!moves.length) return;
-
-    let bestScore = -999;
-    let bestCandidates = [];
-
-    moves.forEach((m) => {
-      let score = Math.random() * 0.4;
-      const target = state.board[m.toR][m.toC];
-      if (target) score += (PIECE_VALUES[target.type] || 1) * 10;
-      if (m.castle) score += 2.2;
-      if (m.promotion) score += 8.5;
-      if (m.toR >= 3 && m.toR <= 4 && m.toC >= 3 && m.toC <= 4) score += 1.2;
-
-      const sim = applyMove(state, m.fromR, m.fromC, m.toR, m.toC, 'q');
-      if (isKingInCheck(sim.board, 'w')) score += 2.5;
-      if (isSquareAttacked(sim.board, m.toR, m.toC, 'w')) {
-        score -= (PIECE_VALUES[state.board[m.fromR][m.fromC].type] || 1) * 3;
-      }
-
-      if (score > bestScore + 0.01) {
-        bestScore = score;
-        bestCandidates = [m];
-      } else if (Math.abs(score - bestScore) <= 0.01) {
-        bestCandidates.push(m);
-      }
-    });
-
-    const chosen = bestCandidates[Math.floor(Math.random() * bestCandidates.length)];
+    const chosen = pickChessBotMove(state, 'b', activeLevel);
+    if (!chosen) return;
     executeMove(chosen.fromR, chosen.fromC, chosen.toR, chosen.toC, 'q');
   };
 
@@ -319,6 +320,9 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
       `);
     }
 
+    const isId = getLanguage() === 'id';
+    const nextLv = state.status === 'won_w' ? state.lastAdvance?.nextLevel : null;
+
     container.innerHTML = `
       <div class="arena-split arena-split--chess">
         <div class="chess-board-wrap">
@@ -326,7 +330,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
             <div style="display:flex;align-items:center;gap:10px;">
               ${getAvatarSvg(botAvatar, 'avatar--sm')}
               <div>
-                <strong style="font-size:0.9rem;">${state.opponentMode === 'bot' ? `${escapeHtml(botName)} (Black)` : 'Player 2 (Black)'}</strong>
+                <strong style="font-size:0.9rem;">${state.opponentMode === 'bot' ? `${escapeHtml(botName)} (${isId ? 'Hitam' : 'Black'})` : (isId ? 'Pemain 2 (Hitam)' : 'Player 2 (Black)')}</strong>
                 <div class="captured-tray">${renderCaptured(state.capturedByB)}</div>
               </div>
             </div>
@@ -341,7 +345,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
             <div style="display:flex;align-items:center;gap:10px;">
               ${getAvatarSvg(profile.avatarId, 'avatar--sm')}
               <div>
-                <strong style="font-size:0.9rem;">${escapeHtml(profile.username)} (White)</strong>
+                <strong style="font-size:0.9rem;">${escapeHtml(profile.username)} (${isId ? 'Putih' : 'White'})</strong>
                 <div class="captured-tray">${renderCaptured(state.capturedByW)}</div>
               </div>
             </div>
@@ -351,49 +355,57 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
 
         <aside class="arena-panel">
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn--sm ${state.opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="bot" style="flex:1;">vs AI</button>
-            <button type="button" class="btn btn--sm ${state.opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="local" style="flex:1;">Local 2P</button>
+            <button type="button" class="btn btn--sm ${state.opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="bot" style="flex:1;">${escapeHtml(t('play.vsAi'))}</button>
+            <button type="button" class="btn btn--sm ${state.opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="local" style="flex:1;">${escapeHtml(t('play.local2p'))}</button>
           </div>
 
+          ${state.opponentMode === 'bot' ? renderLevelBar('chess', { activeLevel, compact: true }) : ''}
+
           ${state.status !== 'playing' ? `
-            <div class="bento-card" style="padding:16px;text-align:center;background-color:var(--bg-canvas);">
-              <div style="display:flex;justify-content:center;margin-bottom:8px;">${getTrophyIllustrationSvg()}</div>
+            <div class="bento-card" style="padding:16px;text-align:center;background-color:var(--bg-canvas);display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;justify-content:center;">${getTrophyIllustrationSvg()}</div>
               <span class="badge badge--navy">${escapeHtml(state.resultReason)}</span>
-              <button type="button" class="btn btn--primary btn--full" id="chess-new-match" style="margin-top:12px;">Play New Match</button>
+              ${nextLv ? renderNextLevelButton(nextLv, 'chess-next-level') : ''}
+              <button type="button" class="btn btn--primary btn--full" id="chess-new-match">${isId ? 'Main Tanding Baru' : 'Play New Match'}</button>
             </div>
           ` : `
             <div style="display:flex;align-items:center;justify-content:space-between;">
               <span class="eyebrow">Status</span>
               <span class="badge ${inCheckColor ? 'badge--danger' : 'badge--navy'}">
-                ${inCheckColor ? 'CHECK!' : state.turn === 'w' ? 'White to Move' : 'Black to Move'}
+                ${inCheckColor ? (isId ? 'SKAK!' : 'CHECK!') : state.turn === 'w' ? (isId ? 'Giliran Putih' : 'White to Move') : (isId ? 'Giliran Hitam' : 'Black to Move')}
               </span>
             </div>
           `}
 
           <div>
-            <p class="eyebrow" style="margin-bottom:8px;">Move History</p>
+            <p class="eyebrow" style="margin-bottom:8px;">${isId ? 'Riwayat Langkah' : 'Move History'}</p>
             <div class="chess-move-log">
-              ${moveRows.length ? moveRows.join('') : '<span style="grid-column:span 3;color:var(--ink-secondary);">Make your opening move (White).</span>'}
+              ${moveRows.length ? moveRows.join('') : `<span style="grid-column:span 3;color:var(--ink-secondary);">${isId ? 'Buat langkah pembuka (Putih).' : 'Make your opening move (White).'}</span>`}
             </div>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <button type="button" class="btn btn--secondary btn--sm" id="chess-undo" ${state.undoStack.length && state.status === 'playing' ? '' : 'disabled'}>
-              ${iconSvg('undo', 14)}<span>Undo</span>
+              ${iconSvg('undo', 14)}<span>${isId ? 'Batal' : 'Undo'}</span>
             </button>
             <button type="button" class="btn btn--secondary btn--sm" id="chess-draw" ${state.status === 'playing' ? '' : 'disabled'}>
-              Offer Draw
+              ${isId ? 'Tawar Seri' : 'Offer Draw'}
             </button>
             <button type="button" class="btn btn--danger btn--sm" id="chess-resign" ${state.status === 'playing' ? '' : 'disabled'}>
-              Resign
+              ${isId ? 'Menyerah' : 'Resign'}
             </button>
             <button type="button" class="btn btn--secondary btn--sm" id="chess-restart">
-              ${iconSvg('refresh', 14)}<span>Restart</span>
+              ${iconSvg('refresh', 14)}<span>${escapeHtml(t('play.restart'))}</span>
             </button>
           </div>
         </aside>
       </div>
     `;
+
+    bindLevelBar(container, 'chess', (picked) => {
+      activeLevel = picked;
+      initMatch(state.opponentMode);
+    });
 
     container.querySelectorAll('.chess-sq').forEach((sqBtn) => {
       sqBtn.addEventListener('click', () => {
@@ -454,26 +466,33 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
 
     container.querySelector('#chess-draw')?.addEventListener('click', () => {
       openConfirmModal({
-        title: 'Agree to a Draw?',
-        message: 'Conclude this Chess match as a draw and award participation XP?',
-        confirmLabel: 'Accept Draw',
-        onConfirm: () => finalizeMatch('draw', 'Agreed Draw')
+        title: isId ? 'Sepakati Seri?' : 'Agree to a Draw?',
+        message: isId ? 'Akhiri pertandingan Catur ini sebagai seri dan ambil XP partisipasi?' : 'Conclude this Chess match as a draw and award participation XP?',
+        confirmLabel: isId ? 'Terima Seri' : 'Accept Draw',
+        onConfirm: () => finalizeMatch('draw', isId ? 'Seri Disepakati' : 'Agreed Draw')
       });
     });
 
     container.querySelector('#chess-resign')?.addEventListener('click', () => {
       openConfirmModal({
-        title: 'Resign Match?',
-        message: 'Forfeit this game to your opponent?',
-        confirmLabel: 'Resign',
+        title: isId ? 'Menyerah?' : 'Resign Match?',
+        message: isId ? 'Serahkan kemenangan pertandingan ini kepada lawan?' : 'Forfeit this game to your opponent?',
+        confirmLabel: isId ? 'Menyerah' : 'Resign',
         danger: true,
         onConfirm: () => finalizeMatch(
           state.opponentMode === 'bot' ? 'won_b' : (state.turn === 'w' ? 'won_b' : 'won_w'),
-          'Resignation'
+          isId ? 'Menyerah' : 'Resignation'
         )
       });
     });
 
+    container.querySelector('#chess-next-level')?.addEventListener('click', () => {
+      if (nextLv) {
+        setGameLevel('chess', nextLv);
+        activeLevel = nextLv;
+        initMatch(state.opponentMode);
+      }
+    });
     container.querySelector('#chess-restart')?.addEventListener('click', () => initMatch(state.opponentMode));
     container.querySelector('#chess-new-match')?.addEventListener('click', () => initMatch(state.opponentMode));
   };

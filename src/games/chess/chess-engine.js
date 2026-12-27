@@ -312,3 +312,88 @@ export function toNotation(piece, fromR, fromC, toR, toC, captured, inCheck, cas
     : '';
   return `${sym}${cap}${sq}${promo}${inCheck ? '+' : ''}`;
 }
+
+export function evaluateBoard(board, perspectiveColor) {
+  let score = 0;
+  for (let r = 0; r < 8; r += 1) {
+    for (let c = 0; c < 8; c += 1) {
+      const p = board[r][c];
+      if (!p) continue;
+      const base = (PIECE_VALUES[p.type] || 0) * 10;
+      const centerBonus = (r >= 2 && r <= 5 && c >= 2 && c <= 5) ? 0.65 : 0;
+      const advanceBonus = p.type === 'p' ? (p.color === 'b' ? r * 0.25 : (7 - r) * 0.25) : 0;
+      const val = base + centerBonus + advanceBonus;
+      score += p.color === perspectiveColor ? val : -val;
+    }
+  }
+  return score;
+}
+
+export function pickChessBotMove(state, color = 'b', level = 1) {
+  const moves = getAllLegalMoves(state, color);
+  if (!moves.length) return null;
+
+  const opp = color === 'w' ? 'b' : 'w';
+  const clamped = Math.max(1, Math.min(10, Math.round(Number(level) || 1)));
+
+  // Level 1-2 (Easy): beginner bot — sometimes misses captures or picks casual legal moves
+  if (clamped <= 2) {
+    const captureChance = clamped === 1 ? 0.35 : 0.62;
+    const captures = moves.filter((m) => Boolean(state.board[m.toR][m.toC]));
+    if (captures.length && Math.random() < captureChance) {
+      return captures[Math.floor(Math.random() * captures.length)];
+    }
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  const useTwoPly = clamped >= 6;
+  const noiseScale = Math.max(0.04, (10 - clamped) * 0.32);
+
+  let bestScore = -Infinity;
+  let bestMoves = [];
+
+  for (const m of moves) {
+    const sim = applyMove(state, m.fromR, m.fromC, m.toR, m.toC, 'q');
+    let score = evaluateBoard(sim.board, color) + Math.random() * noiseScale;
+
+    if (m.castle) score += 2.2;
+    if (m.promotion) score += 8.0;
+    if (isKingInCheck(sim.board, opp)) score += 2.6;
+
+    if (useTwoPly) {
+      const oppReplies = getAllLegalMoves(sim, opp);
+      if (oppReplies.length === 0) {
+        score = isKingInCheck(sim.board, opp) ? 9999 : 0;
+      } else {
+        // Evaluate worst opponent reply (fast 2-ply minimax, capped to strongest tactical replies at high levels)
+        const rankedReplies = oppReplies
+          .map((rep) => {
+            const cap = sim.board[rep.toR][rep.toC];
+            return { rep, prio: cap ? (PIECE_VALUES[cap.type] || 1) * 10 : (rep.promotion ? 9 : 0) };
+          })
+          .sort((a, b) => b.prio - a.prio)
+          .slice(0, clamped >= 9 ? 20 : 12);
+
+        let worstReplyScore = Infinity;
+        for (const { rep } of rankedReplies) {
+          const sim2 = applyMove(sim, rep.fromR, rep.fromC, rep.toR, rep.toC, 'q');
+          let val2 = evaluateBoard(sim2.board, color);
+          if (isKingInCheck(sim2.board, color)) val2 -= 2.2;
+          if (val2 < worstReplyScore) worstReplyScore = val2;
+        }
+        score = worstReplyScore + Math.random() * (clamped >= 9 ? 0.05 : 0.25);
+      }
+    } else if (isSquareAttacked(sim.board, m.toR, m.toC, opp)) {
+      score -= (PIECE_VALUES[state.board[m.fromR][m.fromC].type] || 1) * 3.2;
+    }
+
+    if (score > bestScore + 0.01) {
+      bestScore = score;
+      bestMoves = [m];
+    } else if (Math.abs(score - bestScore) <= 0.01) {
+      bestMoves.push(m);
+    }
+  }
+
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+}

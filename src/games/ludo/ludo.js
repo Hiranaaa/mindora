@@ -1,6 +1,16 @@
 import { getAvatarSvg, getTrophyIllustrationSvg } from '../../components/game-art.js';
 import { showToast } from '../../components/toast.js';
 import { ensureGuestProfile, recordCompletedGame } from '../../services/guest.js';
+import { getLanguage, t } from '../../services/i18n.js';
+import {
+  advanceGameLevelOnWin,
+  bindLevelBar,
+  getGameLevelState,
+  getLevelSpec,
+  renderLevelBar,
+  renderNextLevelButton,
+  setGameLevel
+} from '../../services/levels.js';
 import { escapeHtml, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 
@@ -27,6 +37,7 @@ const PLAYER_CONFIGS = [
   {
     key: 'navy',
     label: 'Emerald',
+    labelId: 'Hijau',
     colorHex: '#10B981',
     startIndex: 0,
     yardGridArea: '1 / 1 / 7 / 7',
@@ -36,6 +47,7 @@ const PLAYER_CONFIGS = [
   {
     key: 'teal',
     label: 'Red',
+    labelId: 'Merah',
     colorHex: '#EF4444',
     startIndex: 13,
     yardGridArea: '1 / 10 / 7 / 16',
@@ -45,6 +57,7 @@ const PLAYER_CONFIGS = [
   {
     key: 'yellow',
     label: 'Gold',
+    labelId: 'Kuning',
     colorHex: '#FACC15',
     startIndex: 26,
     yardGridArea: '10 / 10 / 16 / 16',
@@ -54,6 +67,7 @@ const PLAYER_CONFIGS = [
   {
     key: 'pink',
     label: 'Blue',
+    labelId: 'Biru',
     colorHex: '#2563EB',
     startIndex: 39,
     yardGridArea: '10 / 1 / 16 / 7',
@@ -90,11 +104,14 @@ function getMainTrackIndex(playerIdx, progress) {
 
 export function mountLudoGame(container, { game, roomConfig = null, shellControl = null, onFinish } = {}) {
   const profile = ensureGuestProfile();
-  const botDelay = LUDO_PACE_MS[roomConfig?.aiPace] || LUDO_PACE_MS.standard;
+  const baseBotDelay = LUDO_PACE_MS[roomConfig?.aiPace] || LUDO_PACE_MS.standard;
   const lobbyBots = (roomConfig?.players || []).filter((p) => p.isBot);
+  let activeLevel = getGameLevelState('ludo').currentLevel;
   let state = null;
   let botTimeout = null;
   let stepTimeout = null;
+
+  const getBotDelay = () => Math.max(220, Math.round(baseBotDelay * getLevelSpec(activeLevel).aiDelayMult));
 
   const clearTimers = () => {
     if (botTimeout) window.clearTimeout(botTimeout);
@@ -106,6 +123,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   const initMatch = () => {
     clearTimers();
     shellControl?.markFinished?.(false);
+    const isId = getLanguage() === 'id';
     const b1 = lobbyBots[0] || { username: 'Sora-309', avatarId: 'avatar-04' };
     const b2 = lobbyBots[1] || { username: 'Kai-714', avatarId: 'avatar-07' };
     const b3 = lobbyBots[2] || { username: 'Leo-220', avatarId: 'avatar-12' };
@@ -122,8 +140,9 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       rolledThisTurn: false,
       consecutiveSixes: 0,
       eligibleTokens: [],
-      logText: 'Your turn — press Roll Dice or Spacebar.',
+      logText: isId ? 'Giliranmu — tekan Kocok Dadu atau Spasi.' : 'Your turn — press Roll Dice or Spacebar.',
       winnerIndex: null,
+      lastAdvance: null,
       startedAt: Date.now()
     };
     render();
@@ -140,13 +159,16 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   };
 
   const nextTurn = () => {
+    const isId = getLanguage() === 'id';
     state.turnIndex = (state.turnIndex + 1) % 4;
     state.phase = 'roll';
     state.rolledThisTurn = false;
     state.consecutiveSixes = 0;
     state.eligibleTokens = [];
     const active = state.players[state.turnIndex];
-    state.logText = active.isHuman ? 'Your turn — click Roll Dice.' : `${active.name} is rolling...`;
+    state.logText = active.isHuman
+      ? (isId ? 'Giliranmu — klik Kocok Dadu.' : 'Your turn — click Roll Dice.')
+      : (isId ? `${active.name} mengocok dadu...` : `${active.name} is rolling...`);
     render();
     scheduleBotIfNeeded();
   };
@@ -156,18 +178,26 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     state.winnerIndex = winnerIdx;
     state.phase = 'done';
     shellControl?.markFinished?.(true);
+    const spec = getLevelSpec(activeLevel);
     const won = winnerIdx === 0;
     playTone(won ? 'win' : 'tap');
+
+    if (won) {
+      state.lastAdvance = advanceGameLevelOnWin('ludo', activeLevel);
+      if (state.lastAdvance.newlyUnlocked) {
+        showToast({ message: t('level.unlockedToast', { level: state.lastAdvance.unlockedLevel }), type: 'success' });
+      }
+    }
 
     const durationSec = Math.max(10, Math.round((Date.now() - state.startedAt) / 1000));
     const summary = recordCompletedGame({
       gameId: 'ludo',
       gameTitle: game.title,
       category: game.category,
-      mode: '4 Players',
+      mode: `4 Players · Lv.${activeLevel}`,
       result: won ? 'win' : 'loss',
-      score: won ? 400 : 120,
-      xpEarned: won ? game.xpBase : 20,
+      score: won ? Math.round(400 * spec.xpMult) : 120,
+      xpEarned: won ? Math.round(game.xpBase * spec.xpMult) : 20,
       durationSec
     });
     summary.newlyUnlocked.forEach((ach) => {
@@ -256,6 +286,11 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   };
 
   const pickBestBotToken = (player, movable, roll) => {
+    const spec = getLevelSpec(activeLevel);
+    if (Math.random() > spec.aiSkill) {
+      return movable[Math.floor(Math.random() * movable.length)];
+    }
+
     let chosen = movable[0];
     let bestScore = -1;
     movable.forEach((tIdx) => {
@@ -265,8 +300,10 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       if (prog === -1) sc += 32;
       if (nextP === 56) sc += 120;
 
-      // Prefer capturing rival token
       const landed = getMainTrackIndex(state.turnIndex, nextP);
+      if (landed !== null && SAFE_INDICES.has(landed)) {
+        sc += activeLevel >= 5 ? 26 : 10;
+      }
       if (landed !== null && !SAFE_INDICES.has(landed)) {
         const hitsOpp = state.players.some((o, oi) =>
           oi !== state.turnIndex && o.tokens.some((op) => getMainTrackIndex(oi, op) === landed)
@@ -285,6 +322,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   const rollDice = () => {
     if (state.phase !== 'roll') return;
     clearTimers();
+    const isId = getLanguage() === 'id';
 
     const roll = 1 + Math.floor(Math.random() * 6);
     state.diceValue = roll;
@@ -295,7 +333,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       state.consecutiveSixes += 1;
       if (state.consecutiveSixes >= 3) {
         const active = state.players[state.turnIndex];
-        state.logText = `${active.name} rolled three 6s — turn forfeited!`;
+        state.logText = isId ? `${active.name} dapat tiga kali 6 — giliran hangus!` : `${active.name} rolled three 6s — turn forfeited!`;
         state.phase = 'wait';
         render();
         botTimeout = window.setTimeout(nextTurn, 750);
@@ -309,7 +347,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     const movable = getMovableTokens(state.turnIndex, roll);
 
     if (movable.length === 0) {
-      state.logText = `${active.name} rolled ${roll} — no legal move.`;
+      state.logText = isId ? `${active.name} dapat ${roll} — tidak ada bidak yang bisa jalan.` : `${active.name} rolled ${roll} — no legal move.`;
       state.phase = 'wait';
       render();
       botTimeout = window.setTimeout(nextTurn, 650);
@@ -319,25 +357,24 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     state.eligibleTokens = movable;
     state.phase = 'move';
 
-    // Smart UX: if human has only 1 unique choice (e.g. 1 open token, or only yard tokens on a 6), auto-advance after brief pause
     const allInYard = movable.every((idx) => active.tokens[idx] === -1);
     if (active.isHuman && (movable.length === 1 || allInYard)) {
-      state.logText = `You rolled ${roll}! Moving Token #${movable[0] + 1}...`;
+      state.logText = isId ? `Kamu dapat ${roll}! Memindahkan Bidak #${movable[0] + 1}...` : `You rolled ${roll}! Moving Token #${movable[0] + 1}...`;
       render();
       stepTimeout = window.setTimeout(() => moveToken(movable[0]), 260);
       return;
     }
 
     state.logText = active.isHuman
-      ? `You rolled ${roll}! Choose a glowing token or button below.`
-      : `${active.name} rolled ${roll}.`;
+      ? (isId ? `Kamu dapat ${roll}! Pilih bidak yang menyala atau tombol di bawah.` : `You rolled ${roll}! Choose a glowing token or button below.`)
+      : (isId ? `${active.name} dapat angka ${roll}.` : `${active.name} rolled ${roll}.`);
 
     render();
 
     if (!active.isHuman) {
       botTimeout = window.setTimeout(() => {
         moveToken(pickBestBotToken(active, movable, roll));
-      }, botDelay);
+      }, getBotDelay());
     }
   };
 
@@ -346,7 +383,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     if (!state || state.phase === 'done') return;
     const active = state.players[state.turnIndex];
     if (!active.isHuman && state.phase === 'roll') {
-      botTimeout = window.setTimeout(rollDice, botDelay);
+      botTimeout = window.setTimeout(rollDice, getBotDelay());
     }
   };
 
@@ -372,21 +409,31 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   };
 
   const render = () => {
+    const isId = getLanguage() === 'id';
     if (state.phase === 'done') {
       const won = state.winnerIndex === 0;
       const winner = state.players[state.winnerIndex];
+      const nextLv = won ? state.lastAdvance?.nextLevel : null;
       container.innerHTML = `
         <div class="bento-card" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
           ${getTrophyIllustrationSvg()}
-          <span class="badge ${won ? 'badge--teal' : 'badge--neutral'}">${won ? 'VICTORY' : 'MATCH FINISHED'}</span>
-          <h1 class="section-h2">${escapeHtml(winner.name)} Wins Ludo!</h1>
-          <p style="color:var(--ink-secondary);">All four tokens safely reached the center home goal.</p>
-          <div style="display:flex;gap:12px;">
-            <button type="button" class="btn btn--primary" id="ludo-replay">${iconSvg('refresh', 16)}<span>Play Again</span></button>
-            <a href="#/games" class="btn btn--secondary">Back to Games</a>
+          <span class="badge ${won ? 'badge--teal' : 'badge--neutral'}">${won ? escapeHtml(t('play.victory')) : escapeHtml(t('play.matchFinished'))} · Lv.${activeLevel}</span>
+          <h1 class="section-h2">${escapeHtml(winner.name)} ${isId ? 'Menang Ludo!' : 'Wins Ludo!'}</h1>
+          <p style="color:var(--ink-secondary);">${isId ? 'Keempat bidak berhasil masuk ke rumah tengah.' : 'All four tokens safely reached the center home goal.'}</p>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
+            ${nextLv ? renderNextLevelButton(nextLv, 'ludo-next-level') : ''}
+            <button type="button" class="btn btn--primary" id="ludo-replay">${iconSvg('refresh', 16)}<span>${escapeHtml(t('play.playAgain'))}</span></button>
+            <a href="#/games" class="btn btn--secondary">${escapeHtml(t('play.backToGames'))}</a>
           </div>
         </div>
       `;
+      container.querySelector('#ludo-next-level')?.addEventListener('click', () => {
+        if (nextLv) {
+          setGameLevel('ludo', nextLv);
+          activeLevel = nextLv;
+          initMatch();
+        }
+      });
       container.querySelector('#ludo-replay')?.addEventListener('click', initMatch);
       return;
     }
@@ -396,7 +443,6 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       && state.players[pIdx].isHuman
       && state.eligibleTokens.includes(tIdx);
 
-    // 1. Four Architectural Corner Yards (6x6 each)
     const yardsHtml = PLAYER_CONFIGS.map((cfg, pIdx) => {
       const player = state.players[pIdx];
       const padsHtml = [0, 1, 2, 3].map((tIdx) => {
@@ -423,7 +469,6 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       `;
     }).join('');
 
-    // 2. Center 3x3 Pinwheel Home Goal
     const goalCounts = state.players.map((p) => p.tokens.filter((t) => t === 56).length);
     const goalHtml = `
       <div class="ludo-goal" style="grid-area:7 / 7 / 10 / 10;" aria-label="Center Home Goal">
@@ -443,7 +488,6 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       </div>
     `;
 
-    // 3. Map active track + home-lane tokens onto their 72 grid cells
     const cellTokens = new Map();
     state.players.forEach((p, pIdx) => {
       p.tokens.forEach((prog, tIdx) => {
@@ -508,9 +552,9 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
             ${getAvatarSvg(p.avatarId, 'avatar--sm')}
             <strong style="font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name)}</strong>
-            <span style="font-size:0.75rem;color:var(--ink-secondary);flex-shrink:0;">(${cfg.label})</span>
+            <span style="font-size:0.75rem;color:var(--ink-secondary);flex-shrink:0;">(${isId ? cfg.labelId : cfg.label})</span>
           </div>
-          <span class="badge badge--neutral tabular-nums" style="padding:3px 8px;font-size:0.72rem;flex-shrink:0;">${homeCount}/4 Home</span>
+          <span class="badge badge--neutral tabular-nums" style="padding:3px 8px;font-size:0.72rem;flex-shrink:0;">${homeCount}/4 ${isId ? 'Masuk' : 'Home'}</span>
         </div>
       `;
     }).join('');
@@ -524,7 +568,9 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
         <div style="display:flex;flex-wrap:wrap;gap:8px;width:100%;">
           ${state.eligibleTokens.map((tIdx) => {
             const prog = state.players[0].tokens[tIdx];
-            const label = prog === -1 ? `Deploy #${tIdx + 1}` : `Move #${tIdx + 1} (+${state.diceValue})`;
+            const label = prog === -1
+              ? (isId ? `Keluarkan #${tIdx + 1}` : `Deploy #${tIdx + 1}`)
+              : (isId ? `Jalan #${tIdx + 1} (+${state.diceValue})` : `Move #${tIdx + 1} (+${state.diceValue})`);
             return `
               <button type="button" class="btn btn--highlight btn--sm" data-ludo-token="${tIdx}" style="flex:1 1 45%;">
                 ${escapeHtml(label)}
@@ -546,9 +592,11 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
         </div>
 
         <aside class="arena-panel">
+          ${renderLevelBar('ludo', { activeLevel, compact: true })}
+
           <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
             <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-              <span class="eyebrow">Active Turn</span>
+              <span class="eyebrow">${isId ? 'Giliran Aktif' : 'Active Turn'}</span>
               <span class="badge ${state.turnIndex === 0 ? 'badge--navy' : 'badge--neutral'}">${escapeHtml(state.players[state.turnIndex].name)}</span>
             </div>
 
@@ -566,7 +614,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
                   ${escapeHtml(state.logText)}
                 </p>
                 <button type="button" class="btn btn--primary btn--full" id="ludo-roll-btn" ${humanTurnRoll ? '' : 'disabled'}>
-                  <span>${humanTurnRoll ? 'Roll Dice' : humanChoosing ? 'Pick Token' : state.phase === 'animating' ? 'Moving...' : 'Opponent Turn...'}</span>
+                  <span>${humanTurnRoll ? (isId ? 'Kocok Dadu' : 'Roll Dice') : humanChoosing ? (isId ? 'Pilih Bidak' : 'Pick Token') : state.phase === 'animating' ? (isId ? 'Bergerak...' : 'Moving...') : (isId ? 'Giliran Lawan...' : 'Opponent Turn...')}</span>
                 </button>
               </div>
             </div>
@@ -575,18 +623,23 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
           </div>
 
           <div style="padding-top:12px;border-top:1.5px solid var(--border-crisp);">
-            <p class="eyebrow" style="margin-bottom:8px;">Players (Home Goal)</p>
+            <p class="eyebrow" style="margin-bottom:8px;">${isId ? 'Pemain (Rumah Tengah)' : 'Players (Home Goal)'}</p>
             <div class="ludo-players-grid">
               ${playerChipsHtml}
             </div>
           </div>
 
           <button type="button" class="btn btn--secondary btn--sm btn--full" id="ludo-restart-btn">
-            ${iconSvg('refresh', 14)}<span>Restart Ludo</span>
+            ${iconSvg('refresh', 14)}<span>${isId ? 'Ulangi Ludo' : 'Restart Ludo'}</span>
           </button>
         </aside>
       </div>
     `;
+
+    bindLevelBar(container, 'ludo', (picked) => {
+      activeLevel = picked;
+      initMatch();
+    });
 
     container.querySelector('#ludo-roll-btn')?.addEventListener('click', rollDice);
     container.querySelector('#ludo-dice-face-btn')?.addEventListener('click', rollDice);
