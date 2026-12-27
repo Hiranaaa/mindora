@@ -220,8 +220,8 @@ export function renderCreateRoomPage() {
     const seatSummary = `
       <div class="field-group">
         <span class="field-label">Table Size</span>
-        <div class="badge badge--navy" style="align-self:flex-start;">
-          Locked to ${cfg.maxSeats} seats (empty seats auto-fill with AI on start)
+        <div class="badge badge--navy" style="align-self:flex-start;max-width:100%;white-space:normal;line-height:1.35;padding:6px 12px;">
+          ${cfg.maxSeats} seats &middot; open seats auto-fill with AI
         </div>
       </div>
     `;
