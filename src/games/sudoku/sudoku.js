@@ -1,21 +1,47 @@
 import { getTrophyIllustrationSvg } from '../../components/game-art.js';
 import { showToast } from '../../components/toast.js';
 import { recordCompletedGame } from '../../services/guest.js';
+import { getLanguage, t } from '../../services/i18n.js';
+import {
+  advanceGameLevelOnWin,
+  bindLevelBar,
+  getGameLevelState,
+  getLevelSpec,
+  renderLevelBar,
+  renderNextLevelButton,
+  setGameLevel
+} from '../../services/levels.js';
 import { escapeHtml, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
-import { generateUniqueSudoku } from './sudoku-engine.js';
+import { evaluateCompletedUnits, generateUniqueSudoku } from './sudoku-engine.js';
 
-export function mountSudokuGame(container, { game, isDaily = false, shellControl = null, onFinish } = {}) {
+export function mountSudokuGame(container, { game, isDaily = false, shellControl = null, onFinish, presetPuzzle = null } = {}) {
+  let activeLevel = getGameLevelState('sudoku').currentLevel;
   let state = null;
   let timerInterval = null;
+  let feedbackTimeout = null;
 
   shellControl?.hideTimer?.();
 
-  const initGame = (difficulty = 'medium') => {
-    const { initial, solution } = generateUniqueSudoku(difficulty);
+  const clearFeedbackTimer = () => {
+    if (feedbackTimeout) window.clearTimeout(feedbackTimeout);
+    feedbackTimeout = null;
+  };
+
+  const initGame = (levelOrPuzzle = activeLevel, customPuzzle = null) => {
+    clearFeedbackTimer();
+    const numericLevel = typeof levelOrPuzzle === 'number' ? levelOrPuzzle : activeLevel;
+    activeLevel = numericLevel;
+    const { initial, solution } = customPuzzle
+      ? {
+          initial: customPuzzle.initial.map((r) => [...r]),
+          solution: customPuzzle.solution.map((r) => [...r])
+        }
+      : generateUniqueSudoku(activeLevel);
+
     shellControl?.markFinished?.(false);
     state = {
-      difficulty,
+      level: activeLevel,
       initial,
       solution,
       grid: initial.map((row) => [...row]),
@@ -29,7 +55,15 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
       seconds: 0,
       status: 'playing', // playing | won | lost
       undoStack: [],
-      redoStack: []
+      redoStack: [],
+      lastAdvance: null,
+      feedback: {
+        kind: 'idle', // 'idle' | 'correct' | 'wrong' | 'complete'
+        message: t('sudoku.feedbackReady'),
+        cellKey: null,
+        completedCells: new Set(),
+        errorUnitCells: new Set()
+      }
     };
     render();
   };
@@ -65,7 +99,39 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
     return true;
   };
 
-  const placeDigit = (digit, { forceValue = false } = {}) => {
+  const scheduleReactionClear = () => {
+    clearFeedbackTimer();
+    feedbackTimeout = window.setTimeout(() => {
+      if (!state || state.status !== 'playing') return;
+      state.feedback.cellKey = null;
+      state.feedback.completedCells = new Set();
+      state.feedback.errorUnitCells = new Set();
+      render();
+    }, 1150);
+  };
+
+  const unitLabelText = (units) => {
+    if (units.length >= 2) return t('sudoku.unitMulti', { count: units.length });
+    if (units[0] === 'row') return t('sudoku.unitRow');
+    if (units[0] === 'col') return t('sudoku.unitCol');
+    return t('sudoku.unitBox');
+  };
+
+  const unitErrorText = (units) => {
+    const isId = getLanguage() === 'id';
+    if (units.includes('row') && units.includes('col')) {
+      return isId ? 'Baris & kolom terisi, tapi masih ada angka yang salah!' : 'Row & column filled, but contain a mistake!';
+    }
+    if (units.includes('row')) {
+      return isId ? 'Baris terisi penuh, tapi masih ada angka yang salah!' : 'Row is filled, but contains a wrong digit!';
+    }
+    if (units.includes('col')) {
+      return isId ? 'Kolom terisi penuh, tapi masih ada angka yang salah!' : 'Column is filled, but contains a wrong digit!';
+    }
+    return isId ? 'Kotak 3×3 terisi penuh, tapi masih ada angka yang salah!' : '3×3 Box is filled, but contains a wrong digit!';
+  };
+
+  const placeDigit = (digit, { forceValue = false, fromHint = false } = {}) => {
     if (state.status !== 'playing' || state.paused) return;
     const { row, col } = state.selected;
     if (isCellGiven(row, col)) return;
@@ -79,6 +145,13 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
       } else {
         state.notes[row][col].add(digit);
       }
+      state.feedback = {
+        kind: 'idle',
+        message: t('sudoku.feedbackNote', { digit }),
+        cellKey: null,
+        completedCells: new Set(),
+        errorUnitCells: new Set()
+      };
       playTone('tap');
       render();
       return;
@@ -91,17 +164,36 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
     state.notes[row][col].clear();
     state.grid[row][col] = digit;
 
+    const unitEval = evaluateCompletedUnits(state.grid, state.solution, row, col);
+
     if (digit !== state.solution[row][col]) {
       state.mistakes += 1;
       playTone('error');
+
+      const hasUnitErr = unitEval.errorUnits.length > 0;
+      state.feedback = {
+        kind: 'wrong',
+        message: hasUnitErr
+          ? unitErrorText(unitEval.errorUnits)
+          : t('sudoku.feedbackWrong', { digit, count: state.mistakes, max: state.maxMistakes }),
+        cellKey: `${row}-${col}`,
+        completedCells: new Set(),
+        errorUnitCells: unitEval.errorUnitCells
+      };
+
+      if (hasUnitErr) {
+        showToast({ message: state.feedback.message, type: 'warning' });
+      }
+
       if (state.mistakes >= state.maxMistakes) {
         state.status = 'lost';
+        clearFeedbackTimer();
         shellControl?.markFinished?.(true);
         recordCompletedGame({
           gameId: 'sudoku',
           gameTitle: game.title,
           category: game.category,
-          mode: `Solo (${state.difficulty})`,
+          mode: `Solo · Lv.${state.level}`,
           result: 'loss',
           score: 0,
           xpEarned: 15,
@@ -109,12 +201,14 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
           isDaily
         });
         if (typeof onFinish === 'function') onFinish();
+      } else {
+        scheduleReactionClear();
       }
       render();
       return;
     }
 
-    // Clear matching pencil notes in row, col, and 3x3 box
+    // Correct digit placed! Clear matching pencil notes in row, col, and 3x3 box
     const boxR = Math.floor(row / 3) * 3;
     const boxC = Math.floor(col / 3) * 3;
     for (let i = 0; i < 9; i += 1) {
@@ -127,21 +221,48 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
       }
     }
 
-    playTone('success');
+    const completedAnyUnit = unitEval.validUnits.length > 0;
+    if (completedAnyUnit) {
+      const unitMsg = unitLabelText(unitEval.validUnits);
+      state.feedback = {
+        kind: 'complete',
+        message: unitMsg,
+        cellKey: `${row}-${col}`,
+        completedCells: unitEval.completedCells,
+        errorUnitCells: new Set()
+      };
+      playTone('rowComplete');
+      showToast({ message: unitMsg, type: 'success' });
+    } else {
+      state.feedback = {
+        kind: 'correct',
+        message: fromHint ? t('sudoku.feedbackHint') : t('sudoku.feedbackCorrect', { digit }),
+        cellKey: `${row}-${col}`,
+        completedCells: new Set(),
+        errorUnitCells: new Set()
+      };
+      playTone('success');
+    }
 
     if (checkSolved()) {
       state.status = 'won';
+      clearFeedbackTimer();
       shellControl?.markFinished?.(true);
       playTone('win');
-      const diffBonus = state.difficulty === 'hard' ? 40 : state.difficulty === 'medium' ? 20 : 0;
-      const xpEarned = game.xpBase + diffBonus + Math.max(0, 3 - state.mistakes) * 10;
-      const score = Math.max(200, 1200 - state.seconds * 2 - state.mistakes * 120 + diffBonus * 5);
+      const spec = getLevelSpec(state.level);
+      const adv = advanceGameLevelOnWin('sudoku', state.level);
+      state.lastAdvance = adv;
+      if (adv.newlyUnlocked) {
+        showToast({ message: t('level.unlockedToast', { level: adv.unlockedLevel }), type: 'success' });
+      }
+      const xpEarned = Math.round(game.xpBase * spec.xpMult) + Math.max(0, 3 - state.mistakes) * 10;
+      const score = Math.max(250, Math.round((1200 - state.seconds * 2 - state.mistakes * 120) * spec.xpMult));
 
       const summary = recordCompletedGame({
         gameId: 'sudoku',
         gameTitle: game.title,
         category: game.category,
-        mode: `Solo (${state.difficulty})`,
+        mode: `Solo · Lv.${state.level}`,
         result: 'win',
         score,
         xpEarned,
@@ -152,6 +273,8 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
         showToast({ message: `Achievement Unlocked: ${ach.title}`, type: 'info' });
       });
       if (typeof onFinish === 'function') onFinish();
+    } else {
+      scheduleReactionClear();
     }
 
     render();
@@ -167,6 +290,13 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
     state.redoStack = [];
     state.grid[row][col] = 0;
     state.notes[row][col].clear();
+    state.feedback = {
+      kind: 'idle',
+      message: t('sudoku.feedbackReady'),
+      cellKey: null,
+      completedCells: new Set(),
+      errorUnitCells: new Set()
+    };
     playTone('tap');
     render();
   };
@@ -187,8 +317,8 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
 
     state.selected = target;
     state.hintsLeft -= 1;
-    placeDigit(state.solution[target.row][target.col], { forceValue: true });
-    showToast({ message: 'Hint placed!', type: 'info' });
+    placeDigit(state.solution[target.row][target.col], { forceValue: true, fromHint: true });
+    showToast({ message: t('sudoku.feedbackHint'), type: 'info' });
   };
 
   const handleKeydown = (e) => {
@@ -231,25 +361,39 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
   };
 
   const render = () => {
+    const isId = getLanguage() === 'id';
     if (state.status !== 'playing') {
       const won = state.status === 'won';
+      const nextLv = won ? state.lastAdvance?.nextLevel : null;
       container.innerHTML = `
         <div class="bento-card" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
           ${won ? getTrophyIllustrationSvg() : ''}
-          <span class="badge ${won ? 'badge--teal' : 'badge--danger'}">${won ? 'PUZZLE SOLVED' : 'TOO MANY MISTAKES'}</span>
-          <h1 class="section-h2">${won ? 'Sudoku Complete!' : 'Out of Chances'}</h1>
+          <span class="badge ${won ? 'badge--teal' : 'badge--danger'}">${won ? (isId ? 'PUZZLE SELESAI' : 'PUZZLE SOLVED') : (isId ? 'TERLALU BANYAK SALAH' : 'TOO MANY MISTAKES')}</span>
+          <h1 class="section-h2">${won ? escapeHtml(t('sudoku.solvedTitle', { level: state.level })) : escapeHtml(t('sudoku.failedTitle'))}</h1>
           <p style="color:var(--ink-secondary);">
             ${won
-              ? `Solved ${state.difficulty} 9x9 grid in ${formatTime(state.seconds)} with ${state.mistakes} mistake${state.mistakes === 1 ? '' : 's'}.`
-              : 'You reached 3 mistakes on this grid. Try a fresh board or drop down a difficulty.'}
+              ? (isId
+                  ? `Menyelesaikan Sudoku Lv.${state.level} dalam ${formatTime(state.seconds)} dengan ${state.mistakes} kesalahan.`
+                  : `Solved Level ${state.level} 9×9 grid in ${formatTime(state.seconds)} with ${state.mistakes} mistake${state.mistakes === 1 ? '' : 's'}.`)
+              : (isId
+                  ? 'Kamu mencapai 3 kesalahan di papan ini. Coba papan baru atau turun ke Level Mudah.'
+                  : 'You reached 3 mistakes on this grid. Try a fresh board or switch to an easier level.')}
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
-            <button type="button" class="btn btn--primary" id="sudoku-replay">${iconSvg('refresh', 16)}<span>Play New Grid</span></button>
-            <a href="#/games" class="btn btn--secondary">Back to Games</a>
+            ${nextLv ? renderNextLevelButton(nextLv, 'sudoku-next-level') : ''}
+            <button type="button" class="btn btn--primary" id="sudoku-replay">${iconSvg('refresh', 16)}<span>${escapeHtml(t('sudoku.newPuzzle', { level: state.level }))}</span></button>
+            <a href="#/games" class="btn btn--secondary">${escapeHtml(t('play.backToGames'))}</a>
           </div>
         </div>
       `;
-      container.querySelector('#sudoku-replay')?.addEventListener('click', () => initGame(state.difficulty));
+      container.querySelector('#sudoku-next-level')?.addEventListener('click', () => {
+        if (nextLv) {
+          setGameLevel('sudoku', nextLv);
+          activeLevel = nextLv;
+          initGame(nextLv);
+        }
+      });
+      container.querySelector('#sudoku-replay')?.addEventListener('click', () => initGame(state.level));
       return;
     }
 
@@ -257,10 +401,12 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
     const selectedVal = state.grid[sel.row][sel.col];
     const selBoxR = Math.floor(sel.row / 3);
     const selBoxC = Math.floor(sel.col / 3);
+    const fb = state.feedback;
 
     const cellsHtml = [];
     for (let r = 0; r < 9; r += 1) {
       for (let c = 0; c < 9; c += 1) {
+        const key = `${r}-${c}`;
         const val = state.grid[r][c];
         const given = isCellGiven(r, c);
         const isSelected = r === sel.row && c === sel.col;
@@ -271,6 +417,11 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
         );
         const isSameDigit = !isSelected && selectedVal !== 0 && val === selectedVal;
         const isError = val !== 0 && val !== state.solution[r][c];
+        const isVerifiedUser = !given && val !== 0 && val === state.solution[r][c];
+        const isJustCorrect = fb.cellKey === key && (fb.kind === 'correct' || fb.kind === 'complete');
+        const isJustWrong = fb.cellKey === key && fb.kind === 'wrong';
+        const isUnitComplete = fb.completedCells.has(key);
+        const isUnitError = fb.errorUnitCells.has(key);
 
         let inner = '';
         if (val !== 0) {
@@ -284,10 +435,15 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
         const classes = [
           'sudoku-cell',
           given ? 'is-given' : '',
+          isVerifiedUser ? 'is-verified-user' : '',
           isPeer ? 'is-peer' : '',
           isSameDigit ? 'is-same-digit' : '',
           isSelected ? 'is-selected' : '',
-          isError ? 'is-error' : ''
+          isJustCorrect ? 'is-just-correct' : '',
+          isError ? 'is-error' : '',
+          isJustWrong ? 'is-just-wrong' : '',
+          isUnitComplete ? 'is-unit-complete' : '',
+          isUnitError ? 'is-unit-error' : ''
         ].filter(Boolean).join(' ');
 
         cellsHtml.push(`
@@ -307,46 +463,57 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
       return `
         <button type="button" class="sudoku-pad-btn" data-pad-digit="${d}" ${rem === 0 && !state.notesMode ? 'disabled' : ''}>
           <span>${d}</span>
-          <span class="sudoku-pad-btn__rem">${rem} left</span>
+          <span class="sudoku-pad-btn__rem">${escapeHtml(t('sudoku.left', { count: rem }))}</span>
         </button>
       `;
     }).join('');
 
+    const fbBarClass = fb.kind === 'complete'
+      ? 'is-complete'
+      : fb.kind === 'correct'
+        ? 'is-correct'
+        : fb.kind === 'wrong'
+          ? 'is-wrong'
+          : '';
+    const fbGlyph = fb.kind === 'complete' ? '✨' : fb.kind === 'correct' ? '✓' : fb.kind === 'wrong' ? '✕' : '•';
+
     container.innerHTML = `
       <div class="arena-split arena-split--sudoku">
-        <div style="display:flex;flex-direction:column;gap:14px;">
-          <div class="arena-hud-bar" style="gap:6px;padding:8px 10px;">
-            <div style="display:flex;align-items:center;gap:5px;">
-              ${['easy', 'medium', 'hard'].map((d) => `
-                <button type="button" class="btn btn--sm ${state.difficulty === d ? 'btn--primary' : 'btn--secondary'}" data-diff="${d}" style="text-transform:capitalize;padding:0 10px;min-height:30px;font-size:0.78rem;">
-                  ${escapeHtml(d)}
-                </button>
-              `).join('')}
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="arena-hud-bar" style="gap:8px;padding:8px 10px;">
+            <div style="flex:1 1 210px;">
+              ${renderLevelBar('sudoku', { activeLevel: state.level, compact: true })}
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums" style="font-size:0.74rem;padding:4px 8px;">
-                Mistakes: ${state.mistakes}/${state.maxMistakes}
+                ${escapeHtml(t('sudoku.mistakes', { count: state.mistakes, max: state.maxMistakes }))}
               </span>
               <span class="timer-badge" id="sudoku-timer" style="padding:4px 8px;font-size:0.8rem;">${iconSvg('clock', 13)} <span id="sudoku-time-val">${formatTime(state.seconds)}</span></span>
               <button type="button" class="btn btn--secondary btn--sm" id="sudoku-pause-btn" style="padding:0 10px;min-height:30px;font-size:0.78rem;">
                 ${iconSvg(state.paused ? 'play' : 'pause', 13)}
-                <span>${state.paused ? 'Resume' : 'Pause'}</span>
+                <span>${state.paused ? escapeHtml(t('sudoku.resume')) : escapeHtml(t('sudoku.pause'))}</span>
               </button>
             </div>
           </div>
 
           <div class="sudoku-wrap">
+            <div id="sudoku-feedback-bar" class="sudoku-feedback-bar ${fbBarClass}" role="status" aria-live="polite">
+              <span aria-hidden="true">${fbGlyph}</span>
+              <span>${escapeHtml(fb.message)}</span>
+            </div>
+
             <div class="sudoku-grid" role="grid" aria-label="9 by 9 Sudoku board">
               ${cellsHtml.join('')}
             </div>
+
             ${state.paused ? `
               <div class="sudoku-pause-cover">
-                <span class="badge badge--purple">Game Paused</span>
-                <h2 class="section-h2">Grid Hidden While Paused</h2>
-                <p class="tabular-nums" style="color:var(--ink-secondary);">Elapsed Time: ${formatTime(state.seconds)} • Mistakes: ${state.mistakes}/${state.maxMistakes}</p>
+                <span class="badge badge--purple">${isId ? 'Game Dijeda' : 'Game Paused'}</span>
+                <h2 class="section-h2">${escapeHtml(t('sudoku.pausedTitle'))}</h2>
+                <p class="tabular-nums" style="color:var(--ink-secondary);">${formatTime(state.seconds)} · ${escapeHtml(t('sudoku.mistakes', { count: state.mistakes, max: state.maxMistakes }))}</p>
                 <div style="display:flex;gap:12px;">
-                  <button type="button" class="btn btn--primary" id="sudoku-resume-overlay">${iconSvg('play', 16)}<span>Resume Game</span></button>
-                  <button type="button" class="btn btn--secondary" id="sudoku-restart-overlay">Restart</button>
+                  <button type="button" class="btn btn--primary" id="sudoku-resume-overlay">${iconSvg('play', 16)}<span>${escapeHtml(t('sudoku.resumeBtn'))}</span></button>
+                  <button type="button" class="btn btn--secondary" id="sudoku-restart-overlay">${escapeHtml(t('play.restart'))}</button>
                 </div>
               </div>
             ` : ''}
@@ -355,40 +522,44 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
 
         <aside class="arena-panel">
           <div>
-            <p class="eyebrow" style="margin-bottom:10px;">Tools</p>
+            <p class="eyebrow" style="margin-bottom:10px;">${escapeHtml(t('sudoku.tools'))}</p>
             <div class="sudoku-tools-row">
               <button type="button" class="sudoku-tool-btn" id="sudoku-undo" ${state.undoStack.length ? '' : 'disabled'}>
-                ${iconSvg('undo', 16)}<span>Undo</span>
+                ${iconSvg('undo', 16)}<span>${escapeHtml(t('sudoku.undo'))}</span>
               </button>
               <button type="button" class="sudoku-tool-btn" id="sudoku-redo" ${state.redoStack.length ? '' : 'disabled'}>
-                ${iconSvg('redo', 16)}<span>Redo</span>
+                ${iconSvg('redo', 16)}<span>${escapeHtml(t('sudoku.redo'))}</span>
               </button>
               <button type="button" class="sudoku-tool-btn" id="sudoku-erase">
-                ${iconSvg('erase', 16)}<span>Erase</span>
+                ${iconSvg('erase', 16)}<span>${escapeHtml(t('sudoku.erase'))}</span>
               </button>
               <button type="button" class="sudoku-tool-btn ${state.notesMode ? 'is-active' : ''}" id="sudoku-notes" aria-pressed="${state.notesMode ? 'true' : 'false'}">
-                ${iconSvg('pencil', 16)}<span>Notes ${state.notesMode ? 'ON' : 'OFF'}</span>
+                ${iconSvg('pencil', 16)}<span>${state.notesMode ? escapeHtml(t('sudoku.notesOn')) : escapeHtml(t('sudoku.notesOff'))}</span>
               </button>
               <button type="button" class="sudoku-tool-btn" id="sudoku-hint" ${state.hintsLeft <= 0 ? 'disabled' : ''}>
-                ${iconSvg('bulb', 16)}<span>Hint (${state.hintsLeft})</span>
+                ${iconSvg('bulb', 16)}<span>${escapeHtml(t('sudoku.hint', { count: state.hintsLeft }))}</span>
               </button>
             </div>
           </div>
 
           <div>
-            <p class="eyebrow" style="margin-bottom:10px;">Number Pad</p>
+            <p class="eyebrow" style="margin-bottom:10px;">${escapeHtml(t('sudoku.numPad'))}</p>
             <div class="sudoku-pad">${padHtml}</div>
           </div>
 
           <button type="button" class="btn btn--secondary btn--full" id="sudoku-restart">
             ${iconSvg('refresh', 16)}
-            <span>New ${escapeHtml(state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1))} Puzzle</span>
+            <span>${escapeHtml(t('sudoku.newPuzzle', { level: state.level }))}</span>
           </button>
         </aside>
       </div>
     `;
 
-    // Wire events
+    bindLevelBar(container, 'sudoku', (picked) => {
+      activeLevel = picked;
+      initGame(picked);
+    });
+
     container.querySelectorAll('.sudoku-cell').forEach((cellBtn) => {
       cellBtn.addEventListener('click', () => {
         state.selected = {
@@ -401,10 +572,6 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
 
     container.querySelectorAll('[data-pad-digit]').forEach((btn) => {
       btn.addEventListener('click', () => placeDigit(Number(btn.getAttribute('data-pad-digit'))));
-    });
-
-    container.querySelectorAll('[data-diff]').forEach((btn) => {
-      btn.addEventListener('click', () => initGame(btn.getAttribute('data-diff')));
     });
 
     container.querySelector('#sudoku-undo')?.addEventListener('click', () => {
@@ -441,11 +608,11 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
       shellControl?.resumeTimer?.();
       render();
     });
-    container.querySelector('#sudoku-restart')?.addEventListener('click', () => initGame(state.difficulty));
-    container.querySelector('#sudoku-restart-overlay')?.addEventListener('click', () => initGame(state.difficulty));
+    container.querySelector('#sudoku-restart')?.addEventListener('click', () => initGame(state.level));
+    container.querySelector('#sudoku-restart-overlay')?.addEventListener('click', () => initGame(state.level));
   };
 
-  initGame('medium');
+  initGame(activeLevel, presetPuzzle);
 
   document.addEventListener('keydown', handleKeydown);
   timerInterval = window.setInterval(() => {
@@ -456,6 +623,7 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
   }, 1000);
 
   return () => {
+    clearFeedbackTimer();
     document.removeEventListener('keydown', handleKeydown);
     window.clearInterval(timerInterval);
   };

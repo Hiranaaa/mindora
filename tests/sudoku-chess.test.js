@@ -47,6 +47,59 @@ describe('Sudoku unique-solution generator & controls', () => {
     expect(/^[1-9]$/.test(updatedCell.textContent.trim())).toBe(true);
     cleanup?.();
   });
+
+  it('shows immediate right/wrong feedback per cell and celebrates when a full row or column is completed', () => {
+    localStorage.clear();
+    document.body.innerHTML = '<div id="root"></div><div id="modal-root"></div><div id="toast-root"></div>';
+    const root = document.getElementById('root');
+    const game = GAMES_CATALOG.find((g) => g.id === 'sudoku');
+
+    // Deterministic board where row 0 is missing only (0,8)=2 and col 0 is missing only (8,0)=3
+    const solution = [
+      [5, 3, 4, 6, 7, 8, 9, 1, 2],
+      [6, 7, 2, 1, 9, 5, 3, 4, 8],
+      [1, 9, 8, 3, 4, 2, 5, 6, 7],
+      [8, 5, 9, 7, 6, 1, 4, 2, 3],
+      [4, 2, 6, 8, 5, 3, 7, 9, 1],
+      [7, 1, 3, 9, 2, 4, 8, 5, 6],
+      [9, 6, 1, 5, 3, 7, 2, 8, 4],
+      [2, 8, 7, 4, 1, 9, 6, 3, 5],
+      [3, 4, 5, 2, 8, 6, 1, 7, 9]
+    ];
+    const initial = solution.map((row) => [...row]);
+    initial[0][8] = 0; // last empty cell in Row 0 (correct = 2)
+    initial[8][0] = 0; // last empty cell in Col 0 (correct = 3)
+    initial[4][4] = 0; // extra empty cell so board doesn't finish prematurely
+
+    const cleanup = mountSudokuGame(root, { game, presetPuzzle: { initial, solution } });
+
+    // 1. Place WRONG digit (5) in (0,8) -> fills Row 0 with mistake! (5 is available because (4,4)=5 is empty)
+    root.querySelector('.sudoku-cell[data-row="0"][data-col="8"]').click();
+    root.querySelector('[data-pad-digit="5"]').click();
+    const wrongCell = root.querySelector('.sudoku-cell[data-row="0"][data-col="8"]');
+    expect(wrongCell.classList.contains('is-error')).toBe(true);
+    expect(wrongCell.classList.contains('is-just-wrong')).toBe(true);
+    expect(root.querySelectorAll('.sudoku-cell[data-row="0"].is-unit-error')).toHaveLength(9);
+    const barAfterWrong = root.querySelector('#sudoku-feedback-bar');
+    expect(barAfterWrong.classList.contains('is-wrong')).toBe(true);
+
+    // 2. Replace (0,8) with CORRECT digit (2) -> completes Row 0 cleanly!
+    root.querySelector('[data-pad-digit="2"]').click();
+    const rightCell = root.querySelector('.sudoku-cell[data-row="0"][data-col="8"]');
+    expect(rightCell.classList.contains('is-just-correct')).toBe(true);
+    expect(rightCell.classList.contains('is-verified-user')).toBe(true);
+    expect(root.querySelectorAll('.sudoku-cell[data-row="0"].is-unit-complete')).toHaveLength(9);
+    const barAfterRow = root.querySelector('#sudoku-feedback-bar');
+    expect(barAfterRow.classList.contains('is-complete')).toBe(true);
+
+    // 3. Fill (8,0) with CORRECT digit (3) -> completes Column 0 cleanly!
+    root.querySelector('.sudoku-cell[data-row="8"][data-col="0"]').click();
+    root.querySelector('[data-pad-digit="3"]').click();
+    expect(root.querySelectorAll('.sudoku-cell[data-col="0"].is-unit-complete')).toHaveLength(9);
+    expect(root.querySelector('#sudoku-feedback-bar').classList.contains('is-complete')).toBe(true);
+
+    cleanup?.();
+  });
 });
 
 describe('Chess engine rules & resign guard', () => {
