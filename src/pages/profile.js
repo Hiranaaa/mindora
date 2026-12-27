@@ -222,7 +222,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
           });
 
           if (avatarPreview) avatarPreview.innerHTML = getAvatarSvg(avatarId, 'avatar--lg');
-          showToast({ message: 'Club portrait updated!', type: 'success' });
+          showToast({ message: 'Mascot avatar updated!', type: 'success' });
           if (typeof onProfileChange === 'function') onProfileChange(res.profile);
         });
       });

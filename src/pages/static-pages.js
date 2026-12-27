@@ -100,14 +100,14 @@ export function renderHelpPage() {
   const faqs = [
     {
       q: 'Do I need an account or password to play on MINDORA?',
-      a: 'No. MINDORA sets up a private local club card (e.g. Player-4821) automatically when you arrive. You can change your display name and pick from 12 illustrated animal club portraits anytime on the Profile page.'
+      a: 'No. MINDORA sets up a private local Play Pass (e.g. Player-4821) automatically when you arrive. You can change your display name and pick from 12 illustrated 3D mascot avatars anytime on the Profile page.'
     },
     {
       q: 'Where are my XP, streaks, and match history stored?',
       a: 'Everything stays privately inside your browser’s localStorage. Clearing site data or opening MINDORA on another device starts a fresh local profile.'
     },
     {
-      q: 'How do Tabletop Arena and Local 2P Pass-and-Play work?',
+      q: 'How do Arena Tables and Local 2P Pass-and-Play work?',
       a: 'Five open-board 1v1 classics (Chess, Checkers, Connect Four, Tic Tac Toe, and Memory Battle) let you switch between vs AI and Local 2P Pass-and-Play on the same screen. Multi-seat Arena tables (UNO, UNO 2v2, Ludo, Quiz Battle, and Typing Race) run locally against smart AI challengers with customizable timers and pace.'
     },
     {
@@ -146,7 +146,7 @@ export function renderPrivacyPage() {
             MINDORA collects zero passwords, zero email addresses, zero analytics trackers, and zero personal documents.
           </p>
           <p class="prose-limit" style="color:var(--ink-secondary);">
-            Your chosen display name, portrait selection, gameplay settings, XP, calendar streaks, and match history remain inside your browser's local storage. You can reset all locally stored data at any time from Settings.
+            Your chosen display name, mascot avatar, gameplay settings, XP, calendar streaks, and match history remain inside your browser's local storage. You can reset all locally stored data at any time from Settings.
           </p>
         </div>
       </section>
@@ -158,7 +158,7 @@ export function renderTermsPage() {
   return {
     html: `
       <section aria-labelledby="terms-heading" style="max-width:820px;margin-inline:auto;">
-        <span class="eyebrow">Club Rules</span>
+        <span class="eyebrow">Platform Guidelines</span>
         <h1 id="terms-heading" class="section-h2" style="margin-top:6px;">Terms of Use</h1>
         <div class="bento-card" style="margin-top:24px;display:flex;flex-direction:column;gap:14px;">
           <p class="prose-limit">
@@ -181,7 +181,7 @@ export function renderNotFoundPage() {
         <span class="eyebrow">404 &middot; Empty Table</span>
         <h1 id="notfound-heading" class="section-h2">Page Not Found</h1>
         <p class="empty-state__desc">
-          That seat isn’t on the board. Head back to the Club Lounge or explore all 21 games in the library.
+          That seat isn’t on the board. Head back to Home or explore all 21 games in the library.
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
           <a href="#/" class="btn btn--primary">Back to Home</a>

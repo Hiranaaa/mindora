@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { countSolutions, generateUniqueSudoku } from '../src/games/sudoku/sudoku-engine.js';
+import { mountSudokuGame } from '../src/games/sudoku/sudoku.js';
 import {
   createInitialChessState,
   isSquareAttacked,
@@ -10,7 +11,7 @@ import { mountChessGame } from '../src/games/chess/chess.js';
 import { getHistory } from '../src/services/storage.js';
 import { GAMES_CATALOG } from '../src/utils/constants.js';
 
-describe('Sudoku unique-solution generator', () => {
+describe('Sudoku unique-solution generator & controls', () => {
   it.each(['easy', 'medium', 'hard'])('generates strictly unique %s puzzles', (diff) => {
     for (let i = 0; i < 3; i += 1) {
       const { initial, solution } = generateUniqueSudoku(diff);
@@ -21,6 +22,30 @@ describe('Sudoku unique-solution generator', () => {
         }
       }
     }
+  });
+
+  it('places the actual solved digit when Hint is clicked while Notes mode is ON', () => {
+    localStorage.clear();
+    document.body.innerHTML = '<div id="root"></div><div id="modal-root"></div><div id="toast-root"></div>';
+    const root = document.getElementById('root');
+    const game = GAMES_CATALOG.find((g) => g.id === 'sudoku');
+    const cleanup = mountSudokuGame(root, { game });
+
+    const emptyCell = root.querySelector('.sudoku-cell:not(.is-given)');
+    expect(emptyCell).toBeTruthy();
+    const r = emptyCell.getAttribute('data-row');
+    const c = emptyCell.getAttribute('data-col');
+    emptyCell.click();
+
+    // Enable Notes mode, then click Hint
+    root.querySelector('#sudoku-notes').click();
+    expect(root.querySelector('#sudoku-notes').getAttribute('aria-pressed')).toBe('true');
+    root.querySelector('#sudoku-hint').click();
+
+    const updatedCell = root.querySelector(`.sudoku-cell[data-row="${r}"][data-col="${c}"]`);
+    expect(updatedCell.querySelector('.sudoku-notes-grid')).toBeNull();
+    expect(/^[1-9]$/.test(updatedCell.textContent.trim())).toBe(true);
+    cleanup?.();
   });
 });
 
