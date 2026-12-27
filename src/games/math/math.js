@@ -1,19 +1,30 @@
 import { getTrophyIllustrationSvg } from '../../components/game-art.js';
 import { showToast } from '../../components/toast.js';
 import { recordCompletedGame } from '../../services/guest.js';
+import { getLanguage, t } from '../../services/i18n.js';
+import {
+  advanceGameLevelOnWin,
+  bindLevelBar,
+  getGameLevelState,
+  getLevelSpec,
+  renderLevelBar,
+  renderNextLevelButton,
+  setGameLevel
+} from '../../services/levels.js';
 import { escapeHtml, formatNumber, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 
-function createEquation(difficulty = 'medium') {
+function createEquation(level = 1) {
   const rand = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
   let prompt = '';
   let answer = 0;
 
-  if (difficulty === 'easy') {
+  if (level <= 2) {
     const ops = ['+', '-'];
     const op = ops[rand(0, 1)];
-    const a = rand(6, 38);
-    const b = rand(4, 29);
+    const hiBound = level === 1 ? 24 : 42;
+    const a = rand(4, hiBound);
+    const b = rand(3, Math.max(8, hiBound - 6));
     if (op === '+') {
       prompt = `${a} + ${b} = ?`;
       answer = a + b;
@@ -23,19 +34,37 @@ function createEquation(difficulty = 'medium') {
       prompt = `${hi} - ${lo} = ?`;
       answer = hi - lo;
     }
-  } else if (difficulty === 'hard') {
+  } else if (level <= 5) {
     const type = rand(0, 2);
     if (type === 0) {
-      const a = rand(12, 24);
-      const b = rand(6, 13);
-      const c = rand(8, 25);
+      const a = rand(5, 11 + level);
+      const b = rand(3, 8 + Math.floor(level / 2));
+      prompt = `${a} × ${b} = ?`;
+      answer = a * b;
+    } else if (type === 1) {
+      const a = rand(22, 65 + level * 6);
+      const b = rand(14, 48 + level * 5);
+      prompt = `${a} + ${b} = ?`;
+      answer = a + b;
+    } else {
+      const a = rand(55, 110 + level * 8);
+      const b = rand(16, 48 + level * 3);
+      prompt = `${a} - ${b} = ?`;
+      answer = a - b;
+    }
+  } else if (level <= 8) {
+    const type = rand(0, 2);
+    if (type === 0) {
+      const a = rand(11, 18 + (level - 5) * 2);
+      const b = rand(5, 11);
+      const c = rand(6, 22);
       prompt = `${a} × ${b} - ${c} = ?`;
       answer = a * b - c;
     } else if (type === 1) {
       const b = rand(4, 12);
-      const q = rand(8, 24);
+      const q = rand(7, 18 + level);
       const a = b * q;
-      const c = rand(7, 25);
+      const c = rand(6, 24);
       prompt = `${a} ÷ ${b} + ${c} = ?`;
       answer = q + c;
     } else {
@@ -45,28 +74,34 @@ function createEquation(difficulty = 'medium') {
       answer = a * b;
     }
   } else {
+    // Master Lv.9-10
     const type = rand(0, 2);
     if (type === 0) {
-      const a = rand(7, 16);
-      const b = rand(4, 9);
-      prompt = `${a} × ${b} = ?`;
-      answer = a * b;
+      const a = rand(14, 26);
+      const b = rand(7, 14);
+      const c = rand(12, 38);
+      prompt = `${a} × ${b} - ${c} = ?`;
+      answer = a * b - c;
     } else if (type === 1) {
-      const a = rand(24, 85);
-      const b = rand(15, 65);
-      prompt = `${a} + ${b} = ?`;
-      answer = a + b;
+      const b = rand(6, 15);
+      const q = rand(12, 28);
+      const a = b * q;
+      const c = rand(15, 45);
+      prompt = `${a} ÷ ${b} + ${c} = ?`;
+      answer = q + c;
     } else {
-      const a = rand(65, 130);
-      const b = rand(18, 54);
-      prompt = `${a} - ${b} = ?`;
-      answer = a - b;
+      const a = rand(13, 24);
+      const b = rand(12, 19);
+      const c = rand(5, 25);
+      prompt = `${a} × ${b} + ${c} = ?`;
+      answer = a * b + c;
     }
   }
 
   const optionsSet = new Set([answer]);
   while (optionsSet.size < 4) {
-    const delta = rand(1, 12) * (Math.random() < 0.5 ? -1 : 1);
+    const spread = level <= 2 ? 8 : 14;
+    const delta = rand(1, spread) * (Math.random() < 0.5 ? -1 : 1);
     const candidate = answer + delta;
     if (candidate >= 0) optionsSet.add(candidate);
   }
@@ -75,6 +110,7 @@ function createEquation(difficulty = 'medium') {
 }
 
 export function mountMathChallenge(container, { game, isDaily = false, shellControl = null, onFinish } = {}) {
+  let activeLevel = getGameLevelState('math-challenge').currentLevel;
   let state = null;
   let interval = null;
   let flashTimeout = null;
@@ -88,11 +124,12 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
     flashTimeout = null;
   };
 
-  const startSprint = (difficulty = 'medium') => {
+  const startSprint = (level = activeLevel) => {
     clearTimers();
+    activeLevel = level;
     shellControl?.markFinished?.(false);
     state = {
-      difficulty,
+      level: activeLevel,
       duration: 60,
       timeLeft: 60,
       score: 0,
@@ -103,8 +140,9 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
       mistakes: 0,
       maxMistakes: 3,
       questionIndex: 1,
-      current: createEquation(difficulty),
+      current: createEquation(activeLevel),
       lockedChoice: null,
+      lastAdvance: null,
       status: 'playing' // playing | won | lost
     };
 
@@ -134,10 +172,20 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
     state.status = outcome;
     shellControl?.markFinished?.(true);
     const isLoss = outcome === 'lost';
+    const spec = getLevelSpec(state.level);
     const accuracy = state.total > 0 ? Math.round((state.correct / state.total) * 100) : 0;
+    const passedStage = !isLoss && (state.correct >= 4 || state.score >= 300);
+
+    if (passedStage) {
+      state.lastAdvance = advanceGameLevelOnWin('math-challenge', state.level);
+      if (state.lastAdvance.newlyUnlocked) {
+        showToast({ message: t('level.unlockedToast', { level: state.lastAdvance.unlockedLevel }), type: 'success' });
+      }
+    }
+
     const xpEarned = isLoss
       ? 15
-      : Math.max(25, Math.min(130, Math.round(state.score / 18) + (isDaily ? 40 : 15)));
+      : Math.max(25, Math.min(180, Math.round((state.score / 18) * spec.xpMult) + (isDaily ? 40 : 15)));
 
     playTone(isLoss ? 'error' : 'win');
 
@@ -145,8 +193,8 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
       gameId: 'math-challenge',
       gameTitle: game.title,
       category: game.category,
-      mode: isDaily ? 'Daily Sprint' : `Sprint (${state.difficulty})`,
-      result: isLoss ? 'loss' : (state.score >= 300 ? 'win' : 'complete'),
+      mode: isDaily ? 'Daily Sprint' : `Sprint · Lv.${state.level}`,
+      result: isLoss ? 'loss' : (passedStage ? 'win' : 'complete'),
       score: state.score,
       accuracy,
       xpEarned,
@@ -173,8 +221,8 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
       state.streak += 1;
       state.bestStreak = Math.max(state.bestStreak, state.streak);
       const mult = Math.min(4, 1 + Math.floor(state.streak / 3));
-      const diffMult = state.difficulty === 'hard' ? 140 : state.difficulty === 'medium' ? 100 : 75;
-      state.score += diffMult * mult;
+      const lvMult = Math.round(70 + state.level * 12);
+      state.score += lvMult * mult;
       playTone('success');
     } else {
       state.streak = 0;
@@ -191,7 +239,7 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
         return;
       }
       state.questionIndex += 1;
-      state.current = createEquation(state.difficulty);
+      state.current = createEquation(state.level);
       render();
     }, 260);
   };
@@ -205,28 +253,37 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
   };
 
   const render = () => {
+    const isId = getLanguage() === 'id';
     const accuracy = state.total > 0 ? Math.round((state.correct / state.total) * 100) : 100;
 
     if (state.status !== 'playing') {
       const won = state.status === 'won';
+      const nextLv = won ? state.lastAdvance?.nextLevel : null;
       container.innerHTML = `
         <div class="bento-card" style="max-width:580px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
           ${won ? getTrophyIllustrationSvg() : ''}
-          <span class="badge ${won ? 'badge--purple' : 'badge--danger'}">${won ? 'SPRINT COMPLETE' : 'TOO MANY MISTAKES'}</span>
-          <h1 class="section-h2">${won ? `Score: <span class="tabular-nums">${formatNumber(state.score)}</span>` : 'Out of Chances'}</h1>
-          ${!won ? `<p style="color:var(--ink-secondary);">Reached ${state.mistakes}/${state.maxMistakes} mistakes during the 60s sprint (Score: ${formatNumber(state.score)}).</p>` : ''}
+          <span class="badge ${won ? 'badge--purple' : 'badge--danger'}">${won ? (isId ? 'SPRINT SELESAI' : 'SPRINT COMPLETE') : (isId ? 'TERLALU BANYAK SALAH' : 'TOO MANY MISTAKES')} · Lv.${state.level}</span>
+          <h1 class="section-h2">${won ? `${isId ? 'Skor' : 'Score'}: <span class="tabular-nums">${formatNumber(state.score)}</span>` : (isId ? 'Kesempatan Habis' : 'Out of Chances')}</h1>
+          ${!won ? `<p style="color:var(--ink-secondary);">${isId ? `Mencapai ${state.mistakes}/${state.maxMistakes} kesalahan saat sprint 60 detik (Skor: ${formatNumber(state.score)}).` : `Reached ${state.mistakes}/${state.maxMistakes} mistakes during the 60s sprint (Score: ${formatNumber(state.score)}).`}</p>` : ''}
           <div class="grid-cards-3" style="width:100%;gap:12px;">
-            <div class="stat-card"><span class="stat-card__label">Correct</span><span class="stat-card__value">${state.correct}/${state.total}</span></div>
-            <div class="stat-card"><span class="stat-card__label">Accuracy</span><span class="stat-card__value">${accuracy}%</span></div>
-            <div class="stat-card"><span class="stat-card__label">Best Streak</span><span class="stat-card__value">x${state.bestStreak}</span></div>
+            <div class="stat-card"><span class="stat-card__label">${isId ? 'Benar' : 'Correct'}</span><span class="stat-card__value">${state.correct}/${state.total}</span></div>
+            <div class="stat-card"><span class="stat-card__label">${isId ? 'Akurasi' : 'Accuracy'}</span><span class="stat-card__value">${accuracy}%</span></div>
+            <div class="stat-card"><span class="stat-card__label">${isId ? 'Beruntun' : 'Best Streak'}</span><span class="stat-card__value">x${state.bestStreak}</span></div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
-            <button type="button" class="btn btn--primary" id="math-replay">${iconSvg('refresh', 16)}<span>${won ? 'Run Another 60s' : 'Try Again'}</span></button>
-            <a href="#/brain-training" class="btn btn--secondary">Back to Brain Hub</a>
+            ${nextLv ? renderNextLevelButton(nextLv, 'math-next-level') : ''}
+            <button type="button" class="btn btn--primary" id="math-replay">${iconSvg('refresh', 16)}<span>${won ? (isId ? 'Main 60d Lagi' : 'Run Another 60s') : escapeHtml(t('play.tryAgain'))}</span></button>
+            <a href="#/brain-training" class="btn btn--secondary">${isId ? 'Kembali ke Asah Otak' : 'Back to Brain Hub'}</a>
           </div>
         </div>
       `;
-      container.querySelector('#math-replay')?.addEventListener('click', () => startSprint(state.difficulty));
+      container.querySelector('#math-next-level')?.addEventListener('click', () => {
+        if (nextLv) {
+          setGameLevel('math-challenge', nextLv);
+          startSprint(nextLv);
+        }
+      });
+      container.querySelector('#math-replay')?.addEventListener('click', () => startSprint(state.level));
       return;
     }
 
@@ -235,20 +292,15 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
 
     container.innerHTML = `
       <div class="math-arena">
+        ${renderLevelBar('math-challenge', { activeLevel: state.level, compact: true })}
+
         <div class="arena-hud-bar">
-          <div style="display:flex;gap:8px;">
-            ${['easy', 'medium', 'hard'].map((d) => `
-              <button type="button" class="btn btn--sm ${state.difficulty === d ? 'btn--primary' : 'btn--secondary'}" data-math-diff="${d}" style="text-transform:capitalize;">
-                ${d}
-              </button>
-            `).join('')}
-          </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <span class="badge badge--navy tabular-nums">Score: ${formatNumber(state.score)}</span>
-            <span class="badge badge--yellow tabular-nums">Streak: x${state.streak}</span>
-            <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums">Mistakes: ${state.mistakes}/${state.maxMistakes}</span>
-            <span class="timer-badge" id="math-time-val">${formatTime(state.timeLeft)}</span>
+            <span class="badge badge--navy tabular-nums">${isId ? 'Skor' : 'Score'}: ${formatNumber(state.score)}</span>
+            <span class="badge badge--yellow tabular-nums">${isId ? 'Beruntun' : 'Streak'}: x${state.streak}</span>
+            <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums">${isId ? 'Salah' : 'Mistakes'}: ${state.mistakes}/${state.maxMistakes}</span>
           </div>
+          <span class="timer-badge" id="math-time-val">${formatTime(state.timeLeft)}</span>
         </div>
 
         <div class="xp-bar__track" style="height:12px;">
@@ -256,7 +308,7 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
         </div>
 
         <div class="math-prompt-box">
-          <span class="eyebrow">Question ${state.questionIndex}</span>
+          <span class="eyebrow">${isId ? 'Soal' : 'Question'} ${state.questionIndex}</span>
           <div class="math-equation" style="margin-top:12px;">${escapeHtml(state.current.prompt)}</div>
         </div>
 
@@ -278,16 +330,14 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
       </div>
     `;
 
-    container.querySelectorAll('[data-math-diff]').forEach((btn) => {
-      btn.addEventListener('click', () => startSprint(btn.getAttribute('data-math-diff')));
-    });
+    bindLevelBar(container, 'math-challenge', (picked) => startSprint(picked));
 
     container.querySelectorAll('[data-math-opt]').forEach((btn) => {
       btn.addEventListener('click', () => submitAnswer(Number(btn.getAttribute('data-math-opt'))));
     });
   };
 
-  startSprint('medium');
+  startSprint(activeLevel);
   document.addEventListener('keydown', handleKeydown);
 
   return () => {
