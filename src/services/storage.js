@@ -10,7 +10,8 @@ export const STORAGE_KEYS = {
   DAILY: 'mindora_daily',
   SETTINGS: 'mindora_settings',
   ACTIVE_ROOM: 'mindora_active_room',
-  MATCH_RESULTS: 'mindora_match_results'
+  MATCH_RESULTS: 'mindora_match_results',
+  GAME_LEVELS: 'mindora_game_levels'
 };
 
 const memoryFallback = new Map();
@@ -91,6 +92,7 @@ const DEFAULT_DAILY = {
 
 const DEFAULT_SETTINGS = {
   theme: 'light',
+  language: 'en',
   soundEnabled: true,
   reducedMotion: false,
   highContrastBoards: false,
@@ -195,16 +197,19 @@ export function getSettings() {
   return {
     ...DEFAULT_SETTINGS,
     ...safe,
-    theme: safe.theme === 'dark' ? 'dark' : 'light'
+    theme: safe.theme === 'dark' ? 'dark' : 'light',
+    language: safe.language === 'id' ? 'id' : 'en'
   };
 }
 
 export function saveSettings(partial) {
   const current = getSettings();
+  const rawLang = partial && partial.language !== undefined ? partial.language : current.language;
   const next = {
     ...current,
     ...partial,
-    theme: (partial && partial.theme !== undefined ? partial.theme : current.theme) === 'dark' ? 'dark' : 'light'
+    theme: (partial && partial.theme !== undefined ? partial.theme : current.theme) === 'dark' ? 'dark' : 'light',
+    language: rawLang === 'id' ? 'id' : 'en'
   };
   writeStorage(STORAGE_KEYS.SETTINGS, next);
   applySettingsToDocument(next);
@@ -221,6 +226,7 @@ export function applySettingsToDocument(settings = getSettings()) {
   const root = document.documentElement;
   const isDark = settings.theme === 'dark';
   root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  root.setAttribute('lang', settings.language === 'id' ? 'id' : 'en');
   root.setAttribute('data-reduced-motion', settings.reducedMotion ? 'true' : 'false');
   root.setAttribute('data-contrast', settings.highContrastBoards ? 'high' : 'standard');
   const metaTheme = document.querySelector?.('meta[name="theme-color"]');
