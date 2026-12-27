@@ -1,11 +1,12 @@
+import { t } from '../services/i18n.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 
 const BOTTOM_ITEMS = [
-  { route: '/', label: 'Home', icon: 'home' },
-  { route: '/games', label: 'Games', icon: 'gamepad' },
-  { route: '/brain-training', label: 'Brain', icon: 'brain' },
-  { route: '/multiplayer', label: 'Arena', icon: 'users' },
-  { route: '/profile', label: 'Profile', icon: 'user' }
+  { route: '/', key: 'nav.home', icon: 'home' },
+  { route: '/games', key: 'nav.games', icon: 'gamepad' },
+  { route: '/brain-training', key: 'nav.brainShort', icon: 'brain' },
+  { route: '/multiplayer', key: 'nav.arena', icon: 'users' },
+  { route: '/profile', key: 'nav.profile', icon: 'user' }
 ];
 
 function isActive(activeRoute, itemRoute) {
@@ -23,7 +24,7 @@ export function renderBottomNavigation(activeRoute = '/') {
         ${active ? 'aria-current="page"' : ''}
       >
         ${iconSvg(item.icon, 20)}
-        <span>${escapeHtml(item.label)}</span>
+        <span>${escapeHtml(t(item.key))}</span>
       </a>
     `;
   }).join('');

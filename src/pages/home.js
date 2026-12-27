@@ -1,6 +1,7 @@
 import { getAvatarSvg, getHeroDioramaSvg } from '../components/game-art.js';
 import { renderGameCard } from '../components/game-card.js';
 import { ensureGuestProfile, getLevelProgress } from '../services/guest.js';
+import { t } from '../services/i18n.js';
 import { DAILY_CHALLENGE_DATA, getDailyMiniPuzzle } from '../services/mock-data.js';
 import { getAchievements, getDailyState, getHistory, getStats } from '../services/storage.js';
 import { ACHIEVEMENTS_LIST, GAMES_CATALOG, getGameById } from '../utils/constants.js';
@@ -9,12 +10,12 @@ import { escapeHtml, formatNumber, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
 
 const HOME_CATEGORIES = [
-  { id: 'all', label: 'All 21' },
-  { id: 'board', label: 'Board Classics' },
-  { id: 'card', label: 'Card Tables' },
-  { id: 'logic', label: 'Logic Puzzles' },
-  { id: 'brain', label: 'Brain Drills' },
-  { id: 'multi', label: '2P & Arena' }
+  { id: 'all', key: 'home.catAll' },
+  { id: 'board', key: 'home.catBoard' },
+  { id: 'card', key: 'home.catCard' },
+  { id: 'logic', key: 'home.catLogic' },
+  { id: 'brain', key: 'home.catBrain' },
+  { id: 'multi', key: 'home.catMulti' }
 ];
 
 const FEATURED_DEFAULT_IDS = [
@@ -89,7 +90,7 @@ export function renderHomePage() {
       aria-pressed="${cat.id === 'all' ? 'true' : 'false'}"
     >
       ${cat.id !== 'all' ? `<span class="category-dot category-dot--${escapeHtml(cat.id)}" aria-hidden="true"></span>` : ''}
-      <span>${escapeHtml(cat.label)}</span>
+      <span>${escapeHtml(t(cat.key))}</span>
     </button>
   `).join('');
 
@@ -97,11 +98,11 @@ export function renderHomePage() {
     <section class="section-block--compact" aria-labelledby="recent-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <h2 id="recent-heading">Jump Back In</h2>
-          <p class="section-subtitle">Pick up right where you left off on this device.</p>
+          <h2 id="recent-heading">${escapeHtml(t('home.jumpBack'))}</h2>
+          <p class="section-subtitle">${escapeHtml(t('home.jumpBackSub'))}</p>
         </div>
         <a href="#/profile" class="btn btn--ghost btn--sm">
-          <span>Match Log</span>
+          <span>${escapeHtml(t('nav.profile'))}</span>
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
@@ -115,19 +116,19 @@ export function renderHomePage() {
     <section class="home-top-strip" aria-labelledby="hero-heading">
       <div class="home-hero-banner">
         <div class="home-hero-banner__copy">
-          <span class="hero-kicker">Play Instantly &middot; 21 Games</span>
-          <h1 id="hero-heading">Pick a game.<br>Play in one tap.</h1>
+          <span class="hero-kicker">${escapeHtml(t('home.badge'))}</span>
+          <h1 id="hero-heading">${t('home.heroTitle')}</h1>
           <p class="hero-copy__lead">
-            Chess, UNO 2v2, Sudoku, Ludo, and rapid brain drills — zero sign-up, zero ads, private local progress.
+            ${escapeHtml(t('home.heroDesc'))}
           </p>
           <div class="hero-copy__actions">
             <a href="#/play/chess" class="btn btn--sun">
               ${iconSvg('play', 16)}
-              <span>Quick Play Chess</span>
+              <span>${escapeHtml(t('home.quickChess'))}</span>
             </a>
             <button type="button" id="home-surprise-btn" class="btn btn--glass">
               ${iconSvg('shuffle', 16)}
-              <span>Surprise Me</span>
+              <span>${escapeHtml(t('home.surpriseMe'))}</span>
             </button>
           </div>
         </div>
@@ -136,11 +137,11 @@ export function renderHomePage() {
         </div>
       </div>
 
-      <aside class="hero-showcase" aria-label="Today's 30-Sec Warmup">
+      <aside class="hero-showcase" aria-label="${escapeHtml(t('home.warmupTitle'))}">
         <div class="hero-showcase__top">
-          <strong style="font-family:var(--font-display);font-size:0.96rem;">Today’s 30-Sec Warmup</strong>
+          <strong style="font-family:var(--font-display);font-size:0.96rem;">${escapeHtml(t('home.warmupTitle'))}</strong>
           <span class="badge ${daily.completedToday ? 'badge--success' : 'badge--yellow'} tabular-nums" id="hero-mini-xp">
-            ${daily.completedToday ? '✓ Complete' : `+${DAILY_CHALLENGE_DATA.bonusXp} XP`}
+            ${daily.completedToday ? `✓ ${escapeHtml(t('home.warmupSolved'))}` : `+${DAILY_CHALLENGE_DATA.bonusXp} XP`}
           </span>
         </div>
 
@@ -154,10 +155,10 @@ export function renderHomePage() {
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px;">
           <p id="hero-mini-feedback" style="font-size:0.79rem;font-weight:700;color:var(--ink-secondary);line-height:1.3;" aria-live="polite">
-            Find the missing digit (1–9)
+            ${escapeHtml(t('home.warmupPrompt'))}
           </p>
           <a href="#/daily-challenge" style="font-family:var(--font-display);font-size:0.8rem;font-weight:800;color:var(--brand-primary);white-space:nowrap;">
-            Full Daily →
+            ${escapeHtml(t('home.warmupFullDaily'))}
           </a>
         </div>
       </aside>
@@ -172,12 +173,11 @@ export function renderHomePage() {
     <section class="section-block--compact" aria-labelledby="featured-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <h2 id="featured-heading">Featured Games</h2>
-          <p class="section-subtitle" id="home-featured-subtitle">Tap any tile to jump straight into play.</p>
+          <h2 id="featured-heading">${escapeHtml(t('home.featured'))}</h2>
+          <p class="section-subtitle" id="home-featured-subtitle">${escapeHtml(t('home.featuredSub'))}</p>
         </div>
         <a href="#/games" id="home-featured-all-link" class="btn btn--ghost btn--sm">
-          <span>All 21 Games</span>
-          ${iconSvg('arrowRight', 15)}
+          <span>${escapeHtml(t('home.allGamesLink'))}</span>
         </a>
       </div>
       <div class="grid-games animate-fade-up" id="home-featured-grid">
@@ -188,11 +188,11 @@ export function renderHomePage() {
     <section class="section-block--compact" aria-labelledby="brain-picks-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <h2 id="brain-picks-heading">Quick Brain Drills</h2>
-          <p class="section-subtitle">Rapid 60-second sessions for reflexes, focus, visual search, and pattern logic.</p>
+          <h2 id="brain-picks-heading">${escapeHtml(t('home.brainPicks'))}</h2>
+          <p class="section-subtitle">${escapeHtml(t('home.brainPicksSub'))}</p>
         </div>
         <a href="#/brain-training" class="btn btn--ghost btn--sm">
-          <span>Brain Hub</span>
+          <span>${escapeHtml(t('nav.brain'))}</span>
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
@@ -204,11 +204,11 @@ export function renderHomePage() {
     <section class="section-block--compact" aria-labelledby="multi-picks-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <h2 id="multi-picks-heading">Classics &amp; Local 2P</h2>
-          <p class="section-subtitle">Face adaptive AI solo or share the board in Local 2P Pass-and-Play.</p>
+          <h2 id="multi-picks-heading">${escapeHtml(t('home.multiPicks'))}</h2>
+          <p class="section-subtitle">${escapeHtml(t('home.multiPicksSub'))}</p>
         </div>
         <a href="#/multiplayer" class="btn btn--ghost btn--sm">
-          <span>Open Arena</span>
+          <span>${escapeHtml(t('nav.arena'))}</span>
           ${iconSvg('arrowRight', 15)}
         </a>
       </div>
@@ -217,13 +217,13 @@ export function renderHomePage() {
       </div>
     </section>
 
-    <section class="section-block--compact" aria-label="Your Play Pass">
+    <section class="section-block--compact" aria-label="${escapeHtml(t('home.playPass'))}">
       <div class="club-card">
         <div class="club-card__left">
           <div class="club-card__identity">
             ${getAvatarSvg(profile.avatarId, 'avatar--lg')}
             <div style="min-width:0;">
-              <span class="eyebrow">Your Play Pass</span>
+              <span class="eyebrow">${escapeHtml(t('home.playPass'))}</span>
               <h2 class="card-h3" style="margin-top:2px;">${escapeHtml(profile.username)} &middot; Level ${levelInfo.level}</h2>
               <p style="font-size:0.84rem;color:var(--ink-secondary);margin-top:3px;">
                 Latest badge: <strong>${escapeHtml(latestAchObj ? latestAchObj.title : 'Complete any game to unlock')}</strong>

@@ -1,13 +1,14 @@
+import { getLanguage, t } from '../services/i18n.js';
 import { getSettings } from '../services/storage.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 import { getAvatarSvg, getBrandMarkSvg } from './game-art.js';
 
 const NAV_ITEMS = [
-  { route: '/', label: 'Home' },
-  { route: '/games', label: 'Games' },
-  { route: '/brain-training', label: 'Brain Training' },
-  { route: '/multiplayer', label: 'Arena' },
-  { route: '/leaderboard', label: 'Leaderboard' }
+  { route: '/', key: 'nav.home' },
+  { route: '/games', key: 'nav.games' },
+  { route: '/brain-training', key: 'nav.brain' },
+  { route: '/multiplayer', key: 'nav.arena' },
+  { route: '/leaderboard', key: 'nav.leaderboard' }
 ];
 
 function isRouteActive(activeRoute, itemRoute) {
@@ -24,7 +25,7 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
         class="primary-nav__link ${active ? 'is-active' : ''}"
         ${active ? 'aria-current="page"' : ''}
       >
-        ${escapeHtml(item.label)}
+        ${escapeHtml(t(item.key))}
       </a>
     `;
   }).join('');
@@ -35,23 +36,24 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
   const profileActive = isRouteActive(activeRoute, '/profile');
   const activeTheme = theme || getSettings().theme || 'light';
   const isDark = activeTheme === 'dark';
+  const lang = getLanguage();
 
   return `
     <header class="site-header">
       <div class="container site-header__inner">
-        <a href="#/" class="brand-mark" aria-label="MINDORA Home">
+        <a href="#/" class="brand-mark" aria-label="MINDORA ${escapeHtml(t('nav.home'))}">
           ${getBrandMarkSvg(34)}
           <span>MINDORA</span>
         </a>
 
-        <form class="navbar-search" id="navbar-search-form" role="search" aria-label="Quick search games">
+        <form class="navbar-search" id="navbar-search-form" role="search" aria-label="${escapeHtml(t('nav.searchPlaceholder'))}">
           ${iconSvg('search', 16)}
           <input
             type="search"
             id="navbar-search-input"
             class="navbar-search__input"
-            placeholder="Search 21 games..."
-            aria-label="Search 21 games"
+            placeholder="${escapeHtml(t('nav.searchPlaceholder'))}"
+            aria-label="${escapeHtml(t('nav.searchPlaceholder'))}"
             autocomplete="off"
           />
         </form>
@@ -61,6 +63,17 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
         </nav>
 
         <div class="header-actions">
+          <button
+            type="button"
+            id="navbar-lang-toggle"
+            class="lang-toggle-btn"
+            data-toggle-lang="true"
+            aria-label="${lang === 'id' ? 'Switch language to English' : 'Ganti bahasa ke Bahasa Indonesia'}"
+            title="${lang === 'id' ? 'Bahasa Indonesia (klik untuk English)' : 'English (click for Bahasa Indonesia)'}"
+          >
+            ${lang === 'id' ? 'ID' : 'EN'}
+          </button>
+
           <button
             type="button"
             id="navbar-theme-toggle"
@@ -76,8 +89,8 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
           <a
             href="#/leaderboard"
             class="btn btn--ghost btn--icon mobile-only-nav-action"
-            aria-label="Leaderboard"
-            title="Leaderboard"
+            aria-label="${escapeHtml(t('nav.leaderboard'))}"
+            title="${escapeHtml(t('nav.leaderboard'))}"
           >
             ${iconSvg('trophy', 20)}
           </a>
@@ -98,8 +111,8 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
           <a
             href="#/settings"
             class="btn btn--ghost btn--icon"
-            aria-label="Settings"
-            title="Settings"
+            aria-label="${escapeHtml(t('nav.settings'))}"
+            title="${escapeHtml(t('nav.settings'))}"
           >
             ${iconSvg('settings', 19)}
           </a>
@@ -110,19 +123,20 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
 }
 
 export function renderFooter() {
+  const isId = getLanguage() === 'id';
   return `
     <footer class="site-footer">
       <div class="container site-footer__inner">
         <div class="site-footer__brand">
-          <strong style="font-family:var(--font-display);font-size:1rem;">MINDORA &bull; Instant Board, Puzzle &amp; Brain Games</strong>
-          <p class="site-footer__tagline">21 handcrafted browser games &bull; Zero sign-up, zero ads &bull; Progress saved privately on this device.</p>
+          <strong style="font-family:var(--font-display);font-size:1rem;">MINDORA &bull; ${isId ? 'Game Papan, Teka-Teki &amp; Asah Otak Instan' : 'Instant Board, Puzzle &amp; Brain Games'}</strong>
+          <p class="site-footer__tagline">${isId ? '21 game berlevel 1–10 &bull; Tanpa login, tanpa iklan &bull; Progres tersimpan lokal.' : '21 handcrafted browser games with Levels 1–10 &bull; Zero sign-up, zero ads &bull; Progress saved locally.'}</p>
         </div>
         <nav class="site-footer__links" aria-label="Footer">
-          <a href="#/about" class="site-footer__link">About</a>
-          <a href="#/help" class="site-footer__link">Help Center</a>
-          <a href="#/privacy" class="site-footer__link">Privacy</a>
-          <a href="#/terms" class="site-footer__link">Terms</a>
-          <a href="#/settings" class="site-footer__link">Settings</a>
+          <a href="#/about" class="site-footer__link">${escapeHtml(t('nav.about'))}</a>
+          <a href="#/help" class="site-footer__link">${escapeHtml(t('nav.help'))}</a>
+          <a href="#/privacy" class="site-footer__link">${escapeHtml(t('nav.privacy'))}</a>
+          <a href="#/terms" class="site-footer__link">${escapeHtml(t('nav.terms'))}</a>
+          <a href="#/settings" class="site-footer__link">${escapeHtml(t('nav.settings'))}</a>
         </nav>
       </div>
     </footer>

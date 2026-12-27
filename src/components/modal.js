@@ -1,3 +1,4 @@
+import { getLocalizedGame, t } from '../services/i18n.js';
 import { CATEGORY_LABELS } from '../utils/constants.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 
@@ -84,8 +85,9 @@ export function openModal({
   }
 }
 
-export function openGameRulesModal(game) {
-  if (!game) return;
+export function openGameRulesModal(rawGame) {
+  if (!rawGame) return;
+  const game = getLocalizedGame(rawGame);
   const rulesList = (game.rules || [])
     .map((rule, idx) => `
       <li style="display:flex;gap:12px;align-items:flex-start;">
@@ -103,7 +105,7 @@ export function openGameRulesModal(game) {
     </div>
     <p style="color:var(--ink-secondary);">${escapeHtml(game.description)}</p>
     <div style="display:flex;flex-direction:column;gap:10px;padding-top:4px;">
-      <p class="eyebrow">How to Play</p>
+      <p class="eyebrow">${escapeHtml(t('play.howToPlay'))}</p>
       <ul style="display:flex;flex-direction:column;gap:10px;">
         ${rulesList}
       </ul>
@@ -111,15 +113,15 @@ export function openGameRulesModal(game) {
   `;
 
   const footerHtml = `
-    <button type="button" class="btn btn--secondary" data-modal-close>Close</button>
+    <button type="button" class="btn btn--secondary" data-modal-close>${escapeHtml(t('play.close'))}</button>
     <a href="${escapeHtml(game.route)}" class="btn btn--primary" data-modal-launch>
       ${iconSvg('play', 16)}
-      <span>Play ${escapeHtml(game.title)}</span>
+      <span>${escapeHtml(t('play.playNow'))}</span>
     </a>
   `;
 
   openModal({
-    title: `${game.title} — Rules`,
+    title: `${game.title} — ${t('play.rules')}`,
     bodyHtml,
     footerHtml,
     onMount: (root) => {

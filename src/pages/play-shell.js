@@ -16,6 +16,7 @@ import { mountTypingRace } from '../games/typing/typing.js';
 import { mountQuizBattle } from '../games/quiz/quiz.js';
 import { mountSudokuGame } from '../games/sudoku/sudoku.js';
 import { mountUnoGame } from '../games/uno/uno.js';
+import { getLanguage, t } from '../services/i18n.js';
 import { getSettings } from '../services/storage.js';
 import { getRoomByCode } from '../services/supabase.js';
 import { getGameById } from '../utils/constants.js';
@@ -91,14 +92,15 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
   const roomConfig = roomCode ? getRoomByCode(roomCode) : null;
   const modeLabel = roomCode ? `Table ${roomCode}` : isDaily ? 'Daily Challenge' : game.modeBadge;
   const isDark = getSettings().theme === 'dark';
+  const lang = getLanguage();
 
   const html = `
     <header class="play-topbar">
       <div class="container play-topbar__inner">
         <div class="play-topbar__left">
-          <button type="button" class="btn btn--ghost btn--sm play-topbar__back" id="play-back-btn" aria-label="Back to hub">
+          <button type="button" class="btn btn--ghost btn--sm play-topbar__back" id="play-back-btn" aria-label="${escapeHtml(t('play.back'))}">
             ${iconSvg('arrowLeft', 18)}
-            <span class="play-topbar__back-text">Back</span>
+            <span class="play-topbar__back-text">${escapeHtml(t('play.back'))}</span>
           </button>
           <span class="play-topbar__title">${escapeHtml(game.title)}</span>
           <span class="badge badge--navy badge--tech play-topbar__badge">${escapeHtml(modeLabel)}</span>
@@ -106,6 +108,16 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
         <div class="play-topbar__right">
           <span class="timer-badge" id="play-shell-timer">${iconSvg('clock', 15)} <span id="play-timer-text">00:00</span></span>
+          <button
+            type="button"
+            class="lang-toggle-btn lang-toggle-btn--sm"
+            id="play-lang-toggle"
+            data-toggle-lang="true"
+            aria-label="${lang === 'id' ? 'Switch language to English' : 'Ganti bahasa ke Bahasa Indonesia'}"
+            title="${lang === 'id' ? 'Bahasa Indonesia (klik untuk English)' : 'English (click for Bahasa Indonesia)'}"
+          >
+            ${lang === 'id' ? 'ID' : 'EN'}
+          </button>
           <button
             type="button"
             class="btn btn--ghost btn--icon"
@@ -116,10 +128,10 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
           >
             ${iconSvg(isDark ? 'sun' : 'moon', 18)}
           </button>
-          <button type="button" class="btn btn--ghost btn--icon" id="play-rules-btn" aria-label="How to play ${escapeHtml(game.title)}">
+          <button type="button" class="btn btn--ghost btn--icon" id="play-rules-btn" aria-label="${escapeHtml(t('play.howToPlay'))}: ${escapeHtml(game.title)}">
             ${iconSvg('help', 18)}
           </button>
-          <a href="#/settings" class="btn btn--ghost btn--icon" aria-label="Settings">
+          <a href="#/settings" class="btn btn--ghost btn--icon" aria-label="${escapeHtml(t('nav.settings'))}">
             ${iconSvg('settings', 18)}
           </a>
         </div>
@@ -187,9 +199,10 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
         const settings = getSettings();
         if (settings.confirmExit && !matchFinished && seconds > 4) {
           openConfirmModal({
-            title: `Leave ${game.title}?`,
-            message: 'Return to the hub? Unfinished match progress in this arena will be discarded.',
-            confirmLabel: 'Leave Game',
+            title: t('play.leaveTitle', { title: game.title }),
+            message: t('play.leaveMessage'),
+            confirmLabel: t('play.leaveConfirm'),
+            cancelLabel: t('play.close'),
             danger: true,
             onConfirm: () => navigateTo(exitTarget)
           });

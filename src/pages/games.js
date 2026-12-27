@@ -1,5 +1,6 @@
 import { getEmptyStateSvg } from '../components/game-art.js';
 import { renderGameCard } from '../components/game-card.js';
+import { t } from '../services/i18n.js';
 import { CATEGORIES, GAMES_CATALOG } from '../utils/constants.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
@@ -38,24 +39,24 @@ export function renderGamesPage({ queryParams } = {}) {
     <section aria-labelledby="library-heading">
       <div class="section-header" style="margin-bottom:var(--space-6);">
         <div class="section-header__copy">
-          <h1 id="library-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.45rem);">Games Library</h1>
+          <h1 id="library-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.45rem);">${escapeHtml(t('games.title'))}</h1>
           <p class="section-subtitle">
-            21 handcrafted board classics, card tables, logic puzzles, and brain drills — instant play with zero sign-up.
+            ${escapeHtml(t('games.subtitle'))}
           </p>
         </div>
-        <span class="badge badge--navy tabular-nums" id="library-count-badge">${GAMES_CATALOG.length} Titles</span>
+        <span class="badge badge--navy tabular-nums" id="library-count-badge">${escapeHtml(t('games.titles', { count: GAMES_CATALOG.length }))}</span>
       </div>
 
       <div class="library-toolbar">
         <div class="library-toolbar__top">
           <div class="search-box">
             <span class="search-box__icon">${iconSvg('search', 18)}</span>
-            <label for="library-search" class="sr-only">Search games</label>
+            <label for="library-search" class="sr-only">${escapeHtml(t('games.searchPlaceholder'))}</label>
             <input
               id="library-search"
               type="search"
               class="input-control"
-              placeholder="Search 21 games..."
+              placeholder="${escapeHtml(t('games.searchPlaceholder'))}"
               value="${escapeHtml(state.search)}"
             />
           </div>
@@ -63,17 +64,17 @@ export function renderGamesPage({ queryParams } = {}) {
           <div class="field-group">
             <label for="filter-difficulty" class="sr-only">Filter by difficulty</label>
             <select id="filter-difficulty" class="select-control">
-              <option value="all">Difficulty: All</option>
-              <option value="Easy">Easy</option>
-              <option value="Medium">Medium</option>
-              <option value="Hard">Hard</option>
+              <option value="all">${escapeHtml(t('games.allDifficulties'))}</option>
+              <option value="Easy">${escapeHtml(t('level.tier.easy'))}</option>
+              <option value="Medium">${escapeHtml(t('level.tier.medium'))}</option>
+              <option value="Hard">${escapeHtml(t('level.tier.hard'))}</option>
             </select>
           </div>
 
           <div class="field-group">
             <label for="filter-mode" class="sr-only">Filter by mode</label>
             <select id="filter-mode" class="select-control">
-              <option value="all">Mode: All</option>
+              <option value="all">${escapeHtml(t('games.allModes'))}</option>
               <option value="Solo">Solo</option>
               <option value="Multiplayer">Versus / Arena</option>
             </select>
@@ -81,7 +82,7 @@ export function renderGamesPage({ queryParams } = {}) {
 
           <button type="button" id="library-surprise-btn" class="btn btn--secondary">
             ${iconSvg('shuffle', 16)}
-            <span>Surprise Me</span>
+            <span>${escapeHtml(t('home.surpriseMe'))}</span>
           </button>
         </div>
 

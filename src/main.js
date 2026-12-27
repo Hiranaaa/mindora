@@ -33,6 +33,7 @@ import {
   renderTermsPage
 } from './pages/static-pages.js';
 import { ensureGuestProfile } from './services/guest.js';
+import { t, toggleLanguage } from './services/i18n.js';
 import { applySettingsToDocument, getSettings, shouldWarnStorage, toggleTheme } from './services/storage.js';
 import { getGameById } from './utils/constants.js';
 import { iconSvg } from './utils/helpers.js';
@@ -87,7 +88,8 @@ const ROUTES = [
     path: '/settings',
     render: (ctx) => renderSettingsPage({
       onReset: () => refreshHeaderAndNav(ctx.path),
-      onThemeChange: () => syncThemeToggleControls()
+      onThemeChange: () => syncThemeToggleControls(),
+      onLanguageChange: () => renderApp()
     })
   },
   { path: '/about', render: () => renderAboutPage() },
@@ -147,8 +149,20 @@ function renderApp() {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
 
-// Global delegation for Game Card Rules (?) modal and Sun/Moon Theme Toggle
+// Global delegation for Language (EN/ID), Theme Toggle, and Game Card Rules (?) modal
 document.addEventListener('click', (event) => {
+  const langBtn = event.target.closest?.('[data-toggle-lang]');
+  if (langBtn) {
+    const nextLang = toggleLanguage();
+    renderApp();
+    showToast({
+      message: nextLang === 'id' ? t('lang.switchedToId') : t('lang.switchedToEn'),
+      type: 'info',
+      duration: 2000
+    });
+    return;
+  }
+
   const themeBtn = event.target.closest?.('[data-toggle-theme]');
   if (themeBtn) {
     const next = toggleTheme();
