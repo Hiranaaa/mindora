@@ -263,8 +263,30 @@
 }
 
 @media (max-width: 640px) {
+  .site-header__inner {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
+  .brand-mark {
+    font-size: 1.06rem;
+    gap: 6px;
+  }
+
+  .brand-mark__icon {
+    width: 28px;
+    height: 28px;
+  }
+
   .header-actions {
-    gap: 5px;
+    gap: 4px;
+  }
+
+  .header-actions .btn--icon {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
   }
 
   .lang-toggle-btn {
@@ -279,6 +301,49 @@
     height: 34px;
     min-width: 34px;
     min-height: 34px;
+  }
+
+  .guest-pill {
+    padding: 2px 7px 2px 2px;
+    min-height: 34px;
+    gap: 5px;
+  }
+
+  .play-topbar__inner {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
+  .play-topbar__left {
+    gap: 6px;
+  }
+
+  .play-topbar__right {
+    gap: 4px;
+  }
+
+  .play-topbar__title {
+    font-size: 0.96rem;
+    min-width: 44px;
+  }
+
+  .play-topbar .btn--icon {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  .play-topbar .lang-toggle-btn--sm {
+    min-width: 30px;
+    height: 32px;
+    padding: 0 6px;
+    font-size: 0.7rem;
+  }
+
+  .play-topbar .timer-badge {
+    padding: 3px 6px;
+    font-size: 0.72rem;
   }
 }
 
