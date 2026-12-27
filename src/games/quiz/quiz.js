@@ -6,7 +6,7 @@ import { escapeHtml, formatNumber, iconSvg } from '../../utils/helpers.js';
 import { navigateTo } from '../../utils/router.js';
 import { playTone } from '../../utils/sound.js';
 
-const QUIZ_BANK = [
+export const QUIZ_BANK = [
   {
     cat: 'LOGIC & GEOMETRY',
     q: 'What is the exact sum of interior angles inside any quadrilateral?',
@@ -51,7 +51,7 @@ const QUIZ_BANK = [
   },
   {
     cat: 'WORLD CULTURE',
-    q: 'Which ancient board game uses black and white stones on a 19x19 grid of intersections?',
+    q: 'Which ancient board game uses black and white stones on a 19×19 grid of intersections?',
     options: ['Backgammon', 'Shogi', 'Go (Weiqi)', 'Mancala'],
     answer: 2
   },
@@ -63,19 +63,96 @@ const QUIZ_BANK = [
   },
   {
     cat: 'LOGIC PUZZLES',
-    q: 'In a standard 9x9 Sudoku puzzle, what is the sum of digits 1 through 9 in any single row?',
+    q: 'In a standard 9×9 Sudoku puzzle, what is the sum of digits 1 through 9 in any single row?',
     options: ['36', '42', '45', '54'],
+    answer: 2
+  },
+  {
+    cat: 'BOARD STRATEGY',
+    q: 'In Chess, which piece can leap over other pieces on the board?',
+    options: ['Bishop', 'Rook', 'Knight', 'Queen'],
+    answer: 2
+  },
+  {
+    cat: 'SCIENCE',
+    q: 'Which chemical element has the symbol Au on the periodic table?',
+    options: ['Silver', 'Gold', 'Argon', 'Aluminum'],
+    answer: 1
+  },
+  {
+    cat: 'GEOGRAPHY',
+    q: 'Which archipelago nation spans more than 17,000 islands across the equator?',
+    options: ['Philippines', 'Japan', 'Indonesia', 'Maldives'],
+    answer: 2
+  },
+  {
+    cat: 'NUMBER SENSE',
+    q: 'What is the square root of 144?',
+    options: ['11', '12', '13', '14'],
+    answer: 1
+  },
+  {
+    cat: 'COMPUTING',
+    q: 'How many bits make up one standard byte?',
+    options: ['4', '8', '16', '32'],
+    answer: 1
+  },
+  {
+    cat: 'HISTORY',
+    q: 'The classic board game Ludo evolved from which ancient Indian cross-and-circle game?',
+    options: ['Senet', 'Pachisi', 'Chaturanga', 'Nine Men’s Morris'],
+    answer: 1
+  },
+  {
+    cat: 'ASTRONOMY',
+    q: 'Approximately how long does sunlight take to travel from the Sun to Earth?',
+    options: ['8 seconds', '8 minutes', '80 minutes', '8 hours'],
+    answer: 1
+  },
+  {
+    cat: 'LANGUAGE',
+    q: 'What do you call a word or phrase that reads the same forwards and backwards, like "LEVEL"?',
+    options: ['Anagram', 'Palindrome', 'Homonym', 'Acronym'],
+    answer: 1
+  },
+  {
+    cat: 'CARD GAMES',
+    q: 'In a standard deck of 52 playing cards, how many cards belong to each suit?',
+    options: ['10', '12', '13', '14'],
+    answer: 2
+  },
+  {
+    cat: 'LOGIC & GEOMETRY',
+    q: 'How many edges does a cube have?',
+    options: ['6', '8', '12', '16'],
     answer: 2
   }
 ];
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
+const DEFAULT_BOTS = [
+  { id: 'npc-n', name: 'Nadia-902', avatarId: 'avatar-02' },
+  { id: 'npc-k', name: 'Kian-112', avatarId: 'avatar-07' },
+  { id: 'npc-m', name: 'Mira-204', avatarId: 'avatar-08' }
+];
 
-export function mountQuizBattle(container, { game, onFinish } = {}) {
+export function mountQuizBattle(container, { game, roomConfig = null, shellControl = null, onFinish } = {}) {
   const profile = ensureGuestProfile();
+  const roundDuration = Math.max(8, Number(roomConfig?.turnTimer) || 12);
+  const lobbyBots = (roomConfig?.players || []).filter((p) => p.isBot);
+  const resolvedBots = [0, 1, 2].map((i) => ({
+    id: lobbyBots[i]?.id || DEFAULT_BOTS[i].id,
+    name: lobbyBots[i]?.username || DEFAULT_BOTS[i].name,
+    avatarId: lobbyBots[i]?.avatarId || DEFAULT_BOTS[i].avatarId,
+    score: 0,
+    isHuman: false
+  }));
+
   let state = null;
   let timer = null;
   let nextTimeout = null;
+
+  shellControl?.hideTimer?.();
 
   const clearTimers = () => {
     if (timer) window.clearInterval(timer);
@@ -86,19 +163,18 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
 
   const initMatch = () => {
     clearTimers();
-    const questions = [...QUIZ_BANK].sort(() => Math.random() - 0.5).slice(0, 8);
+    shellControl?.markFinished?.(false);
+    const questions = [...QUIZ_BANK].sort(() => Math.random() - 0.5).slice(0, 10);
     state = {
       questions,
       roundIdx: 0,
-      timeLeft: 12,
+      timeLeft: roundDuration,
       selectedIdx: null,
       revealed: false,
       botPicks: [],
       players: [
         { id: profile.id, name: profile.username, avatarId: profile.avatarId, score: 0, isHuman: true },
-        { id: 'npc-n', name: 'Nadia-902', avatarId: 'avatar-02', score: 0, isHuman: false },
-        { id: 'npc-k', name: 'Kian-112', avatarId: 'avatar-07', score: 0, isHuman: false },
-        { id: 'npc-m', name: 'Mira-204', avatarId: 'avatar-08', score: 0, isHuman: false }
+        ...resolvedBots.map((b) => ({ ...b, score: 0 }))
       ],
       startedAt: Date.now(),
       done: false,
@@ -110,7 +186,7 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
 
   const startRoundTimer = () => {
     clearTimers();
-    state.timeLeft = 12;
+    state.timeLeft = roundDuration;
     state.selectedIdx = null;
     state.revealed = false;
     state.botPicks = [];
@@ -121,7 +197,7 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
       const tEl = container.querySelector('#quiz-timer-val');
       const barEl = container.querySelector('#quiz-bar-fill');
       if (tEl) tEl.textContent = `${String(state.timeLeft).padStart(2, '0')}s`;
-      if (barEl) barEl.style.width = `${Math.round((state.timeLeft / 12) * 100)}%`;
+      if (barEl) barEl.style.width = `${Math.round((state.timeLeft / roundDuration) * 100)}%`;
 
       if (state.timeLeft <= 0) {
         lockRound(-1);
@@ -136,7 +212,7 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
     state.revealed = true;
 
     const q = state.questions[state.roundIdx];
-    const speedBonus = Math.max(0, state.timeLeft * 12);
+    const speedBonus = Math.max(0, Math.round((state.timeLeft / roundDuration) * 140));
 
     if (playerChoice === q.answer) {
       state.players[0].score += 100 + speedBonus;
@@ -145,13 +221,12 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
       playTone(playerChoice === -1 ? 'tap' : 'error');
     }
 
-    // Simulated opponents lock in picks
-    state.botPicks = state.players.slice(1).map((bot) => {
-      const smartChance = bot.name.includes('Nadia') ? 0.72 : bot.name.includes('Kian') ? 0.62 : 0.54;
+    state.botPicks = state.players.slice(1).map((bot, idx) => {
+      const smartChance = idx === 0 ? 0.72 : idx === 1 ? 0.62 : 0.54;
       const correct = Math.random() < smartChance;
       const choice = correct ? q.answer : (q.answer + 1 + Math.floor(Math.random() * 3)) % 4;
       if (choice === q.answer) {
-        bot.score += 100 + Math.floor(Math.random() * 105);
+        bot.score += 100 + Math.floor(Math.random() * 115);
       }
       return { id: bot.id, avatarId: bot.avatarId, choice };
     });
@@ -166,12 +241,13 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
         startRoundTimer();
         render();
       }
-    }, 1500);
+    }, 1450);
   };
 
   const finishMatch = () => {
     clearTimers();
     state.done = true;
+    shellControl?.markFinished?.(true);
     const sorted = [...state.players].sort((a, b) => b.score - a.score);
     const rank = sorted.findIndex((p) => p.isHuman) + 1;
     const won = rank === 1;
@@ -217,6 +293,7 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
 
   const handleKeydown = (e) => {
     if (!state || state.done || state.revealed) return;
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target?.tagName)) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
       e.preventDefault();
       lockRound(Number(e.key) - 1);
@@ -235,7 +312,7 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
           <h1 class="section-h2">${winner.isHuman ? '1st Place Victory!' : `${escapeHtml(winner.name)} Leads the Table`}</h1>
           <div style="width:100%;display:flex;flex-direction:column;gap:8px;text-align:left;">
             ${sorted.map((p, idx) => `
-              <div class="lobby-seat" style="${p.isHuman ? 'border-color:var(--brand-navy);background:var(--brand-navy-soft);' : ''}">
+              <div class="lobby-seat" style="${p.isHuman ? 'border-color:var(--brand-primary);background:var(--brand-primary-soft);' : ''}">
                 <div class="lobby-seat__info">
                   <strong class="tabular-nums">#${idx + 1}</strong>
                   ${getAvatarSvg(p.avatarId, 'avatar--sm')}
@@ -257,19 +334,19 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
     }
 
     const q = state.questions[state.roundIdx];
-    const barPct = Math.round((state.timeLeft / 12) * 100);
+    const barPct = Math.round((state.timeLeft / roundDuration) * 100);
 
     container.innerHTML = `
       <div class="arena-split">
         <div style="display:flex;flex-direction:column;gap:16px;">
           <div class="arena-hud-bar">
             <span class="badge badge--teal tabular-nums">Round ${state.roundIdx + 1} / ${state.questions.length}</span>
-            <span class="eyebrow" style="color:var(--accent-teal-text);">${escapeHtml(q.cat)}</span>
+            <span class="eyebrow" style="color:var(--accent-multi-text);">${escapeHtml(q.cat)}</span>
             <span class="timer-badge" id="quiz-timer-val">${String(state.timeLeft).padStart(2, '0')}s</span>
           </div>
 
           <div class="xp-bar__track" style="height:10px;">
-            <div id="quiz-bar-fill" style="height:100%;width:${barPct}%;background-color:var(--accent-teal);border-radius:999px;transition:width 300ms linear;"></div>
+            <div id="quiz-bar-fill" style="height:100%;width:${barPct}%;background-color:var(--accent-multi);border-radius:999px;transition:width 300ms linear;"></div>
           </div>
 
           <div class="bento-card" style="padding:28px;">
@@ -303,11 +380,11 @@ export function mountQuizBattle(container, { game, onFinish } = {}) {
         <aside class="arena-panel">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <p class="eyebrow">Live Scoreboard</p>
-            <span class="badge badge--neutral">Sim Peers</span>
+            <span class="badge badge--neutral">AI Table</span>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
             ${sorted.map((p, idx) => `
-              <div class="lobby-seat" style="${p.isHuman ? 'border-color:var(--brand-navy);background:var(--brand-navy-soft);' : ''}">
+              <div class="lobby-seat" style="${p.isHuman ? 'border-color:var(--brand-primary);background:var(--brand-primary-soft);' : ''}">
                 <div class="lobby-seat__info">
                   <strong class="tabular-nums">#${idx + 1}</strong>
                   ${getAvatarSvg(p.avatarId, 'avatar--sm')}

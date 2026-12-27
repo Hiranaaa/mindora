@@ -3,6 +3,13 @@ import { showToast } from '../../components/toast.js';
 import { recordCompletedGame } from '../../services/guest.js';
 import { escapeHtml, formatNumber, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
+import {
+  drawQuestions,
+  drawWords,
+  generateSpotDifferenceRound,
+  generateVisualSearchRound,
+  renderDrillShapeSvg
+} from './brain-drills-engine.js';
 
 function mistakeBadgeHtml(mistakes, maxMistakes = 3, label = 'Mistakes') {
   const cls = mistakes >= maxMistakes - 1 ? 'badge--danger' : 'badge--neutral';
@@ -23,7 +30,7 @@ function renderOutcomeCard(container, {
       ${won ? getTrophyIllustrationSvg() : ''}
       <span class="badge ${won ? 'badge--purple' : 'badge--danger'}">${escapeHtml(badgeText || (won ? game.title : 'OUT OF CHANCES'))}</span>
       <h1 class="section-h2">${escapeHtml(title)}</h1>
-      <p class="tabular-nums" style="font-size:1.05rem;font-weight:700;color:${won ? 'var(--brand-navy)' : 'var(--ink-secondary)'};">${escapeHtml(metricLabel)}</p>
+      <p class="tabular-nums" style="font-size:1.05rem;font-weight:700;color:${won ? 'var(--brand-primary)' : 'var(--ink-secondary)'};">${escapeHtml(metricLabel)}</p>
       <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
         <button type="button" class="btn btn--primary" id="drill-replay">${iconSvg('refresh', 16)}<span>${won ? 'Play Again' : 'Try Again'}</span></button>
         <a href="${escapeHtml(backHref)}" class="btn btn--secondary">Back to Hub</a>
@@ -34,7 +41,7 @@ function renderOutcomeCard(container, {
 }
 
 /* 1. REACTION TEST */
-export function mountReactionTest(container, { game, onFinish } = {}) {
+export function mountReactionTest(container, { game, shellControl = null, onFinish } = {}) {
   const MAX_FALSE_STARTS = 3;
   let phase = 'idle'; // idle | waiting | ready | early | done | lost
   let trials = [];
@@ -65,6 +72,7 @@ export function mountReactionTest(container, { game, onFinish } = {}) {
     trials = [];
     falseStarts = 0;
     phase = 'idle';
+    shellControl?.markFinished?.(false);
     render();
   };
 
@@ -88,7 +96,7 @@ export function mountReactionTest(container, { game, onFinish } = {}) {
         won: false,
         badgeText: 'TOO MANY FALSE STARTS',
         title: 'Out of Chances',
-        metricLabel: `Reached ${MAX_FALSE_STARTS}/${MAX_FALSE_STARTS} false starts. Wait for Teal before tapping.`,
+        metricLabel: `Reached ${MAX_FALSE_STARTS}/${MAX_FALSE_STARTS} false starts. Wait for Gold before tapping.`,
         onReplay: restart
       });
       return;
@@ -96,17 +104,18 @@ export function mountReactionTest(container, { game, onFinish } = {}) {
 
     const chancesLeft = MAX_FALSE_STARTS - falseStarts;
     const panelBg = phase === 'ready'
-      ? 'var(--accent-teal)'
+      ? 'var(--accent-gold)'
       : phase === 'waiting'
-        ? 'var(--brand-navy)'
+        ? 'var(--ink-primary)'
         : phase === 'early'
           ? 'var(--status-danger)'
           : 'var(--bg-surface)';
-    const panelColor = phase === 'idle' ? 'var(--ink-primary)' : '#FFFFFF';
+    const panelColor = phase === 'idle' || phase === 'ready' ? 'var(--ink-primary)' : '#FFFDF9';
+    const cueIcon = phase === 'ready' ? 'bolt' : phase === 'waiting' ? 'clock' : phase === 'early' ? 'alert' : 'play';
     const prompt = phase === 'idle'
       ? 'Click anywhere here to begin 5 reflex trials'
       : phase === 'waiting'
-        ? 'Hold steady... Wait for Teal!'
+        ? 'Hold steady... Wait for Gold!'
         : phase === 'ready'
           ? 'TAP NOW!'
           : `Too early! ${chancesLeft} chance${chancesLeft === 1 ? '' : 's'} left — click to retry trial`;
@@ -127,8 +136,9 @@ export function mountReactionTest(container, { game, onFinish } = {}) {
           type="button"
           id="reflex-pad"
           class="reflex-pad"
-          style="border-radius:var(--radius-xl);border:2px solid var(--ink-primary);background-color:${panelBg};color:${panelColor};font-family:var(--font-display);font-size:clamp(1.35rem,3vw,2rem);font-weight:800;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;"
+          style="border-radius:var(--radius-xl);border:2.5px solid var(--ink-primary);background-color:${panelBg};color:${panelColor};font-family:var(--font-display);font-size:clamp(1.35rem,3vw,2rem);font-weight:700;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;"
         >
+          ${iconSvg(cueIcon === 'bolt' ? 'flame' : cueIcon, 34)}
           <span>${prompt}</span>
         </button>
       </div>
@@ -143,6 +153,7 @@ export function mountReactionTest(container, { game, onFinish } = {}) {
         playTone('error');
         if (falseStarts >= MAX_FALSE_STARTS) {
           phase = 'lost';
+          shellControl?.markFinished?.(true);
           const summary = recordCompletedGame({
             gameId: game.id,
             gameTitle: game.title,
@@ -165,6 +176,7 @@ export function mountReactionTest(container, { game, onFinish } = {}) {
         playTone('tap');
         if (trials.length >= 5) {
           phase = 'done';
+          shellControl?.markFinished?.(true);
           const avg = Math.round(trials.reduce((a, b) => a + b, 0) / trials.length);
           const summary = recordCompletedGame({
             gameId: game.id,
@@ -173,6 +185,7 @@ export function mountReactionTest(container, { game, onFinish } = {}) {
             mode: '5 Trials',
             result: 'win',
             score: Math.max(100, 700 - avg),
+            accuracy: Math.max(40, Math.min(100, Math.round(120 - avg / 5))),
             xpEarned: game.xpBase,
             durationSec: 18
           });
@@ -186,17 +199,17 @@ export function mountReactionTest(container, { game, onFinish } = {}) {
     });
   };
 
-  render();
+  restart();
   return clearWait;
 }
 
 /* 2. ATTENTION CHALLENGE (STROOP) */
-export function mountAttentionChallenge(container, { game, onFinish } = {}) {
+export function mountAttentionChallenge(container, { game, shellControl = null, onFinish } = {}) {
   const ITEMS = [
-    { name: 'NAVY', hex: '#253C78' },
-    { name: 'TEAL', hex: '#249FA0' },
-    { name: 'PURPLE', hex: '#7255D9' },
-    { name: 'RED', hex: '#C93B48' }
+    { name: 'GREEN', hex: '#10B981' },
+    { name: 'AMBER', hex: '#D97706' },
+    { name: 'BLUE', hex: '#2563EB' },
+    { name: 'RED', hex: '#EF4444' }
   ];
   const MAX_MISTAKES = 3;
   let round = 0;
@@ -205,14 +218,44 @@ export function mountAttentionChallenge(container, { game, onFinish } = {}) {
   let lockedChoice = null;
   let flashTimeout = null;
   let current = null;
+  let finished = false;
 
   const clearTimer = () => {
     if (flashTimeout) window.clearTimeout(flashTimeout);
     flashTimeout = null;
   };
 
+  const submitChoice = (picked) => {
+    if (finished || lockedChoice !== null || !current) return;
+    lockedChoice = picked;
+    if (picked === current.inkName) {
+      correct += 1;
+      playTone('success');
+    } else {
+      mistakes += 1;
+      playTone('error');
+    }
+    render();
+    flashTimeout = window.setTimeout(() => {
+      round += 1;
+      nextRound();
+    }, 320);
+  };
+
+  const handleKeydown = (e) => {
+    if (finished || lockedChoice !== null) return;
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target?.tagName)) return;
+    if (['1', '2', '3', '4'].includes(e.key)) {
+      e.preventDefault();
+      const item = ITEMS[Number(e.key) - 1];
+      if (item) submitChoice(item.name);
+    }
+  };
+
   const nextRound = () => {
     if (mistakes >= MAX_MISTAKES) {
+      finished = true;
+      shellControl?.markFinished?.(true);
       const acc = round > 0 ? Math.round((correct / round) * 100) : 0;
       const summary = recordCompletedGame({
         gameId: game.id,
@@ -239,6 +282,8 @@ export function mountAttentionChallenge(container, { game, onFinish } = {}) {
     }
 
     if (round >= 10) {
+      finished = true;
+      shellControl?.markFinished?.(true);
       const acc = Math.round((correct / 10) * 100);
       const summary = recordCompletedGame({
         gameId: game.id,
@@ -277,6 +322,8 @@ export function mountAttentionChallenge(container, { game, onFinish } = {}) {
     correct = 0;
     mistakes = 0;
     lockedChoice = null;
+    finished = false;
+    shellControl?.markFinished?.(false);
     nextRound();
   };
 
@@ -292,12 +339,12 @@ export function mountAttentionChallenge(container, { game, onFinish } = {}) {
         </div>
 
         <div class="math-prompt-box">
-          <span class="eyebrow">Tap the INK COLOR (Ignore the written word)</span>
+          <span class="eyebrow">Tap the INK COLOR (Ignore the written word · Keys 1–4)</span>
           <div class="math-equation" style="margin-top:16px;color:${current.inkHex};">${current.word}</div>
         </div>
 
         <div class="answer-grid-2x2">
-          ${ITEMS.map((item) => {
+          ${ITEMS.map((item, idx) => {
             let cls = '';
             if (lockedChoice !== null) {
               if (item.name === current.inkName) cls = 'is-correct';
@@ -305,7 +352,8 @@ export function mountAttentionChallenge(container, { game, onFinish } = {}) {
             }
             return `
               <button type="button" class="answer-tile ${cls}" data-stroop="${item.name}" ${lockedChoice !== null ? 'disabled' : ''}>
-                <span style="width:20px;height:20px;border-radius:6px;background-color:${item.hex};"></span>
+                <span class="keycap-hint">${idx + 1}</span>
+                <span style="width:18px;height:18px;border-radius:5px;background-color:${item.hex};flex-shrink:0;"></span>
                 <span style="flex:1;text-align:center;">${item.name}</span>
               </button>
             `;
@@ -315,45 +363,31 @@ export function mountAttentionChallenge(container, { game, onFinish } = {}) {
     `;
 
     container.querySelectorAll('[data-stroop]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (lockedChoice !== null) return;
-        const picked = btn.getAttribute('data-stroop');
-        lockedChoice = picked;
-        if (picked === current.inkName) {
-          correct += 1;
-          playTone('success');
-        } else {
-          mistakes += 1;
-          playTone('error');
-        }
-        render();
-        flashTimeout = window.setTimeout(() => {
-          round += 1;
-          nextRound();
-        }, 320);
-      });
+      btn.addEventListener('click', () => submitChoice(btn.getAttribute('data-stroop')));
     });
   };
 
   restart();
-  return clearTimer;
+  document.addEventListener('keydown', handleKeydown);
+  return () => {
+    clearTimer();
+    document.removeEventListener('keydown', handleKeydown);
+  };
 }
 
 /* 3. VISUAL SEARCH */
-export function mountVisualSearch(container, { game, onFinish } = {}) {
-  const SYMBOLS = ['▲', '●', '■', '◆', '★'];
+export function mountVisualSearch(container, { game, shellControl = null, onFinish } = {}) {
   const MAX_MISTAKES = 3;
+  const TOTAL_ROUNDS = 6;
   let round = 0;
   let score = 0;
   let mistakes = 0;
-  let targetIdx = 0;
-  let targetSym = '▲';
-  let decoySym = '●';
-  let grid = [];
+  let currentRound = null;
   let wrongIndices = new Set();
 
   const next = () => {
     if (mistakes >= MAX_MISTAKES) {
+      shellControl?.markFinished?.(true);
       const summary = recordCompletedGame({
         gameId: game.id,
         gameTitle: game.title,
@@ -361,6 +395,7 @@ export function mountVisualSearch(container, { game, onFinish } = {}) {
         mode: 'Perception',
         result: 'loss',
         score,
+        accuracy: Math.round((round / Math.max(1, round + mistakes)) * 100),
         xpEarned: 15,
         durationSec: 20
       });
@@ -371,13 +406,15 @@ export function mountVisualSearch(container, { game, onFinish } = {}) {
         won: false,
         badgeText: 'TOO MANY MISTAKES',
         title: 'Out of Chances',
-        metricLabel: `Reached ${MAX_MISTAKES}/${MAX_MISTAKES} mistakes on Round ${round + 1} / 6 (Score: ${formatNumber(score)}).`,
+        metricLabel: `Reached ${MAX_MISTAKES}/${MAX_MISTAKES} mistakes on Round ${round + 1} / ${TOTAL_ROUNDS} (Score: ${formatNumber(score)}).`,
         onReplay: restart
       });
       return;
     }
 
-    if (round >= 6) {
+    if (round >= TOTAL_ROUNDS) {
+      shellControl?.markFinished?.(true);
+      const accuracy = Math.round((TOTAL_ROUNDS / (TOTAL_ROUNDS + mistakes)) * 100);
       const summary = recordCompletedGame({
         gameId: game.id,
         gameTitle: game.title,
@@ -385,6 +422,7 @@ export function mountVisualSearch(container, { game, onFinish } = {}) {
         mode: 'Perception',
         result: 'win',
         score,
+        accuracy,
         xpEarned: game.xpBase,
         durationSec: 25
       });
@@ -401,11 +439,7 @@ export function mountVisualSearch(container, { game, onFinish } = {}) {
       return;
     }
 
-    const shuffled = [...SYMBOLS].sort(() => Math.random() - 0.5);
-    targetSym = shuffled[0];
-    decoySym = shuffled[1];
-    targetIdx = Math.floor(Math.random() * 20);
-    grid = Array.from({ length: 20 }, (_, i) => (i === targetIdx ? targetSym : decoySym));
+    currentRound = generateVisualSearchRound(round);
     wrongIndices = new Set();
     render();
   };
@@ -415,6 +449,7 @@ export function mountVisualSearch(container, { game, onFinish } = {}) {
     score = 0;
     mistakes = 0;
     wrongIndices = new Set();
+    shellControl?.markFinished?.(false);
     next();
   };
 
@@ -422,25 +457,29 @@ export function mountVisualSearch(container, { game, onFinish } = {}) {
     container.innerHTML = `
       <div class="math-arena">
         <div class="arena-hud-bar">
-          <span class="badge badge--purple tabular-nums">Round ${round + 1} / 6</span>
-          <span class="badge badge--navy">Find Target: <strong style="font-size:1.1rem;margin-left:4px;">${targetSym}</strong></span>
+          <span class="badge badge--purple tabular-nums">Round ${round + 1} / ${TOTAL_ROUNDS}</span>
+          <span class="badge badge--navy" style="gap:8px;padding:4px 12px;">
+            <span>Find Target:</span>
+            ${renderDrillShapeSvg(currentRound.target.shape, currentRound.target.color, 22)}
+          </span>
           <div style="display:flex;gap:8px;align-items:center;">
             ${mistakeBadgeHtml(mistakes, MAX_MISTAKES)}
             <span class="badge badge--teal tabular-nums" id="vs-score-badge">Score: ${score}</span>
           </div>
         </div>
 
-        <div class="bento-card visual-search-grid">
-          ${grid.map((sym, idx) => {
+        <div class="bento-card visual-search-grid" style="grid-template-columns:repeat(${currentRound.cols}, minmax(0, 1fr));">
+          ${currentRound.tiles.map((tile, idx) => {
             const isWrong = wrongIndices.has(idx);
             return `
               <button
                 type="button"
                 class="btn btn--secondary visual-search-cell"
                 data-vs-idx="${idx}"
-                ${isWrong ? 'disabled style="border-color:var(--status-danger);background-color:var(--status-danger-soft);"' : ''}
+                aria-label="${tile.shape} tile ${idx + 1}"
+                ${isWrong ? 'disabled style="border-color:var(--status-danger);background-color:var(--status-danger-soft);opacity:0.5;"' : ''}
               >
-                ${sym}
+                ${renderDrillShapeSvg(tile.shape, tile.color, 30)}
               </button>
             `;
           }).join('')}
@@ -451,7 +490,7 @@ export function mountVisualSearch(container, { game, onFinish } = {}) {
     container.querySelectorAll('[data-vs-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-vs-idx'));
-        if (idx === targetIdx) {
+        if (idx === currentRound.targetIdx) {
           score += 120;
           round += 1;
           playTone('success');
@@ -465,7 +504,7 @@ export function mountVisualSearch(container, { game, onFinish } = {}) {
             next();
           } else {
             const rem = MAX_MISTAKES - mistakes;
-            showToast({ message: `Wrong symbol — ${rem} chance${rem === 1 ? '' : 's'} left`, type: 'warning' });
+            showToast({ message: `Not the exact shape + color — ${rem} chance${rem === 1 ? '' : 's'} left`, type: 'warning' });
             render();
           }
         }
@@ -477,78 +516,69 @@ export function mountVisualSearch(container, { game, onFinish } = {}) {
   return () => {};
 }
 
-/* 4. NUMBER SEQUENCE + IQ & LOGIC + SHAPE ROTATION (SHARED STRUCTURED MULTI-ROUND ENGINE) */
-const QUESTION_SETS = {
-  'number-sequence': [
-    { q: '3, 7, 15, 31, ?', opts: ['47', '59', '63', '65'], ans: 2 },
-    { q: '2, 6, 12, 20, 30, ?', opts: ['40', '42', '44', '38'], ans: 1 },
-    { q: '81, 27, 9, 3, ?', opts: ['0', '1', '2', '1.5'], ans: 1 },
-    { q: '5, 11, 17, 23, ?', opts: ['27', '28', '29', '31'], ans: 2 },
-    { q: '1, 1, 2, 3, 5, 8, ?', opts: ['11', '12', '13', '15'], ans: 2 },
-    { q: '4, 9, 16, 25, 36, ?', opts: ['45', '47', '49', '52'], ans: 2 }
-  ],
-  'iq-logic': [
-    { q: 'All Bloops are Razzies. All Razzies are Lazzies. Therefore all Bloops are definitely:', opts: ['Lazzies', 'Not Razzies', 'Bigger than Razzies', 'None of these'], ans: 0 },
-    { q: 'Which number does not belong in the group: 16, 25, 36, 48, 64?', opts: ['16', '25', '48', '64'], ans: 2 },
-    { q: 'If CLOCK is coded as 3-12-15-3-11, what is the code for MIND?', opts: ['13-9-14-4', '12-8-13-3', '14-9-15-4', '13-10-14-5'], ans: 0 },
-    { q: 'A clock shows 3:15. What is the acute angle between the hour and minute hands?', opts: ['0°', '7.5°', '15°', '22.5°'], ans: 1 },
-    { q: 'Next letter in sequence: Z, X, V, T, R, ?', opts: ['Q', 'P', 'O', 'N'], ans: 1 },
-    { q: 'If 5 machines take 5 minutes to make 5 widgets, how long do 100 machines take to make 100 widgets?', opts: ['100 minutes', '20 minutes', '5 minutes', '1 minute'], ans: 2 }
-  ],
-  'shape-rotation': [
-    {
-      q: 'An L-shaped tile points UP-RIGHT. Rotate it 90° clockwise. Which direction does the tip point?',
-      opts: ['DOWN-RIGHT', 'UP-LEFT', 'DOWN-LEFT', 'UP-RIGHT'],
-      ans: 0,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="16" y="12" width="16" height="44" fill="#253C78"/><rect x="16" y="12" width="38" height="16" fill="#7255D9"/></svg>'
-    },
-    {
-      q: 'An arrow points NORTH (Up). Rotate it 180° clockwise, then 90° counter-clockwise. Final direction?',
-      opts: ['North', 'East', 'South', 'West'],
-      ans: 1,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><polygon points="36,10 56,34 44,34 44,60 28,60 28,34 16,34" fill="#7255D9"/></svg>'
-    },
-    {
-      q: 'How many faces of a solid painted 3x3x3 cube have exact 2 painted sides?',
-      opts: ['8', '12', '6', '16'],
-      ans: 1,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><rect x="16" y="16" width="40" height="40" rx="6" fill="#EEF1F7" stroke="#253C78" stroke-width="3"/><line x1="29" y1="16" x2="29" y2="56" stroke="#253C78" stroke-width="2"/><line x1="43" y1="16" x2="43" y2="56" stroke="#253C78" stroke-width="2"/><line x1="16" y1="29" x2="56" y2="29" stroke="#253C78" stroke-width="2"/><line x1="16" y1="43" x2="56" y2="43" stroke="#253C78" stroke-width="2"/></svg>'
-    },
-    {
-      q: 'A right triangle sits on its bottom leg facing RIGHT. Flip it horizontally, then rotate 180°. Tip faces:',
-      opts: ['UP-RIGHT', 'DOWN-RIGHT', 'UP-LEFT', 'DOWN-LEFT'],
-      ans: 1,
-      svg: '<svg width="72" height="72" viewBox="0 0 72 72"><polygon points="16,56 16,16 56,56" fill="#249FA0"/></svg>'
-    }
-  ]
-};
-
-export function mountQuestionSeries(container, { game, onFinish } = {}) {
-  const bank = QUESTION_SETS[game.id] || QUESTION_SETS['number-sequence'];
+/* 4. NUMBER SEQUENCE + IQ & LOGIC + SHAPE ROTATION */
+export function mountQuestionSeries(container, { game, shellControl = null, onFinish } = {}) {
   const MAX_MISTAKES = 3;
   const backHref = game.category === 'brain' ? '#/brain-training' : '#/games';
+  let bank = [];
   let idx = 0;
   let correct = 0;
   let mistakes = 0;
   let lockedChoice = null;
   let flashTimeout = null;
+  let finished = false;
 
   const clearTimer = () => {
     if (flashTimeout) window.clearTimeout(flashTimeout);
     flashTimeout = null;
   };
 
+  const submitAnswer = (picked) => {
+    if (finished || lockedChoice !== null) return;
+    const item = bank[idx];
+    if (!item || picked < 0 || picked >= item.opts.length) return;
+    lockedChoice = picked;
+    if (picked === item.ans) {
+      correct += 1;
+      playTone('success');
+    } else {
+      mistakes += 1;
+      playTone('error');
+    }
+    render();
+    flashTimeout = window.setTimeout(() => {
+      lockedChoice = null;
+      if (mistakes < MAX_MISTAKES) idx += 1;
+      render();
+    }, 420);
+  };
+
+  const handleKeydown = (e) => {
+    if (finished || lockedChoice !== null) return;
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target?.tagName)) return;
+    if (['1', '2', '3', '4'].includes(e.key)) {
+      e.preventDefault();
+      submitAnswer(Number(e.key) - 1);
+    }
+  };
+
   const restart = () => {
     clearTimer();
+    bank = drawQuestions(game.id, 6);
     idx = 0;
     correct = 0;
     mistakes = 0;
     lockedChoice = null;
+    finished = false;
+    shellControl?.markFinished?.(false);
     render();
   };
 
   const render = () => {
-    if (mistakes >= MAX_MISTAKES) {
+    if (lockedChoice === null && mistakes >= MAX_MISTAKES) {
+      if (finished) return;
+      finished = true;
+      shellControl?.markFinished?.(true);
       const answered = correct + mistakes;
       const acc = answered > 0 ? Math.round((correct / answered) * 100) : 0;
       const summary = recordCompletedGame({
@@ -576,7 +606,10 @@ export function mountQuestionSeries(container, { game, onFinish } = {}) {
       return;
     }
 
-    if (idx >= bank.length) {
+    if (lockedChoice === null && idx >= bank.length) {
+      if (finished) return;
+      finished = true;
+      shellControl?.markFinished?.(true);
       const acc = Math.round((correct / bank.length) * 100);
       const summary = recordCompletedGame({
         gameId: game.id,
@@ -644,41 +677,22 @@ export function mountQuestionSeries(container, { game, onFinish } = {}) {
     `;
 
     container.querySelectorAll('[data-qs-opt]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (lockedChoice !== null) return;
-        const picked = Number(btn.getAttribute('data-qs-opt'));
-        lockedChoice = picked;
-        if (picked === item.ans) {
-          correct += 1;
-          playTone('success');
-        } else {
-          mistakes += 1;
-          playTone('error');
-        }
-        render();
-        flashTimeout = window.setTimeout(() => {
-          lockedChoice = null;
-          if (mistakes < MAX_MISTAKES) idx += 1;
-          render();
-        }, 420);
-      });
+      btn.addEventListener('click', () => submitAnswer(Number(btn.getAttribute('data-qs-opt'))));
     });
   };
 
   restart();
-  return clearTimer;
+  document.addEventListener('keydown', handleKeydown);
+  return () => {
+    clearTimer();
+    document.removeEventListener('keydown', handleKeydown);
+  };
 }
 
 /* 5. WORD SCRAMBLE */
-export function mountWordScramble(container, { game, onFinish } = {}) {
-  const WORDS = [
-    { word: 'SUDOKU', hint: '9x9 number puzzle' },
-    { word: 'KNIGHT', hint: 'L-jumping Chess piece' },
-    { word: 'LOGIC', hint: 'Structured reasoning' },
-    { word: 'STREAK', hint: 'Daily play momentum' },
-    { word: 'PUZZLE', hint: 'Brain teaser challenge' }
-  ];
+export function mountWordScramble(container, { game, shellControl = null, onFinish } = {}) {
   const MAX_MISTAKES = 3;
+  let words = [];
   let idx = 0;
   let correct = 0;
   let mistakes = 0;
@@ -687,7 +701,7 @@ export function mountWordScramble(container, { game, onFinish } = {}) {
 
   const scramble = (w) => {
     const chars = w.split('');
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       chars.sort(() => Math.random() - 0.5);
       if (chars.join('') !== w) break;
     }
@@ -695,16 +709,19 @@ export function mountWordScramble(container, { game, onFinish } = {}) {
   };
 
   const restart = () => {
+    words = drawWords(5);
     idx = 0;
     correct = 0;
     mistakes = 0;
     lastMissedWord = '';
-    scrambled = scramble(WORDS[0].word);
+    scrambled = scramble(words[0].word);
+    shellControl?.markFinished?.(false);
     render();
   };
 
   const render = () => {
     if (mistakes >= MAX_MISTAKES) {
+      shellControl?.markFinished?.(true);
       const summary = recordCompletedGame({
         gameId: 'word-scramble',
         gameTitle: game.title,
@@ -722,14 +739,15 @@ export function mountWordScramble(container, { game, onFinish } = {}) {
         won: false,
         badgeText: 'TOO MANY MISTAKES',
         title: 'Out of Chances',
-        metricLabel: `Reached ${MAX_MISTAKES}/${MAX_MISTAKES} mistakes. Answer was "${lastMissedWord}" (${correct}/${WORDS.length} solved).`,
+        metricLabel: `Reached ${MAX_MISTAKES}/${MAX_MISTAKES} mistakes. Answer was "${lastMissedWord}" (${correct}/${words.length} solved).`,
         onReplay: restart,
         backHref: '#/games'
       });
       return;
     }
 
-    if (idx >= WORDS.length) {
+    if (idx >= words.length) {
+      shellControl?.markFinished?.(true);
       const summary = recordCompletedGame({
         gameId: 'word-scramble',
         gameTitle: game.title,
@@ -747,18 +765,18 @@ export function mountWordScramble(container, { game, onFinish } = {}) {
         won: true,
         badgeText: 'VOCABULARY CLEARED',
         title: 'Word Scramble Complete!',
-        metricLabel: `${correct} / ${WORDS.length} words solved • ${mistakes}/${MAX_MISTAKES} mistakes`,
+        metricLabel: `${correct} / ${words.length} words solved • ${mistakes}/${MAX_MISTAKES} mistakes`,
         onReplay: restart,
         backHref: '#/games'
       });
       return;
     }
 
-    const item = WORDS[idx];
+    const item = words[idx];
     container.innerHTML = `
       <div class="math-arena">
         <div class="arena-hud-bar">
-          <span class="badge badge--purple tabular-nums">Word ${idx + 1} / ${WORDS.length}</span>
+          <span class="badge badge--purple tabular-nums">Word ${idx + 1} / ${words.length}</span>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <span class="badge badge--neutral">Hint: ${escapeHtml(item.hint)}</span>
             ${mistakeBadgeHtml(mistakes, MAX_MISTAKES)}
@@ -790,7 +808,7 @@ export function mountWordScramble(container, { game, onFinish } = {}) {
         correct += 1;
         playTone('success');
         idx += 1;
-        if (idx < WORDS.length) scrambled = scramble(WORDS[idx].word);
+        if (idx < words.length) scrambled = scramble(words[idx].word);
         render();
       } else {
         mistakes += 1;
@@ -816,27 +834,31 @@ export function mountWordScramble(container, { game, onFinish } = {}) {
   return () => {};
 }
 
-/* 6. SPOT THE DIFFERENCE */
-export function mountSpotDifference(container, { game, onFinish } = {}) {
-  const ROUNDS = [
-    { diffIndex: 4, leftColors: ['#253C78', '#249FA0', '#F4C85C', '#F6A9BD', '#7255D9', '#253C78', '#249FA0', '#F4C85C', '#EEF1F7'], rightSwap: '#F4C85C' },
-    { diffIndex: 7, leftColors: ['#7255D9', '#253C78', '#31BFC0', '#F4C85C', '#253C78', '#F6A9BD', '#249FA0', '#253C78', '#7255D9'], rightSwap: '#F6A9BD' },
-    { diffIndex: 2, leftColors: ['#F4C85C', '#249FA0', '#253C78', '#7255D9', '#F6A9BD', '#249FA0', '#253C78', '#F4C85C', '#7255D9'], rightSwap: '#7255D9' }
-  ];
+/* 6. SPOT THE DIFFERENCE (PROCEDURAL SHAPE + COLOR ACCESSIBLE) */
+export function mountSpotDifference(container, { game, shellControl = null, onFinish } = {}) {
+  const TOTAL_ROUNDS = 5;
   const MAX_MISTAKES = 3;
   let round = 0;
   let mistakes = 0;
+  let current = null;
   let wrongIndices = new Set();
+
+  const loadRound = () => {
+    current = generateSpotDifferenceRound(round);
+    wrongIndices = new Set();
+  };
 
   const restart = () => {
     round = 0;
     mistakes = 0;
-    wrongIndices = new Set();
+    shellControl?.markFinished?.(false);
+    loadRound();
     render();
   };
 
   const render = () => {
     if (mistakes >= MAX_MISTAKES) {
+      shellControl?.markFinished?.(true);
       const summary = recordCompletedGame({
         gameId: 'spot-difference',
         gameTitle: game.title,
@@ -854,23 +876,24 @@ export function mountSpotDifference(container, { game, onFinish } = {}) {
         won: false,
         badgeText: 'TOO MANY MISTAKES',
         title: 'Out of Chances',
-        metricLabel: `Reached ${MAX_MISTAKES}/${MAX_MISTAKES} mistakes on Board ${round + 1} / ${ROUNDS.length}.`,
+        metricLabel: `Reached ${MAX_MISTAKES}/${MAX_MISTAKES} mistakes on Board ${round + 1} / ${TOTAL_ROUNDS}.`,
         onReplay: restart,
         backHref: '#/games'
       });
       return;
     }
 
-    if (round >= ROUNDS.length) {
+    if (round >= TOTAL_ROUNDS) {
+      shellControl?.markFinished?.(true);
       const summary = recordCompletedGame({
         gameId: 'spot-difference',
         gameTitle: game.title,
         category: game.category,
         mode: 'Visual Comparison',
         result: 'win',
-        score: 360 - mistakes * 40,
+        score: 500 - mistakes * 50,
         xpEarned: game.xpBase,
-        durationSec: 20
+        durationSec: 25
       });
       summary.newlyUnlocked.forEach((a) => showToast({ message: `Achievement Unlocked: ${a.title}`, type: 'info' }));
       if (typeof onFinish === 'function') onFinish();
@@ -879,40 +902,44 @@ export function mountSpotDifference(container, { game, onFinish } = {}) {
         won: true,
         badgeText: 'BOARDS CLEARED',
         title: 'Sharp Eye! All Differences Found',
-        metricLabel: `${ROUNDS.length} / ${ROUNDS.length} Geometric Boards Cleared • ${mistakes}/${MAX_MISTAKES} mistakes`,
+        metricLabel: `${TOTAL_ROUNDS} / ${TOTAL_ROUNDS} Boards Cleared • ${mistakes}/${MAX_MISTAKES} mistakes`,
         onReplay: restart,
         backHref: '#/games'
       });
       return;
     }
 
-    const r = ROUNDS[round];
-    const rightColors = [...r.leftColors];
-    rightColors[r.diffIndex] = r.rightSwap;
+    const gridCols = `repeat(${current.size}, minmax(0, 1fr))`;
 
     container.innerHTML = `
       <div class="math-arena">
         <div class="arena-hud-bar">
-          <span class="badge badge--purple tabular-nums">Board ${round + 1} / ${ROUNDS.length}</span>
-          <span style="font-size:0.875rem;font-weight:700;color:var(--ink-secondary);">Tap the tile on the RIGHT board that differs from the LEFT.</span>
+          <span class="badge badge--purple tabular-nums">Board ${round + 1} / ${TOTAL_ROUNDS}</span>
+          <span style="font-size:0.875rem;font-weight:700;color:var(--ink-secondary);">Tap the tile on the RIGHT board whose shape &amp; color differ from the LEFT.</span>
           ${mistakeBadgeHtml(mistakes, MAX_MISTAKES)}
         </div>
 
         <div class="grid-cards-2">
-          <div class="bento-card" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
-            ${r.leftColors.map((hex) => `<div style="aspect-ratio:1/1;border-radius:10px;background-color:${hex};border:1.5px solid #20233A;"></div>`).join('')}
+          <div class="bento-card" style="display:grid;grid-template-columns:${gridCols};gap:10px;">
+            ${current.leftTiles.map((tile) => `
+              <div class="spot-tile" aria-hidden="true">
+                ${renderDrillShapeSvg(tile.shape, tile.color, current.size === 4 ? 28 : 36)}
+              </div>
+            `).join('')}
           </div>
-          <div class="bento-card" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
-            ${rightColors.map((hex, i) => {
+          <div class="bento-card" style="display:grid;grid-template-columns:${gridCols};gap:10px;">
+            ${current.rightTiles.map((tile, i) => {
               const isWrong = wrongIndices.has(i);
               return `
                 <button
                   type="button"
+                  class="spot-tile spot-tile--btn ${isWrong ? 'is-wrong' : ''}"
                   data-spot-idx="${i}"
                   ${isWrong ? 'disabled' : ''}
-                  style="aspect-ratio:1/1;border-radius:10px;background-color:${hex};border:${isWrong ? '3px solid var(--status-danger)' : '1.5px solid #20233A'};opacity:${isWrong ? '0.45' : '1'};"
-                  aria-label="Right board tile ${i + 1}"
-                ></button>
+                  aria-label="Right board tile ${i + 1}: ${tile.shape}"
+                >
+                  ${renderDrillShapeSvg(tile.shape, tile.color, current.size === 4 ? 28 : 36)}
+                </button>
               `;
             }).join('')}
           </div>
@@ -923,10 +950,10 @@ export function mountSpotDifference(container, { game, onFinish } = {}) {
     container.querySelectorAll('[data-spot-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const picked = Number(btn.getAttribute('data-spot-idx'));
-        if (picked === r.diffIndex) {
+        if (picked === current.diffIndex) {
           playTone('success');
           round += 1;
-          wrongIndices = new Set();
+          if (round < TOTAL_ROUNDS) loadRound();
           render();
         } else if (!wrongIndices.has(picked)) {
           wrongIndices.add(picked);

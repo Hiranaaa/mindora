@@ -1,4 +1,5 @@
 import { ACHIEVEMENTS_LIST } from '../utils/constants.js';
+import { daysBetween } from '../utils/date-streak.js';
 import { getTodayKey } from '../utils/helpers.js';
 
 export const STORAGE_KEYS = {
@@ -32,7 +33,14 @@ export function readStorage(key, fallbackValue) {
       ? window.localStorage.getItem(key)
       : memoryFallback.get(key);
     if (!raw) return structuredClone(fallbackValue);
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (parsed == null) return structuredClone(fallbackValue);
+    if (fallbackValue !== null && typeof fallbackValue === 'object') {
+      if (typeof parsed !== 'object' || Array.isArray(fallbackValue) !== Array.isArray(parsed)) {
+        return structuredClone(fallbackValue);
+      }
+    }
+    return parsed;
   } catch {
     return structuredClone(fallbackValue);
   }
@@ -70,6 +78,7 @@ const DEFAULT_STATS = {
   currentStreak: 0,
   bestStreak: 0,
   lastPlayedDate: null,
+  playedDates: [],
   perGameStats: {}
 };
 
@@ -81,6 +90,7 @@ const DEFAULT_DAILY = {
 };
 
 const DEFAULT_SETTINGS = {
+  theme: 'light',
   soundEnabled: true,
   reducedMotion: false,
   highContrastBoards: false,
@@ -88,7 +98,14 @@ const DEFAULT_SETTINGS = {
 };
 
 export function getStats() {
-  return readStorage(STORAGE_KEYS.STATS, DEFAULT_STATS);
+  const raw = readStorage(STORAGE_KEYS.STATS, DEFAULT_STATS);
+  const safe = raw && typeof raw === 'object' ? raw : {};
+  return {
+    ...DEFAULT_STATS,
+    ...safe,
+    playedDates: Array.isArray(safe.playedDates) ? safe.playedDates : [],
+    perGameStats: safe.perGameStats && typeof safe.perGameStats === 'object' ? safe.perGameStats : {}
+  };
 }
 
 export function saveStats(stats) {
@@ -101,7 +118,7 @@ export function getHistory() {
 
 export function appendHistory(entry) {
   const history = getHistory();
-  const next = [entry, ...history].slice(0, 40);
+  const next = [entry, ...history].slice(0, 60);
   writeStorage(STORAGE_KEYS.HISTORY, next);
   return next;
 }
@@ -125,32 +142,41 @@ export function unlockAchievement(achievementId) {
 }
 
 export function getDailyState() {
-  const state = readStorage(STORAGE_KEYS.DAILY, DEFAULT_DAILY);
+  const raw = readStorage(STORAGE_KEYS.DAILY, DEFAULT_DAILY);
+  const state = raw && typeof raw === 'object' ? { ...DEFAULT_DAILY, ...raw } : { ...DEFAULT_DAILY };
+  const dates = Array.isArray(state.completedDates) ? state.completedDates : [];
   const today = getTodayKey();
-  if (state.lastDate && state.lastDate !== today) {
-    return {
-      ...state,
-      completedToday: state.completedDates.includes(today)
-    };
-  }
-  return state;
+  const gap = state.lastDate ? daysBetween(state.lastDate, today) : NaN;
+  const activeDailyStreak = !Number.isNaN(gap) && gap <= 1 ? (state.streakDays || 0) : 0;
+
+  return {
+    ...state,
+    completedDates: dates,
+    completedToday: dates.includes(today),
+    streakDays: activeDailyStreak
+  };
 }
 
 export function markDailyCompleted() {
   const today = getTodayKey();
-  const current = getDailyState();
-  const completedDates = current.completedDates.includes(today)
-    ? current.completedDates
-    : [...current.completedDates, today].slice(-14);
+  const current = readStorage(STORAGE_KEYS.DAILY, DEFAULT_DAILY);
+  const prevDates = Array.isArray(current.completedDates) ? current.completedDates : [];
+  const completedDates = prevDates.includes(today)
+    ? prevDates
+    : [...prevDates, today].slice(-30);
 
-  let streakDays = current.streakDays || 0;
-  if (current.lastDate !== today) {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
-    streakDays = current.lastDate === yKey ? streakDays + 1 : Math.max(1, streakDays || 1);
-  } else if (streakDays === 0) {
+  let streakDays = Number(current.streakDays) || 0;
+  if (!current.lastDate) {
     streakDays = 1;
+  } else {
+    const gap = daysBetween(current.lastDate, today);
+    if (gap === 0) {
+      streakDays = Math.max(1, streakDays);
+    } else if (gap === 1) {
+      streakDays += 1;
+    } else {
+      streakDays = 1;
+    }
   }
 
   const next = {
@@ -164,21 +190,43 @@ export function markDailyCompleted() {
 }
 
 export function getSettings() {
-  return readStorage(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+  const raw = readStorage(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+  const safe = raw && typeof raw === 'object' ? raw : {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...safe,
+    theme: safe.theme === 'dark' ? 'dark' : 'light'
+  };
 }
 
 export function saveSettings(partial) {
   const current = getSettings();
-  const next = { ...current, ...partial };
+  const next = {
+    ...current,
+    ...partial,
+    theme: (partial && partial.theme !== undefined ? partial.theme : current.theme) === 'dark' ? 'dark' : 'light'
+  };
   writeStorage(STORAGE_KEYS.SETTINGS, next);
   applySettingsToDocument(next);
   return next;
 }
 
+export function toggleTheme() {
+  const current = getSettings();
+  const nextTheme = current.theme === 'dark' ? 'light' : 'dark';
+  return saveSettings({ theme: nextTheme });
+}
+
 export function applySettingsToDocument(settings = getSettings()) {
   const root = document.documentElement;
+  const isDark = settings.theme === 'dark';
+  root.setAttribute('data-theme', isDark ? 'dark' : 'light');
   root.setAttribute('data-reduced-motion', settings.reducedMotion ? 'true' : 'false');
   root.setAttribute('data-contrast', settings.highContrastBoards ? 'high' : 'standard');
+  const metaTheme = document.querySelector?.('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', isDark ? '#0C1018' : '#F4F7FB');
+  }
 }
 
 export function resetAllLocalProgress() {

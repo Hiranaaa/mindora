@@ -21,7 +21,7 @@ export function renderDailyChallengePage() {
       <div class="bento-card" style="display:flex;flex-direction:column;gap:20px;">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
           <span class="badge badge--purple">Today’s Daily Challenge</span>
-          <span class="badge ${daily.completedToday ? 'badge--teal' : 'badge--yellow'} tabular-nums">
+          <span class="badge ${daily.completedToday ? 'badge--success' : 'badge--yellow'} tabular-nums">
             ${daily.completedToday ? 'Completed Today' : `+${DAILY_CHALLENGE_DATA.bonusXp} Bonus XP`}
           </span>
         </div>
@@ -35,11 +35,11 @@ export function renderDailyChallengePage() {
 
         <div class="grid-cards-2">
           <div class="surface-card" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
-            <div style="border-radius:12px;overflow:hidden;border:1px solid var(--border-crisp);">
-              ${getGameArtSvg(primary.id)}
+            <div style="border-radius:12px;overflow:clip;border:1.5px solid var(--border-crisp);aspect-ratio:16/9;">
+              ${getGameArtSvg(primary.id, { eager: true })}
             </div>
             <div>
-              <span class="eyebrow">Track 01 • Speed Arithmetic</span>
+              <span class="eyebrow">Track 01 &middot; Speed Arithmetic</span>
               <h2 class="card-h3" style="margin-top:4px;">${escapeHtml(primary.title)} (Daily Sprint)</h2>
               <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">60-second rapid-fire arithmetic challenge.</p>
             </div>
@@ -50,13 +50,13 @@ export function renderDailyChallengePage() {
           </div>
 
           <div class="surface-card" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
-            <div style="border-radius:12px;overflow:hidden;border:1px solid var(--border-crisp);">
-              ${getGameArtSvg(secondary.id)}
+            <div style="border-radius:12px;overflow:clip;border:1.5px solid var(--border-crisp);aspect-ratio:16/9;">
+              ${getGameArtSvg(secondary.id, { eager: true })}
             </div>
             <div>
-              <span class="eyebrow">Track 02 • Pure Deduction</span>
+              <span class="eyebrow">Track 02 &middot; Pure Deduction</span>
               <h2 class="card-h3" style="margin-top:4px;">${escapeHtml(secondary.title)} (Daily Grid)</h2>
-              <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">Classic 9x9 deduction with pencil notes.</p>
+              <p style="font-size:0.875rem;color:var(--ink-secondary);margin-top:4px;">Unique-solution 9×9 deduction with pencil notes.</p>
             </div>
             <a href="#/play/sudoku?daily=1" class="btn btn--secondary">
               ${iconSvg('play', 16)}
@@ -74,18 +74,18 @@ export function renderDailyChallengePage() {
 export function renderAboutPage() {
   return {
     html: `
-      <section aria-labelledby="about-heading" style="max-width:800px;">
+      <section aria-labelledby="about-heading" style="max-width:820px;margin-inline:auto;">
         <span class="eyebrow">About MINDORA</span>
-        <h1 id="about-heading" class="section-h2" style="margin-top:6px;">Play Smart. Think Fast. Connect Together.</h1>
+        <h1 id="about-heading" class="section-h2" style="margin-top:6px;">21 Instant Board, Puzzle &amp; Brain Games in Your Browser.</h1>
         <div class="bento-card" style="margin-top:24px;display:flex;flex-direction:column;gap:16px;">
           <p class="prose-limit">
-            MINDORA is a fast, clutter-free browser arcade and cognitive training space built around crisp board-game clarity, zero ads, and instant play without sign-up walls.
+            MINDORA is a fast, modern browser game arcade built for crisp readability, tactile satisfaction, zero ads, and instant one-tap play — available in both bright Playground Pop and dark Midnight Console themes.
           </p>
           <p class="prose-limit" style="color:var(--ink-secondary);">
-            Instead of forcing visitors to register an email or download an app, MINDORA lets you jump straight into 21 classic board, card, logic, and brain-training games while keeping your stats private on your own device.
+            Instead of account walls or downloads, MINDORA welcomes you straight to the table with 21 classic board, card, logic, and brain-training games while storing your profile, streaks, and match log privately on your device.
           </p>
           <p class="prose-limit" style="color:var(--ink-secondary);">
-            Right now, multiplayer tables and league rankings run locally against smart AI challengers so you can play anytime without matchmaking waits, with online cross-device rooms planned for a future release.
+            Open-board 1v1 classics (Chess, Checkers, Connect Four, Tic Tac Toe, and Memory Battle) support both smart AI bots and Local 2P Pass-and-Play on the same device, while 4-seat Arena tables run locally against responsive bots with zero matchmaking wait.
           </p>
           <div>
             <a href="#/games" class="btn btn--primary">Explore All 21 Games</a>
@@ -100,28 +100,28 @@ export function renderHelpPage() {
   const faqs = [
     {
       q: 'Do I need an account or password to play on MINDORA?',
-      a: 'No. MINDORA creates an automatic Guest profile (e.g. Player-4821) when you visit. You can rename yourself and switch geometric SVG avatars anytime from the Profile page.'
+      a: 'No. MINDORA sets up a private local Play Pass (e.g. Player-4821) automatically when you arrive. You can change your display name and pick from 12 illustrated 3D mascot avatars anytime on the Profile page.'
     },
     {
       q: 'Where are my XP, streaks, and match history stored?',
-      a: 'Everything is stored locally inside your browser using localStorage. Clearing browser site data or opening MINDORA on another device starts a separate local profile.'
+      a: 'Everything stays privately inside your browser’s localStorage. Clearing site data or opening MINDORA on another device starts a fresh local profile.'
     },
     {
-      q: 'Are multiplayer rooms connected across separate devices right now?',
-      a: 'Not yet. Currently all multiplayer tables (UNO 2v2, Quiz Battle, Chess, Ludo) run locally against smart AI opponents so you can practice anytime without waiting. Online cross-device play with friends is planned for a future update.'
+      q: 'How do Arena Tables and Local 2P Pass-and-Play work?',
+      a: 'Five open-board 1v1 classics (Chess, Checkers, Connect Four, Tic Tac Toe, and Memory Battle) let you switch between vs AI and Local 2P Pass-and-Play on the same screen. Multi-seat Arena tables (UNO, UNO 2v2, Ludo, Quiz Battle, and Typing Race) run locally against smart AI challengers with customizable timers and pace.'
     },
     {
-      q: 'Are the IQ & Logic tests medically or clinically validated?',
-      a: 'No. Brain Training and IQ/Logic modules are designed strictly for cognitive practice, pattern fluency, and entertainment.'
+      q: 'Are the IQ & Logic drills medically or clinically validated?',
+      a: 'No. Brain Training and IQ/Logic modules are designed strictly for enjoyable daily practice, pattern fluency, and recreation.'
     }
   ];
 
   return {
     html: `
-      <section aria-labelledby="help-heading" style="max-width:800px;">
+      <section aria-labelledby="help-heading" style="max-width:820px;margin-inline:auto;">
         <span class="eyebrow">Support</span>
         <h1 id="help-heading" class="section-h2" style="margin-top:6px;">Help Center</h1>
-        <p class="section-subtitle" style="margin-top:6px;margin-bottom:24px;">Answers about Guest mode, local persistence, room codes, and gameplay.</p>
+        <p class="section-subtitle" style="margin-top:6px;margin-bottom:24px;">Clear answers about guest play, local storage, Pass-and-Play, and Arena tables.</p>
         <div style="display:flex;flex-direction:column;gap:12px;">
           ${faqs.map((item, idx) => `
             <details class="faq-item" ${idx === 0 ? 'open' : ''}>
@@ -138,15 +138,15 @@ export function renderHelpPage() {
 export function renderPrivacyPage() {
   return {
     html: `
-      <section aria-labelledby="privacy-heading" style="max-width:800px;">
-        <span class="eyebrow">Legal &amp; Transparency</span>
+      <section aria-labelledby="privacy-heading" style="max-width:820px;margin-inline:auto;">
+        <span class="eyebrow">Privacy &amp; Transparency</span>
         <h1 id="privacy-heading" class="section-h2" style="margin-top:6px;">Privacy Policy</h1>
         <div class="bento-card" style="margin-top:24px;display:flex;flex-direction:column;gap:14px;">
           <p class="prose-limit">
-            MINDORA collects zero passwords, zero email addresses, and zero personal identity documents.
+            MINDORA collects zero passwords, zero email addresses, zero analytics trackers, and zero personal documents.
           </p>
           <p class="prose-limit" style="color:var(--ink-secondary);">
-            Your chosen Guest display name, avatar selection, gameplay settings, XP, and match history remain inside your browser's local storage. You may wipe all locally stored data at any time via Settings -> Reset Data.
+            Your chosen display name, mascot avatar, gameplay settings, XP, calendar streaks, and match history remain inside your browser's local storage. You can reset all locally stored data at any time from Settings.
           </p>
         </div>
       </section>
@@ -157,15 +157,15 @@ export function renderPrivacyPage() {
 export function renderTermsPage() {
   return {
     html: `
-      <section aria-labelledby="terms-heading" style="max-width:800px;">
-        <span class="eyebrow">Legal</span>
+      <section aria-labelledby="terms-heading" style="max-width:820px;margin-inline:auto;">
+        <span class="eyebrow">Platform Guidelines</span>
         <h1 id="terms-heading" class="section-h2" style="margin-top:6px;">Terms of Use</h1>
         <div class="bento-card" style="margin-top:24px;display:flex;flex-direction:column;gap:14px;">
           <p class="prose-limit">
-            MINDORA games and brain training drills are provided for recreation, skill practice, and friendly competition.
+            MINDORA games and brain-training drills are offered free for recreation, daily skill practice, and friendly play.
           </p>
           <p class="prose-limit" style="color:var(--ink-secondary);">
-            Scores and cognitive indicators do not constitute medical, psychological, or educational certification.
+            Scores, streaks, and domain readiness indicators are for personal enjoyment and do not constitute medical, psychological, or educational certification.
           </p>
         </div>
       </section>
@@ -178,14 +178,14 @@ export function renderNotFoundPage() {
     html: `
       <section class="empty-state" aria-labelledby="notfound-heading">
         ${getEmptyStateSvg()}
-        <span class="eyebrow">404 • Missing Tile</span>
+        <span class="eyebrow">404 &middot; Empty Table</span>
         <h1 id="notfound-heading" class="section-h2">Page Not Found</h1>
         <p class="empty-state__desc">
-          The route you requested is not on the board. Return to Home or browse all 21 games in the library.
+          That seat isn’t on the board. Head back to Home or explore all 21 games in the library.
         </p>
         <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
           <a href="#/" class="btn btn--primary">Back to Home</a>
-          <a href="#/games" class="btn btn--secondary">Explore Games</a>
+          <a href="#/games" class="btn btn--secondary">Browse All 21 Games</a>
         </div>
       </section>
     `

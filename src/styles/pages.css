@@ -1,67 +1,119 @@
 /* ==========================================================================
-   MINDORA HIGH-FIDELITY CORE PAGES STYLES
+   MINDORA v2 CORE PAGES — PLAYGROUND POP & MIDNIGHT CONSOLE
    ========================================================================== */
 
-/* 1. HOME HERO (Asymmetric 2-Col Editorial Split) */
+/* 1. GAME-FIRST HOME TOP STRIP (Vibrant Hero Banner + 30-Sec Daily Warmup) */
+.home-top-strip,
 .hero-grid {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  align-items: center;
-  gap: var(--space-12);
+  grid-template-columns: 1.52fr 0.82fr;
+  align-items: stretch;
+  gap: var(--space-4);
 }
 
-.hero-copy {
+.home-hero-banner {
+  background: var(--hero-banner-bg);
+  border: 1.5px solid var(--hero-banner-border);
+  color: var(--hero-banner-ink);
+  border-radius: var(--radius-xl);
+  padding: 24px 26px;
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  align-items: center;
+  gap: 20px;
+  box-shadow: var(--hero-banner-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.home-hero-banner::after {
+  content: '';
+  position: absolute;
+  right: -40px;
+  top: -60px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.14), transparent 70%);
+  pointer-events: none;
+}
+
+.home-hero-banner__copy {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-5);
+  gap: 10px;
+}
+
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background-color: var(--hero-kicker-bg);
+  border: 1px solid var(--hero-kicker-border);
+  color: var(--hero-kicker-ink);
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.home-hero-banner h1 {
+  color: var(--hero-banner-ink);
+  font-size: clamp(1.72rem, 2.7vw, 2.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
 }
 
 .hero-copy__lead {
-  font-size: 1.1rem;
-  color: var(--ink-secondary);
-  max-width: 52ch;
+  font-size: 0.91rem;
+  color: var(--hero-banner-muted);
+  max-width: 44ch;
+  line-height: 1.48;
 }
 
 .hero-copy__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding-top: var(--space-2);
+  gap: 10px;
+  padding-top: 6px;
 }
 
-.hero-trust-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
-  padding-top: var(--space-2);
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--ink-secondary);
+.home-hero-diorama {
+  position: relative;
+  z-index: 1;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 14px 28px rgba(10, 18, 42, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  aspect-ratio: 360 / 214;
+  background-color: #172554;
 }
 
-.hero-trust-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.home-hero-diorama img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
-.hero-trust-item svg {
-  color: var(--accent-teal-text);
-  flex-shrink: 0;
-}
-
+/* Compact Interactive 30-Sec Warmup Card */
 .hero-showcase {
   background-color: var(--bg-surface);
   border: 1.5px solid var(--border-crisp);
   border-radius: var(--radius-xl);
-  padding: var(--space-6);
+  padding: 18px 20px;
   box-shadow: var(--shadow-crisp);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .hero-showcase__top {
@@ -73,49 +125,109 @@
 
 .mini-sudoku-preview {
   display: grid;
-  grid-template-columns: repeat(3, 48px);
+  grid-template-columns: repeat(3, 46px);
   gap: 6px;
   justify-content: center;
-  padding: var(--space-4);
-  background-color: var(--bg-canvas);
+  padding: 10px;
+  background-color: var(--bg-subtle);
   border: 1.5px solid var(--border-crisp);
-  border-radius: var(--radius-lg);
+  border-radius: 14px;
 }
 
 .mini-sudoku-cell {
-  height: 48px;
+  height: 42px;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: var(--bg-surface);
   border: 1.5px solid var(--border-crisp);
-  border-radius: var(--radius-md);
+  box-shadow: 0 2px 0 var(--border-crisp);
+  border-radius: 9px;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.125rem;
+  font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
   color: var(--ink-primary);
 }
 
 .mini-sudoku-cell--target {
-  border-color: var(--accent-purple);
-  background-color: var(--accent-purple-soft);
-  color: var(--accent-purple);
+  border-color: var(--brand-primary);
+  background-color: var(--brand-primary-soft);
+  color: var(--brand-primary);
+  box-shadow: none;
 }
 
 .mini-sudoku-cell--solved {
-  border-color: var(--accent-teal);
-  background-color: var(--accent-teal-soft);
-  color: var(--accent-teal-text);
+  border-color: var(--status-success);
+  background-color: var(--status-success-soft);
+  color: var(--status-success);
+  box-shadow: none;
+  animation: mindora-pop 280ms var(--ease-tactile) both;
 }
 
 .mini-options-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
+  gap: 6px;
 }
 
-/* 2. BENTO GRID (Asymmetric 12-Col Rhythm) */
+.mini-options-row .btn {
+  min-height: 36px;
+  padding: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+/* Home Instant Category Strip */
+.home-cat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--space-5);
+}
+
+.quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-crisp);
+  font-family: var(--font-display);
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color var(--duration-fast) var(--ease-tactile),
+              border-color var(--duration-fast) var(--ease-tactile),
+              color var(--duration-fast) var(--ease-tactile),
+              transform var(--duration-fast) var(--ease-tactile);
+}
+
+.quick-chip:hover {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-hover);
+  color: var(--ink-primary);
+  transform: translateY(-1px);
+}
+
+.quick-chip.is-active {
+  background-color: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--bg-surface);
+}
+
+[data-theme="dark"] .quick-chip.is-active {
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+
+/* 2. BENTO & CLUB MEMBERSHIP CARD */
 .bento-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -134,7 +246,7 @@
 .bento-spotlight__art {
   border-radius: var(--radius-lg);
   border: 1.5px solid var(--border-crisp);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .bento-streak {
@@ -152,6 +264,46 @@
   gap: var(--space-4);
 }
 
+/* Warm Club Membership Progress Card on Home */
+.club-card {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: var(--space-6);
+  align-items: center;
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-crisp);
+  border-top: 4px solid var(--brand-primary);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-crisp);
+  padding: var(--space-6);
+}
+
+.club-card__left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.club-card__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.club-card__right {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-left: var(--space-6);
+  border-left: 1.5px solid var(--bg-subtle);
+}
+
+.club-card__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
 .streak-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -162,14 +314,18 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: var(--space-2) var(--space-1);
   border-radius: var(--radius-md);
   background-color: var(--bg-canvas);
   border: 1.5px solid var(--border-crisp);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--ink-secondary);
+}
+
+.streak-day.is-today {
+  border-color: var(--brand-primary);
 }
 
 .streak-day__dot {
@@ -184,14 +340,14 @@
 }
 
 .streak-day.is-done {
-  background-color: var(--accent-yellow-soft);
-  border-color: var(--accent-yellow);
+  background-color: var(--accent-gold-soft);
+  border-color: var(--accent-gold);
   color: var(--ink-primary);
 }
 
 .streak-day.is-done .streak-day__dot {
-  background-color: var(--accent-yellow);
-  border-color: var(--accent-yellow-lip);
+  background-color: var(--accent-gold);
+  border-color: var(--accent-gold-lip);
   color: var(--ink-primary);
 }
 
@@ -205,11 +361,11 @@
   flex: 1 1 auto;
 }
 
-/* Curated Rows */
+/* Curated Shelves */
 .curated-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
 .curated-row--3 {
@@ -246,13 +402,15 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: 10px 12px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-crisp);
+  border-radius: 12px;
 }
 
 .snapshot-stat__label {
   font-size: 0.75rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--ink-secondary);
 }
 
@@ -277,7 +435,7 @@
 
 .library-toolbar__top {
   display: grid;
-  grid-template-columns: 1fr 180px 180px;
+  grid-template-columns: 1fr 165px 165px auto;
   gap: var(--space-3);
   align-items: center;
 }
@@ -301,7 +459,7 @@
   gap: var(--space-2);
 }
 
-/* 5. MULTIPLAYER HUB, CREATE, JOIN, LOBBY, RESULTS */
+/* 5. TABLETOP ARENA (CREATE, JOIN, LOBBY, RESULTS) */
 .multi-pillars {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -333,9 +491,15 @@
 
 .create-room-grid {
   display: grid;
-  grid-template-columns: 1.25fr 0.75fr;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
   gap: var(--space-6);
   align-items: start;
+}
+
+.create-room-grid > *,
+.lobby-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .selectable-game-grid {
@@ -348,6 +512,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
   padding: var(--space-3);
   background-color: var(--bg-surface);
   border: 1.5px solid var(--border-crisp);
@@ -357,19 +523,26 @@
               background-color var(--duration-fast) var(--ease-tactile);
 }
 
+.selectable-game-option img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .selectable-game-option:hover {
   border-color: var(--border-hover);
   background-color: var(--bg-canvas);
 }
 
 .selectable-game-option.is-selected {
-  border-color: var(--brand-navy);
-  background-color: var(--brand-navy-soft);
+  border-color: var(--brand-primary);
+  background-color: var(--brand-primary-soft);
 }
 
 .lobby-grid {
   display: grid;
-  grid-template-columns: 1.3fr 0.7fr;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
   gap: var(--space-6);
   align-items: start;
 }
@@ -401,17 +574,32 @@
 }
 
 .podium-card--first {
-  border-color: var(--brand-navy);
-  border-top: 5px solid var(--brand-navy);
+  border-color: var(--accent-gold);
+  border-top: 5px solid var(--accent-gold);
   padding-block: var(--space-6);
+  transform: translateY(-8px);
+  box-shadow: 0 10px 24px rgba(245, 166, 35, 0.16);
 }
 
 .podium-card--second {
-  border-top: 4px solid var(--accent-teal);
+  border-top: 4px solid #94A3B8;
 }
 
 .podium-card--third {
-  border-top: 4px solid var(--accent-yellow);
+  border-top: 4px solid #EA580C;
+}
+
+.leaderboard-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-crisp);
 }
 
 .leaderboard-list {
@@ -432,8 +620,8 @@
 }
 
 .leaderboard-row--guest {
-  border-color: var(--brand-navy);
-  background-color: var(--brand-navy-soft);
+  border-color: var(--brand-primary);
+  background-color: var(--brand-primary-soft);
   margin-bottom: var(--space-4);
 }
 
@@ -461,24 +649,38 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 8px 10px;
+  border-radius: 16px;
   border: 1.5px solid var(--border-crisp);
   background-color: var(--bg-surface);
   min-height: 44px;
   transition: border-color var(--duration-fast) var(--ease-tactile),
-              background-color var(--duration-fast) var(--ease-tactile);
+              background-color var(--duration-fast) var(--ease-tactile),
+              transform var(--duration-fast) var(--ease-tactile);
+}
+
+.avatar-option .avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
 }
 
 .avatar-option:hover {
   border-color: var(--border-hover);
   background-color: var(--bg-subtle);
+  transform: translateY(-2px);
 }
 
 .avatar-option.is-selected {
-  border-color: var(--brand-navy);
-  background-color: var(--brand-navy-soft);
+  border-color: var(--brand-primary);
+  background-color: var(--brand-primary-soft);
+  box-shadow: 0 0 0 2px var(--brand-primary);
+}
+
+.field-error:empty {
+  display: none;
 }
 
 .stats-strip-4 {
@@ -509,8 +711,8 @@
 .settings-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  max-width: 760px;
+  gap: var(--space-3);
+  max-width: 100%;
 }
 
 .setting-row {
@@ -537,7 +739,7 @@
 }
 
 .switch-btn[aria-checked="true"] {
-  background-color: var(--brand-navy);
+  background-color: var(--brand-primary);
 }
 
 .switch-btn__thumb {
@@ -545,6 +747,7 @@
   height: 24px;
   border-radius: 50%;
   background-color: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   transition: transform var(--duration-fast) var(--ease-tactile);
 }
 
@@ -556,7 +759,7 @@
   background-color: var(--bg-surface);
   border: 1.5px solid var(--border-crisp);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .faq-item summary {
@@ -578,13 +781,22 @@
 
 /* RESPONSIVE PAGE ADJUSTMENTS */
 @media (max-width: 1023px) {
+  .home-top-strip,
   .hero-grid,
+  .club-card,
   .brain-hero-split,
   .create-room-grid,
   .lobby-grid,
   .profile-split {
-    grid-template-columns: 1fr;
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .club-card__right {
+    padding-left: 0;
+    padding-top: var(--space-5);
+    border-left: 0;
+    border-top: 1.5px solid var(--bg-subtle);
   }
 
   .bento-spotlight,
@@ -605,7 +817,7 @@
   }
 
   .library-toolbar__top {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .library-toolbar__top .search-box {
@@ -622,44 +834,41 @@
 }
 
 @media (max-width: 767px) {
+  .home-hero-banner {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+    gap: 16px;
+  }
+
   .hero-copy__actions {
     width: 100%;
   }
 
   .hero-copy__actions .btn {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
   }
 
   .multi-pillars,
   .domain-bars-grid,
   .selectable-game-grid,
   .podium-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .podium-card--first {
     order: -1;
+    transform: none;
   }
 
   .curated-row,
   .curated-row--3 {
     display: grid;
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    grid-auto-columns: 76%;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: var(--space-2);
-    gap: var(--space-3);
-  }
-
-  .curated-row > *,
-  .curated-row--3 > * {
-    scroll-snap-align: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 
   .library-toolbar__top {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .library-toolbar__top .search-box {
@@ -680,5 +889,9 @@
 
   .quick-join-form {
     flex-direction: column;
+  }
+
+  .club-card__metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

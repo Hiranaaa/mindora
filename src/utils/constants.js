@@ -20,18 +20,18 @@ export const CATEGORY_LABELS = {
 };
 
 export const AVATARS = [
-  { id: 'avatar-01', name: 'Hex Prism' },
-  { id: 'avatar-02', name: 'Compass Star' },
-  { id: 'avatar-03', name: 'Chess Crown' },
-  { id: 'avatar-04', name: 'Orbital Ring' },
-  { id: 'avatar-05', name: 'Bauhaus Arch' },
-  { id: 'avatar-06', name: 'Tangram Kite' },
-  { id: 'avatar-07', name: 'Crystal Octagon' },
-  { id: 'avatar-08', name: 'Split Disc' },
-  { id: 'avatar-09', name: 'Domino Twin' },
-  { id: 'avatar-10', name: 'Logic Cube' },
-  { id: 'avatar-11', name: 'Focus Target' },
-  { id: 'avatar-12', name: 'Wave Grid' }
+  { id: 'avatar-01', name: 'Fox Tactician' },
+  { id: 'avatar-02', name: 'Owl Scholar' },
+  { id: 'avatar-03', name: 'Ginger Cat' },
+  { id: 'avatar-04', name: 'Shiba Sprinter' },
+  { id: 'avatar-05', name: 'Bear Keeper' },
+  { id: 'avatar-06', name: 'Rabbit Solver' },
+  { id: 'avatar-07', name: 'Penguin Ace' },
+  { id: 'avatar-08', name: 'Red Panda' },
+  { id: 'avatar-09', name: 'Zen Frog' },
+  { id: 'avatar-10', name: 'Otter Builder' },
+  { id: 'avatar-11', name: 'Stag Scout' },
+  { id: 'avatar-12', name: 'Chill Capybara' }
 ];
 
 export const GAMES_CATALOG = [
@@ -41,16 +41,16 @@ export const GAMES_CATALOG = [
     category: 'board',
     difficulty: 'Hard',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: 'Solo / 2P',
+    modeBadge: 'vs AI · 2P',
     featured: true,
     popular: true,
     brainPick: false,
     multiPick: false,
-    description: 'Tactical 8x8 duel with move history, dual timers, and clean visual focus.',
+    description: 'Tactical 8×8 wooden board duel with castling, move log, dual clocks, and pawn promotion.',
     rules: [
-      'Select any piece of your color to reveal valid legal target squares.',
+      'Select any piece of your color to reveal valid legal target squares, including Castling.',
       'Protect your King from checkmate while coordinating forks, pins, and promotions.',
-      'Use Undo against Bot or Offer Draw / Resign cleanly from the control panel.'
+      'Switch anytime between vs AI and Local 2P Pass-and-Play on the same device.'
     ],
     xpBase: 75,
     route: '#/play/chess'
@@ -61,12 +61,12 @@ export const GAMES_CATALOG = [
     category: 'board',
     difficulty: 'Easy',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: '2-4P',
+    modeBadge: '4P · vs AI',
     featured: false,
     popular: true,
     brainPick: false,
     multiPick: true,
-    description: 'Race all four geometric tokens around the track and into home goal.',
+    description: 'Race all four tokens around the tabletop track and into the center home goal.',
     rules: [
       'Roll a 6 to deploy a token from your corner yard onto the main track.',
       'Land on rival squares outside star safe zones to send opponent tokens back.',
@@ -81,16 +81,16 @@ export const GAMES_CATALOG = [
     category: 'board',
     difficulty: 'Easy',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: 'Solo / 2P',
+    modeBadge: 'vs AI · 2P',
     featured: false,
     popular: false,
     brainPick: false,
     multiPick: false,
-    description: 'Diagonal capture duels where reaching the far rank crowns a King.',
+    description: 'Diagonal capture duels with chain jumps, King promotions, and Local 2P Pass-and-Play.',
     rules: [
       'Move pieces diagonally forward onto dark squares; jump over adjacent rivals to capture.',
-      'Reach the opponent back rank to promote a piece into a bidirectional King.',
-      'Capture all opposing discs or block every legal move to claim victory.'
+      'Chain multi-jumps automatically when another capture is immediately available.',
+      'Reach the far rank to crown a bidirectional King; capture or block all rivals to win.'
     ],
     xpBase: 50,
     route: '#/play/checkers'
@@ -101,14 +101,14 @@ export const GAMES_CATALOG = [
     category: 'board',
     difficulty: 'Easy',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: 'Solo / 2P',
+    modeBadge: 'vs AI · 2P',
     featured: false,
     popular: false,
     brainPick: false,
     multiPick: false,
-    description: 'Drop discs into a 7x6 grid and align four horizontally, vertically, or diagonally.',
+    description: 'Drop discs into a 7×6 rack and align four horizontally, vertically, or diagonally.',
     rules: [
-      'Take turns dropping one disc into any non-full column.',
+      'Take turns dropping one disc into any non-full column against AI or a friend beside you.',
       'Build simultaneous threats while blocking your opponent from completing four in a line.',
       'First player to align four discs wins the round.'
     ],
@@ -121,12 +121,12 @@ export const GAMES_CATALOG = [
     category: 'board',
     difficulty: 'Easy',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: 'Quick 2P',
+    modeBadge: 'vs AI · 2P',
     featured: false,
     popular: false,
     brainPick: false,
     multiPick: false,
-    description: 'Crisp 3x3 rapid strategy duel for instant warm-ups.',
+    description: 'Crisp 3×3 rapid strategy warm-up playable solo vs AI or Local 2P.',
     rules: [
       'Place X or O in empty grid cells on alternating turns.',
       'Align three matching marks across any row, column, or diagonal.'
@@ -140,12 +140,12 @@ export const GAMES_CATALOG = [
     category: 'card',
     difficulty: 'Easy',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: '1v3 FFA',
+    modeBadge: '1v3 · vs AI',
     featured: false,
     popular: false,
     brainPick: false,
     multiPick: false,
-    description: 'Match colors or symbols, stack action cards, and call UNO on your last card.',
+    description: 'Match colors or symbols around the felt table, stack action cards, and call UNO.',
     rules: [
       'Play a card matching the active color, number, or symbol on the discard pile.',
       'Use Skip, Reverse, Draw +2, and Wild +4 to disrupt opponents.',
@@ -160,12 +160,12 @@ export const GAMES_CATALOG = [
     category: 'card',
     difficulty: 'Medium',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: '2v2 Team',
+    modeBadge: '2v2 · vs AI',
     featured: true,
     popular: true,
     brainPick: false,
     multiPick: true,
-    description: 'Partner up across the table—if either teammate empties their hand, Team wins.',
+    description: 'Partner up across the felt table — if either teammate empties their hand, Team A wins.',
     rules: [
       'Seats alternate Team A (you + opposite ally) and Team B (left + right rivals).',
       'Pass turn momentum to your partner using Reverse and strategic color locks.',
@@ -379,7 +379,7 @@ export const GAMES_CATALOG = [
     multiPick: false,
     description: 'Measure millisecond visual reflex across 5 precision trials.',
     rules: [
-      'Wait calmly while the panel holds steady navy, then tap the instant it turns teal.',
+      'Wait calmly while the pad holds dark espresso, then tap the instant it flashes Gold.',
       'You have 3 chances if you tap early — 3 false starts end the run.'
     ],
     xpBase: 40,
@@ -391,14 +391,14 @@ export const GAMES_CATALOG = [
     category: 'multi',
     difficulty: 'Medium',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: '4P Arena',
+    modeBadge: '4P · vs AI',
     featured: true,
     popular: true,
     brainPick: false,
     multiPick: true,
     description: '10-round timed trivia arena with live standings and speed answer bonuses.',
     rules: [
-      'Answer each question within 12 seconds using keys 1-4 or buttons A-D.',
+      'Answer each question within the round timer using keys 1–4 or buttons A–D.',
       'Faster correct answers award higher speed bonus points.',
       'Outscore rival seats on the live scoreboard to take #1.'
     ],
@@ -411,15 +411,15 @@ export const GAMES_CATALOG = [
     category: 'multi',
     difficulty: 'Medium',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: '2P Duel',
+    modeBadge: 'vs AI · 2P',
     featured: false,
     popular: false,
     brainPick: false,
     multiPick: true,
     description: 'Head-to-head pair matching duel where each match grants an extra turn.',
     rules: [
-      'Take alternating turns flipping pairs on a shared 4x4 geometric grid.',
-      'Finding a matching pair scores a point and keeps the turn.'
+      'Take alternating turns flipping pairs on a shared 4×4 tabletop grid.',
+      'Play solo vs AI or switch to Local 2P Pass-and-Play on one device.'
     ],
     xpBase: 65,
     route: '#/play/memory-battle'
@@ -430,15 +430,15 @@ export const GAMES_CATALOG = [
     category: 'multi',
     difficulty: 'Medium',
     modes: ['Solo', 'Multiplayer'],
-    modeBadge: 'WPM Race',
+    modeBadge: '3P · vs AI',
     featured: false,
     popular: false,
     brainPick: false,
     multiPick: true,
-    description: 'Sprint through sharp editorial passages and track live WPM against rivals.',
+    description: 'Sprint through crisp editorial passages and track live WPM against AI rivals.',
     rules: [
-      'Type the target prompt accurately to propel your progress bar forward.',
-      'Mistyped characters pause advance until corrected.'
+      'Type the target passage accurately to propel your progress bar forward.',
+      'Customize sentences or random words and short/medium/long lengths.'
     ],
     xpBase: 65,
     route: '#/play/typing-race'

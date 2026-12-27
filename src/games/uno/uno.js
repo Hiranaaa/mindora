@@ -38,8 +38,12 @@ function cardShortLabel(value) {
   return value;
 }
 
-export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}) {
+const UNO_PACE_MS = { relaxed: 960, standard: 650, snappy: 380 };
+
+export function mountUnoGame(container, { game, teamMode = true, roomConfig = null, shellControl = null, onFinish } = {}) {
   const profile = ensureGuestProfile();
+  const botDelay = UNO_PACE_MS[roomConfig?.aiPace] || UNO_PACE_MS.standard;
+  const lobbyBots = (roomConfig?.players || []).filter((p) => p.isBot);
   let state = null;
   let botTimeout = null;
   let teamScore = { A: 0, B: 0 };
@@ -70,12 +74,27 @@ export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}
 
   const initRound = () => {
     clearTimers();
+    shellControl?.markFinished?.(false);
     const deck = buildDeck();
+    let b1;
+    let b2;
+    let b3;
+    if (teamMode && lobbyBots.length > 0) {
+      const allyFromLobby = lobbyBots.find((b) => b.team === 'A') || lobbyBots[0];
+      const others = lobbyBots.filter((b) => b !== allyFromLobby);
+      b2 = allyFromLobby || { id: 'bot-2', username: 'Sora-309', avatarId: 'avatar-04' };
+      b1 = others[0] || { id: 'bot-1', username: 'Kai-714', avatarId: 'avatar-07' };
+      b3 = others[1] || { id: 'bot-3', username: 'Leo-220', avatarId: 'avatar-12' };
+    } else {
+      b1 = lobbyBots[0] || { id: 'bot-1', username: 'Kai-714', avatarId: 'avatar-07' };
+      b2 = lobbyBots[1] || { id: 'bot-2', username: 'Sora-309', avatarId: 'avatar-04' };
+      b3 = lobbyBots[2] || { id: 'bot-3', username: 'Leo-220', avatarId: 'avatar-12' };
+    }
     const seats = [
       { id: profile.id, name: profile.username, avatarId: profile.avatarId, team: teamMode ? 'A' : null, isHuman: true, hand: [], unoCalled: false },
-      { id: 'bot-1', name: 'Kai-714', avatarId: 'avatar-07', team: teamMode ? 'B' : null, isHuman: false, hand: [], unoCalled: false },
-      { id: 'bot-2', name: teamMode ? 'Sora-309 (Ally)' : 'Sora-309', avatarId: 'avatar-04', team: teamMode ? 'A' : null, isHuman: false, hand: [], unoCalled: false },
-      { id: 'bot-3', name: 'Leo-220', avatarId: 'avatar-12', team: teamMode ? 'B' : null, isHuman: false, hand: [], unoCalled: false }
+      { id: b1.id, name: b1.username, avatarId: b1.avatarId, team: teamMode ? 'B' : null, isHuman: false, hand: [], unoCalled: false },
+      { id: b2.id, name: teamMode ? `${b2.username} (Ally)` : b2.username, avatarId: b2.avatarId, team: teamMode ? 'A' : null, isHuman: false, hand: [], unoCalled: false },
+      { id: b3.id, name: b3.username, avatarId: b3.avatarId, team: teamMode ? 'B' : null, isHuman: false, hand: [], unoCalled: false }
     ];
 
     for (let i = 0; i < 7; i += 1) {
@@ -116,6 +135,7 @@ export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}
   const finishRound = (winningSeat) => {
     clearTimers();
     state.winnerSeat = winningSeat;
+    shellControl?.markFinished?.(true);
     const playerWon = teamMode
       ? winningSeat.team === 'A'
       : winningSeat.isHuman;
@@ -141,6 +161,7 @@ export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}
       durationSec
     });
 
+    const allyBaseName = state.seats[2].name.replace(/ \(Ally\)$/, '');
     const matchRecord = saveMatchResultRecord({
       gameId: game.id,
       gameTitle: game.title,
@@ -153,8 +174,8 @@ export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}
       xpEarned,
       standings: teamMode
         ? [
-            { rank: winningSeat.team === 'A' ? 1 : 2, name: `${profile.username} & Sora-309 (Team A)`, score: `${teamScore.A} wins`, isUser: true },
-            { rank: winningSeat.team === 'B' ? 1 : 2, name: 'Kai-714 & Leo-220 (Team B)', score: `${teamScore.B} wins`, isUser: false }
+            { rank: winningSeat.team === 'A' ? 1 : 2, name: `${profile.username} & ${allyBaseName} (Team A)`, score: `${teamScore.A} wins`, isUser: true },
+            { rank: winningSeat.team === 'B' ? 1 : 2, name: `${state.seats[1].name} & ${state.seats[3].name} (Team B)`, score: `${teamScore.B} wins`, isUser: false }
           ]
         : state.seats
             .slice()
@@ -230,7 +251,7 @@ export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}
         <p style="color:var(--ink-secondary);">Pick the color opponents must match next:</p>
         <div class="grid-cards-2" style="gap:12px;">
           ${COLORS.map((c) => `
-            <button type="button" class="btn btn--lg uno-card--${c}" data-pick-wild="${c}" style="color:${c === 'yellow' ? '#20233A' : '#FFFFFF'};border:2px solid #20233A;">
+            <button type="button" class="btn btn--lg uno-card--${c}" data-pick-wild="${c}" style="color:${c === 'yellow' ? 'var(--ink-primary)' : '#FFFDF9'};border:2px solid var(--ink-primary);">
               ${COLOR_LABELS[c]}
             </button>
           `).join('')}
@@ -280,7 +301,7 @@ export function mountUnoGame(container, { game, teamMode = true, onFinish } = {}
         render();
         scheduleBotIfNeeded();
       }
-    }, 680);
+    }, botDelay);
   };
 
   const RING_COLORS = { red: '#FF8A95', blue: '#7FA2FF', green: '#4FD1C5', yellow: '#F4C85C' };

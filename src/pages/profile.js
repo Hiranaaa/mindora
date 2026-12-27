@@ -3,6 +3,7 @@ import { showToast } from '../components/toast.js';
 import { ensureGuestProfile, getLevelProgress, updateGuestProfile } from '../services/guest.js';
 import { getAchievements, getHistory, getStats } from '../services/storage.js';
 import { ACHIEVEMENTS_LIST, AVATARS } from '../utils/constants.js';
+import { getActiveStreak } from '../utils/date-streak.js';
 import { escapeHtml, formatNumber, formatRelativeTime, iconSvg } from '../utils/helpers.js';
 
 export function renderProfilePage({ onProfileChange } = {}) {
@@ -11,6 +12,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
   const stats = getStats();
   const history = getHistory();
   const unlocked = getAchievements();
+  const activeStreak = getActiveStreak(stats);
 
   const winRate = stats.totalGames > 0
     ? ((stats.wins / stats.totalGames) * 100).toFixed(1)
@@ -26,8 +28,8 @@ export function renderProfilePage({ onProfileChange } = {}) {
         aria-pressed="${selected ? 'true' : 'false'}"
         title="${escapeHtml(av.name)}"
       >
-        ${getAvatarSvg(av.id, 'avatar--md')}
-        <span style="font-size:0.72rem;font-weight:700;color:var(--ink-secondary);">${escapeHtml(av.name)}</span>
+        ${getAvatarSvg(av.id, 'avatar--md', { eager: true })}
+        <span style="font-size:0.74rem;font-weight:700;color:var(--ink-secondary);text-align:center;line-height:1.2;">${escapeHtml(av.name)}</span>
       </button>
     `;
   }).join('');
@@ -35,7 +37,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
   const historyHtml = history.length
     ? history.slice(0, 8).map((item) => {
       const badgeClass = item.result === 'win' || item.result === 'complete'
-        ? 'badge--teal'
+        ? 'badge--success'
         : item.result === 'loss'
           ? 'badge--danger'
           : 'badge--neutral';
@@ -43,7 +45,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
         <div class="history-row">
           <div style="min-width:0;">
             <strong style="display:block;font-family:var(--font-display);font-size:0.95rem;">${escapeHtml(item.gameTitle)}</strong>
-            <span style="font-size:0.8rem;color:var(--ink-secondary);">${escapeHtml(item.mode)} • ${formatRelativeTime(item.timestamp)}</span>
+            <span style="font-size:0.8rem;color:var(--ink-secondary);">${escapeHtml(item.mode)} &middot; ${formatRelativeTime(item.timestamp)}</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
             <span class="badge ${badgeClass}" style="text-transform:capitalize;">${escapeHtml(item.result)}</span>
@@ -74,20 +76,20 @@ export function renderProfilePage({ onProfileChange } = {}) {
       <div class="notice-banner" style="margin-bottom:var(--space-6);">
         <span class="notice-banner__icon">${iconSvg('info', 18)}</span>
         <p>
-          <strong>Private Local Profile:</strong> Your display name, XP, stats, and achievements are saved directly on this browser with zero sign-up or tracking. Clearing browser site data or switching devices starts a fresh profile.
+          <strong>Private Local Play Pass:</strong> Your display name, mascot avatar, XP, calendar streak, and match log are saved strictly in this browser with zero sign-up or tracking.
         </p>
       </div>
 
       <div class="bento-card profile-header-card">
         <div class="profile-identity-row">
           <div id="profile-avatar-preview">
-            ${getAvatarSvg(profile.avatarId, 'avatar--lg')}
+            ${getAvatarSvg(profile.avatarId, 'avatar--lg', { eager: true })}
           </div>
 
           <div style="flex:1 1 280px;display:flex;flex-direction:column;gap:12px;">
             <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
               <div>
-                <span class="eyebrow">Player Profile • #${escapeHtml(profile.id)}</span>
+                <span class="eyebrow">Play Pass &middot; #${escapeHtml(profile.id)}</span>
                 <h1 id="profile-heading" class="section-h2" style="margin-top:2px;">${escapeHtml(profile.username)}</h1>
               </div>
               <a href="#/settings" class="btn btn--secondary btn--sm">
@@ -96,9 +98,9 @@ export function renderProfilePage({ onProfileChange } = {}) {
               </a>
             </div>
 
-            <form id="profile-name-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;" novalidate>
+            <form id="profile-name-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;" novalidate>
               <div style="flex:1 1 220px;">
-                <label for="profile-username-input" class="sr-only">Guest username</label>
+                <label for="profile-username-input" class="sr-only">Display name</label>
                 <input
                   id="profile-username-input"
                   type="text"
@@ -107,14 +109,14 @@ export function renderProfilePage({ onProfileChange } = {}) {
                   value="${escapeHtml(profile.username)}"
                   placeholder="Enter display name"
                 />
-                <p id="profile-name-error" class="field-error" style="min-height:18px;margin-top:4px;" role="alert"></p>
+                <p id="profile-name-error" class="field-error" style="margin-top:4px;" role="alert"></p>
               </div>
               <button type="submit" class="btn btn--primary">Save Name</button>
             </form>
 
             <div class="xp-bar">
               <div class="xp-bar__meta">
-                <span>Level ${levelInfo.level} • ${formatNumber(profile.totalXp || 0)} Total XP</span>
+                <span>Level ${levelInfo.level} &middot; ${formatNumber(profile.totalXp || 0)} Total XP</span>
                 <span>${levelInfo.current} / ${levelInfo.needed} XP to Lv.${levelInfo.level + 1}</span>
               </div>
               <div class="xp-bar__track">
@@ -125,7 +127,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
         </div>
 
         <div style="padding-top:16px;border-top:1.5px solid var(--border-crisp);">
-          <p class="eyebrow" style="margin-bottom:12px;">Select Geometric Avatar</p>
+          <p class="eyebrow" style="margin-bottom:12px;">Choose Your Mascot Avatar</p>
           <div class="avatar-picker-grid">
             ${avatarGridHtml}
           </div>
@@ -148,8 +150,9 @@ export function renderProfilePage({ onProfileChange } = {}) {
           <span class="stat-card__value">${winRate}%</span>
         </div>
         <div class="stat-card">
-          <span class="stat-card__label">Best Streak</span>
-          <span class="stat-card__value">${stats.bestStreak || 0}d</span>
+          <span class="stat-card__label">Play Streak</span>
+          <span class="stat-card__value">${activeStreak}d</span>
+          <span class="stat-card__hint tabular-nums">Best: ${stats.bestStreak || 0}d</span>
         </div>
       </div>
     </section>
@@ -158,7 +161,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
       <div class="profile-split">
         <article class="bento-card" style="display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <h2 class="card-h3">Recent Game History</h2>
+            <h2 class="card-h3">Recent Match Log</h2>
             <span class="badge badge--neutral tabular-nums">${history.length}</span>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
@@ -219,7 +222,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
           });
 
           if (avatarPreview) avatarPreview.innerHTML = getAvatarSvg(avatarId, 'avatar--lg');
-          showToast({ message: 'Avatar emblem updated!', type: 'success' });
+          showToast({ message: 'Mascot avatar updated!', type: 'success' });
           if (typeof onProfileChange === 'function') onProfileChange(res.profile);
         });
       });

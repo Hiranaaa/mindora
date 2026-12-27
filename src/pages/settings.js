@@ -5,11 +5,12 @@ import { getSettings, resetAllLocalProgress, saveSettings } from '../services/st
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
 
-export function renderSettingsPage({ onReset } = {}) {
+export function renderSettingsPage({ onReset, onThemeChange } = {}) {
   const settings = getSettings();
   const profile = ensureGuestProfile();
+  const isDark = settings.theme === 'dark';
 
-  const toggleRow = (key, title, desc, checked) => `
+  const toggleRow = (key, title, desc, checked, extraAttr = '') => `
     <div class="setting-row">
       <div>
         <strong style="display:block;font-family:var(--font-display);">${escapeHtml(title)}</strong>
@@ -22,6 +23,7 @@ export function renderSettingsPage({ onReset } = {}) {
         aria-label="${escapeHtml(title)}"
         class="switch-btn"
         data-setting-key="${escapeHtml(key)}"
+        ${extraAttr}
       >
         <span class="switch-btn__thumb"></span>
       </button>
@@ -29,18 +31,25 @@ export function renderSettingsPage({ onReset } = {}) {
   `;
 
   const html = `
-    <section aria-labelledby="settings-heading">
+    <section aria-labelledby="settings-heading" style="max-width:820px;margin-inline:auto;">
       <div class="section-header" style="margin-bottom:var(--space-6);">
         <div class="section-header__copy">
-          <span class="eyebrow">Preferences &amp; Storage</span>
-          <h1 id="settings-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.4rem);">Settings</h1>
+          <span class="eyebrow">Preferences &amp; Display</span>
+          <h1 id="settings-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.3rem);">Settings</h1>
           <p class="section-subtitle">
-            Customize motion, board contrast, gameplay confirmations, and local storage data for <strong>${escapeHtml(profile.username)}</strong>.
+            Switch between Playground Pop &amp; Midnight Console, customize audio, motion, board contrast, and local storage for <strong>${escapeHtml(profile.username)}</strong>.
           </p>
         </div>
       </div>
 
       <div class="settings-list">
+        ${toggleRow(
+          'theme',
+          'Midnight Console (Dark Mode)',
+          'Switch to the dark obsidian-slate console theme with warm gold & emerald highlights.',
+          isDark,
+          'id="settings-theme-switch"'
+        )}
         ${toggleRow('soundEnabled', 'Tactile Audio Feedback', 'Enable subtle Web Audio clicks and completion cues during gameplay.', settings.soundEnabled)}
         ${toggleRow('reducedMotion', 'Reduced Motion', 'Minimize transition movement across cards, buttons, and overlays.', settings.reducedMotion)}
         ${toggleRow('highContrastBoards', 'High-Contrast Board Borders', 'Strengthen border and ink contrast on Chess, Sudoku, and Ludo grids.', settings.highContrastBoards)}
@@ -70,6 +79,15 @@ export function renderSettingsPage({ onReset } = {}) {
           const key = btn.getAttribute('data-setting-key');
           const nextVal = btn.getAttribute('aria-checked') !== 'true';
           btn.setAttribute('aria-checked', nextVal ? 'true' : 'false');
+          if (key === 'theme') {
+            saveSettings({ theme: nextVal ? 'dark' : 'light' });
+            if (typeof onThemeChange === 'function') onThemeChange();
+            showToast({
+              message: nextVal ? 'Switched to Midnight Console (Dark Mode).' : 'Switched to Playground Pop (Light Mode).',
+              type: 'info'
+            });
+            return;
+          }
           saveSettings({ [key]: nextVal });
           showToast({ message: 'Preference saved.', type: 'info' });
         });

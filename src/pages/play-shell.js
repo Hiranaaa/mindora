@@ -17,6 +17,7 @@ import { mountQuizBattle } from '../games/quiz/quiz.js';
 import { mountSudokuGame } from '../games/sudoku/sudoku.js';
 import { mountUnoGame } from '../games/uno/uno.js';
 import { getSettings } from '../services/storage.js';
+import { getRoomByCode } from '../services/supabase.js';
 import { getGameById } from '../utils/constants.js';
 import { escapeHtml, formatTime, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
@@ -87,7 +88,9 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
     };
   }
 
-  const modeLabel = roomCode ? `Room ${roomCode}` : isDaily ? 'Daily Challenge' : game.modeBadge;
+  const roomConfig = roomCode ? getRoomByCode(roomCode) : null;
+  const modeLabel = roomCode ? `Table ${roomCode}` : isDaily ? 'Daily Challenge' : game.modeBadge;
+  const isDark = getSettings().theme === 'dark';
 
   const html = `
     <header class="play-topbar">
@@ -103,6 +106,16 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
         <div class="play-topbar__right">
           <span class="timer-badge" id="play-shell-timer">${iconSvg('clock', 15)} <span id="play-timer-text">00:00</span></span>
+          <button
+            type="button"
+            class="btn btn--ghost btn--icon"
+            data-toggle-theme="true"
+            aria-pressed="${isDark ? 'true' : 'false'}"
+            aria-label="${isDark ? 'Switch to Playground Pop Light Mode' : 'Switch to Midnight Console Dark Mode'}"
+            title="${isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}"
+          >
+            ${iconSvg(isDark ? 'sun' : 'moon', 18)}
+          </button>
           <button type="button" class="btn btn--ghost btn--icon" id="play-rules-btn" aria-label="How to play ${escapeHtml(game.title)}">
             ${iconSvg('help', 18)}
           </button>
@@ -123,10 +136,45 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
     html,
     onMount(container) {
       let seconds = 0;
+      let timerPaused = false;
+      let timerStopped = false;
+      let timerHidden = false;
+      let matchFinished = false;
+
+      const timerBadge = container.querySelector('#play-shell-timer');
       const timerEl = container.querySelector('#play-timer-text');
+
+      const shellControl = {
+        hideTimer() {
+          timerHidden = true;
+          if (timerBadge) timerBadge.hidden = true;
+        },
+        pauseTimer() {
+          timerPaused = true;
+        },
+        resumeTimer() {
+          timerPaused = false;
+        },
+        stopTimer() {
+          timerStopped = true;
+        },
+        markFinished(done = true) {
+          matchFinished = Boolean(done);
+          if (matchFinished) {
+            timerStopped = true;
+          } else {
+            timerStopped = false;
+            timerPaused = false;
+            seconds = 0;
+            if (!timerHidden && timerEl) timerEl.textContent = formatTime(0);
+          }
+        }
+      };
+
       const interval = window.setInterval(() => {
+        if (timerPaused || timerStopped || matchFinished) return;
         seconds += 1;
-        if (timerEl) timerEl.textContent = formatTime(seconds);
+        if (!timerHidden && timerEl) timerEl.textContent = formatTime(seconds);
       }, 1000);
 
       const exitTarget = roomCode
@@ -137,7 +185,7 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
       container.querySelector('#play-back-btn')?.addEventListener('click', () => {
         const settings = getSettings();
-        if (settings.confirmExit && seconds > 4) {
+        if (settings.confirmExit && !matchFinished && seconds > 4) {
           openConfirmModal({
             title: `Leave ${game.title}?`,
             message: 'Return to the hub? Unfinished match progress in this arena will be discarded.',
@@ -160,6 +208,8 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
           game,
           isDaily,
           roomCode,
+          roomConfig,
+          shellControl,
           onFinish: () => {
             if (typeof onProgressUpdate === 'function') onProgressUpdate();
           }

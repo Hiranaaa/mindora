@@ -1,51 +1,105 @@
-:root {
+:root,
+[data-theme="light"] {
   /* ==========================================================================
-     MINDORA DESIGN TOKENS — 80 / 15 / 5 PROPORTION DISCIPLINE
+     MINDORA v2 DESIGN TOKENS — PLAYGROUND POP (LIGHT DEFAULT)
+     Clean cool-snow daylight canvas + pure white tactile depth + joyful cobalt
      ========================================================================== */
+  color-scheme: light;
 
-  /* 80% Canvas & Neutral Surfaces */
-  --bg-canvas: #F7F8FC;
+  /* Surfaces & Crisp Tactile Depth */
+  --bg-canvas: #F4F7FB;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #EEF1F7;
-  --border-crisp: #E2E6F0;
-  --border-hover: #C5CCE0;
+  --bg-elevated: #F8FAFC;
+  --bg-subtle: #EDF2F8;
+  --bg-inset: #E2E8F0;
+  --border-crisp: #E2E8F0;
+  --border-hover: #CBD5E1;
+  --btn-secondary-lip: #CBD5E1;
+  --card-depth-color: #E2E8F0;
 
-  /* 15% Ink & Brand Anchor */
-  --ink-primary: #20233A;
-  --ink-secondary: #646980;
-  --ink-muted: #767C94;
-  --brand-navy: #253C78;
-  --brand-navy-hover: #1E3163;
-  --brand-navy-lip: #182954;
-  --brand-navy-soft: #EBF0FA;
+  /* Ink & Primary Cobalt Anchor */
+  --ink-primary: #0F172A;
+  --ink-secondary: #475569;
+  --ink-muted: #64748B;
+  --brand-primary: #2563EB;
+  --brand-primary-hover: #1D4ED8;
+  --brand-primary-lip: #1E40AF;
+  --brand-primary-soft: #EFF6FF;
+  --brand-on-primary: #FFFFFF;
 
-  /* 5% Surgical Category Accents (max 2 accents per card/component) */
-  --accent-purple: #7255D9;
-  --accent-purple-soft: #F1EDFC;
-  --accent-teal: #249FA0;
-  --accent-teal-fill: #31BFC0;
-  --accent-teal-text: #167273;
-  --accent-teal-soft: #E8F8F8;
-  --accent-yellow: #F4C85C;
-  --accent-yellow-lip: #C79A2B;
-  --accent-yellow-soft: #FEF7E4;
-  --accent-pink: #F6A9BD;
-  --accent-pink-text: #9E3B56;
-  --accent-pink-soft: #FDF0F4;
+  /* Vibrant Category & Game Pigments (WCAG AA verified on white & soft tints) */
+  --accent-board: #2563EB;
+  --accent-board-soft: #EFF6FF;
+  --accent-board-text: #1D4ED8;
 
-  /* Semantic Feedback */
-  --status-success: #187958;
-  --status-success-soft: #E9F7F1;
-  --status-warning: #9F6412;
-  --status-warning-soft: #FEF7E4;
-  --status-danger: #C93B48;
-  --status-danger-hover: #B12F3B;
-  --status-danger-lip: #962630;
-  --status-danger-soft: #FDECEE;
+  --accent-card: #E11D48;
+  --accent-card-soft: #FFF1F2;
+  --accent-card-text: #BE123C;
+
+  --accent-logic: #6366F1;
+  --accent-logic-soft: #EEF2FF;
+  --accent-logic-text: #4338CA;
+
+  --accent-brain: #D97706;
+  --accent-brain-soft: #FFFBEB;
+  --accent-brain-text: #B45309;
+
+  --accent-multi: #0D9488;
+  --accent-multi-soft: #F0FDFA;
+  --accent-multi-text: #0F766E;
+
+  --accent-gold: #FACC15;
+  --accent-gold-hover: #EAB308;
+  --accent-gold-lip: #CA8A04;
+  --accent-gold-soft: #FEF9C3;
+  --accent-gold-ink: #121826;
+
+  /* Hero Banner Tokens (Playground Pop Royal Cobalt) */
+  --hero-banner-bg: linear-gradient(135deg, #2563EB 0%, #1D4ED8 55%, #1E40AF 100%);
+  --hero-banner-border: transparent;
+  --hero-banner-shadow: 0 12px 28px rgba(37, 99, 235, 0.24);
+  --hero-banner-ink: #FFFFFF;
+  --hero-banner-muted: rgba(255, 255, 255, 0.88);
+  --hero-kicker-bg: rgba(255, 255, 255, 0.18);
+  --hero-kicker-ink: #FFFFFF;
+  --hero-kicker-border: rgba(255, 255, 255, 0.28);
+
+  /* Card Floating Badge Tokens */
+  --mode-pill-bg: rgba(255, 255, 255, 0.96);
+  --mode-pill-ink: #0F172A;
+  --mode-pill-border: rgba(15, 23, 42, 0.08);
+
+  /* Legacy Variable Aliases (ensures uniform harmony across all game modules) */
+  --brand-navy: var(--brand-primary);
+  --brand-navy-hover: var(--brand-primary-hover);
+  --brand-navy-lip: var(--brand-primary-lip);
+  --brand-navy-soft: var(--brand-primary-soft);
+  --accent-purple: var(--accent-logic);
+  --accent-purple-soft: var(--accent-logic-soft);
+  --accent-teal: var(--accent-multi);
+  --accent-teal-fill: var(--accent-multi);
+  --accent-teal-text: var(--accent-multi-text);
+  --accent-teal-soft: var(--accent-multi-soft);
+  --accent-yellow: var(--accent-gold);
+  --accent-yellow-lip: var(--accent-gold-lip);
+  --accent-yellow-soft: var(--accent-gold-soft);
+  --accent-pink: var(--accent-card);
+  --accent-pink-text: var(--accent-card-text);
+  --accent-pink-soft: var(--accent-card-soft);
+
+  /* Semantic Status */
+  --status-success: #16A34A;
+  --status-success-soft: #DCFCE7;
+  --status-warning: #B45309;
+  --status-warning-soft: #FEF3C7;
+  --status-danger: #DC2626;
+  --status-danger-hover: #B91C1C;
+  --status-danger-lip: #991B1B;
+  --status-danger-soft: #FEE2E2;
 
   /* Typography */
-  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body: 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* Spatial Scale (4px / 8px base) */
   --space-1: 4px;
@@ -62,36 +116,127 @@
   --space-24: 96px;
 
   /* Radii */
-  --radius-xs: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-xs: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
   --radius-pill: 999px;
 
-  /* Crisp Tactile Elevation (No blurry clouds) */
-  --shadow-crisp: 0 2px 0 rgba(32, 35, 58, 0.05);
-  --shadow-subtle: 0 1px 2px rgba(32, 35, 58, 0.06);
-  --shadow-card-hover: 0 3px 0 rgba(32, 35, 58, 0.06);
+  /* Tactile Playground Pop Elevation */
+  --shadow-crisp: 0 4px 0 var(--card-depth-color);
+  --shadow-subtle: 0 4px 0 var(--card-depth-color);
+  --shadow-card-hover: 0 14px 28px rgba(15, 23, 42, 0.12);
 
   /* Motion */
-  --ease-tactile: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --duration-fast: 180ms;
+  --ease-tactile: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 160ms;
+  --duration-med: 240ms;
 
   /* Layout Dimensions */
-  --container-max: 1280px;
-  --navbar-height: 72px;
-  --playbar-height: 56px;
+  --container-max: 1240px;
+  --navbar-height: 68px;
+  --playbar-height: 58px;
   --bottom-nav-height: 64px;
 }
 
-/* Optional High-Contrast Mode for Accessibility & Board Visibility */
-[data-contrast="high"] {
-  --bg-canvas: #F2F4FA;
-  --border-crisp: #AAB2C8;
-  --border-hover: #646980;
-  --ink-secondary: #43485E;
+/* ==========================================================================
+   MIDNIGHT CONSOLE THEME ([data-theme="dark"])
+   Matte obsidian-slate + warm console gold & emerald (zero AI neon blur)
+   ========================================================================== */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #0C1018;
+  --bg-surface: #141A26;
+  --bg-elevated: #1B2335;
+  --bg-subtle: #1A2233;
+  --bg-inset: #101521;
+  --border-crisp: #232D42;
+  --border-hover: #3B4963;
+  --btn-secondary-lip: #0A0E16;
+  --card-depth-color: #080B12;
+
+  --ink-primary: #F8FAFC;
+  --ink-secondary: #94A3B8;
+  --ink-muted: #64748B;
+  --brand-primary: #F5A623;
+  --brand-primary-hover: #FFB638;
+  --brand-primary-lip: #C47D0E;
+  --brand-primary-soft: rgba(245, 166, 35, 0.14);
+  --brand-on-primary: #0C1018;
+
+  --accent-board: #60A5FA;
+  --accent-board-soft: rgba(96, 165, 250, 0.14);
+  --accent-board-text: #93C5FD;
+
+  --accent-card: #FB7185;
+  --accent-card-soft: rgba(251, 113, 133, 0.14);
+  --accent-card-text: #FDA4AF;
+
+  --accent-logic: #818CF8;
+  --accent-logic-soft: rgba(129, 140, 248, 0.15);
+  --accent-logic-text: #A5B4FC;
+
+  --accent-brain: #FBBF24;
+  --accent-brain-soft: rgba(251, 191, 36, 0.14);
+  --accent-brain-text: #FDE68A;
+
+  --accent-multi: #34D399;
+  --accent-multi-soft: rgba(52, 211, 153, 0.14);
+  --accent-multi-text: #6EE7B7;
+
+  --accent-gold: #F5A623;
+  --accent-gold-hover: #FFB638;
+  --accent-gold-lip: #B87209;
+  --accent-gold-soft: rgba(245, 166, 35, 0.16);
+  --accent-gold-ink: #0C1018;
+
+  /* Hero Banner Tokens (Midnight Console Spotlight) */
+  --hero-banner-bg: linear-gradient(125deg, #161F31 0%, #101624 62%, #1C2332 100%);
+  --hero-banner-border: #2A364F;
+  --hero-banner-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  --hero-banner-ink: #F8FAFC;
+  --hero-banner-muted: #94A3B8;
+  --hero-kicker-bg: rgba(245, 166, 35, 0.14);
+  --hero-kicker-ink: #F5A623;
+  --hero-kicker-border: rgba(245, 166, 35, 0.34);
+
+  /* Card Floating Badge Tokens */
+  --mode-pill-bg: rgba(12, 16, 24, 0.88);
+  --mode-pill-ink: #F8FAFC;
+  --mode-pill-border: rgba(255, 255, 255, 0.18);
+
+  /* Semantic Status (high contrast on dark surfaces) */
+  --status-success: #34D399;
+  --status-success-soft: rgba(52, 211, 153, 0.14);
+  --status-warning: #FBBF24;
+  --status-warning-soft: rgba(251, 191, 36, 0.14);
+  --status-danger: #F87171;
+  --status-danger-hover: #EF4444;
+  --status-danger-lip: #991B1B;
+  --status-danger-soft: rgba(248, 113, 113, 0.14);
+
+  --shadow-crisp: 0 4px 0 #080B12;
+  --shadow-subtle: 0 4px 0 #080B12;
+  --shadow-card-hover: 0 16px 32px rgba(0, 0, 0, 0.52);
 }
 
+/* High-Contrast Board & Surface Mode (works in both Light & Dark themes) */
+[data-contrast="high"] {
+  --border-crisp: #475569;
+  --border-hover: #0F172A;
+  --ink-secondary: #1E293B;
+  --ink-muted: #334155;
+}
+
+[data-theme="dark"][data-contrast="high"] {
+  --border-crisp: #64748B;
+  --border-hover: #F8FAFC;
+  --ink-secondary: #E2E8F0;
+  --ink-muted: #CBD5E1;
+}
+
+/* Explicit User Reduced Motion Override */
 [data-reduced-motion="true"] *,
 [data-reduced-motion="true"] *::before,
 [data-reduced-motion="true"] *::after {

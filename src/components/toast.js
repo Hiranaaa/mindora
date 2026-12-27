@@ -11,12 +11,29 @@ export function showToast({ message, type = 'info', duration = 3400 } = {}) {
   const root = document.getElementById('toast-root');
   if (!root || !message) return;
 
+  const dedupeKey = `${type}:${String(message).trim()}`;
+  const existing = [...root.children].find((el) => el.dataset.toastKey === dedupeKey);
+  if (existing) {
+    if (existing._dismissTimer) {
+      window.clearTimeout(existing._dismissTimer);
+    }
+    if (duration > 0) {
+      existing._dismissTimer = window.setTimeout(() => {
+        if (existing.parentNode) existing.parentNode.removeChild(existing);
+      }, duration);
+    }
+    return;
+  }
+
   while (root.children.length >= 4) {
-    root.removeChild(root.firstElementChild);
+    const oldest = root.firstElementChild;
+    if (oldest?._dismissTimer) window.clearTimeout(oldest._dismissTimer);
+    root.removeChild(oldest);
   }
 
   const toast = document.createElement('div');
   toast.className = `toast toast--${type}`;
+  toast.dataset.toastKey = dedupeKey;
   toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
   toast.innerHTML = `
     <div class="toast__content">
@@ -29,6 +46,10 @@ export function showToast({ message, type = 'info', duration = 3400 } = {}) {
   `;
 
   const dismiss = () => {
+    if (toast._dismissTimer) {
+      window.clearTimeout(toast._dismissTimer);
+      toast._dismissTimer = null;
+    }
     if (toast.parentNode) {
       toast.parentNode.removeChild(toast);
     }
@@ -38,6 +59,6 @@ export function showToast({ message, type = 'info', duration = 3400 } = {}) {
   root.appendChild(toast);
 
   if (duration > 0) {
-    window.setTimeout(dismiss, duration);
+    toast._dismissTimer = window.setTimeout(dismiss, duration);
   }
 }

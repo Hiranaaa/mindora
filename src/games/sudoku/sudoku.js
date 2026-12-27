@@ -3,63 +3,17 @@ import { showToast } from '../../components/toast.js';
 import { recordCompletedGame } from '../../services/guest.js';
 import { escapeHtml, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
+import { generateUniqueSudoku } from './sudoku-engine.js';
 
-const BASE_SOLUTION = [
-  [5, 3, 4, 6, 7, 8, 9, 1, 2],
-  [6, 7, 2, 1, 9, 5, 3, 4, 8],
-  [1, 9, 8, 3, 4, 2, 5, 6, 7],
-  [8, 5, 9, 7, 6, 1, 4, 2, 3],
-  [4, 2, 6, 8, 5, 3, 7, 9, 1],
-  [7, 1, 3, 9, 2, 4, 8, 5, 6],
-  [9, 6, 1, 5, 3, 7, 2, 8, 4],
-  [2, 8, 7, 4, 1, 9, 6, 3, 5],
-  [3, 4, 5, 2, 8, 6, 1, 7, 9]
-];
-
-const CLUES_BY_DIFF = {
-  easy: 42,
-  medium: 33,
-  hard: 26
-};
-
-function shuffleArray(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function generateSudokuPuzzle(difficulty = 'medium') {
-  const digitsMap = shuffleArray([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  const bandOrder = shuffleArray([0, 1, 2]);
-  const stackOrder = shuffleArray([0, 1, 2]);
-
-  const rowOrder = bandOrder.flatMap((b) => shuffleArray([0, 1, 2]).map((r) => b * 3 + r));
-  const colOrder = stackOrder.flatMap((s) => shuffleArray([0, 1, 2]).map((c) => s * 3 + c));
-
-  const solution = Array.from({ length: 9 }, (_, r) =>
-    Array.from({ length: 9 }, (_, c) => digitsMap[BASE_SOLUTION[rowOrder[r]][colOrder[c]] - 1])
-  );
-
-  const totalClues = CLUES_BY_DIFF[difficulty] || 33;
-  const indices = shuffleArray(Array.from({ length: 81 }, (_, i) => i));
-  const clueSet = new Set(indices.slice(0, totalClues));
-
-  const initial = Array.from({ length: 9 }, (_, r) =>
-    Array.from({ length: 9 }, (_, c) => (clueSet.has(r * 9 + c) ? solution[r][c] : 0))
-  );
-
-  return { initial, solution };
-}
-
-export function mountSudokuGame(container, { game, isDaily = false, onFinish } = {}) {
+export function mountSudokuGame(container, { game, isDaily = false, shellControl = null, onFinish } = {}) {
   let state = null;
   let timerInterval = null;
 
+  shellControl?.hideTimer?.();
+
   const initGame = (difficulty = 'medium') => {
-    const { initial, solution } = generateSudokuPuzzle(difficulty);
+    const { initial, solution } = generateUniqueSudoku(difficulty);
+    shellControl?.markFinished?.(false);
     state = {
       difficulty,
       initial,
@@ -111,12 +65,12 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
     return true;
   };
 
-  const placeDigit = (digit) => {
+  const placeDigit = (digit, { forceValue = false } = {}) => {
     if (state.status !== 'playing' || state.paused) return;
     const { row, col } = state.selected;
     if (isCellGiven(row, col)) return;
 
-    if (state.notesMode) {
+    if (state.notesMode && !forceValue) {
       if (state.grid[row][col] !== 0) return;
       state.undoStack.push(snapshot());
       state.redoStack = [];
@@ -142,6 +96,7 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
       playTone('error');
       if (state.mistakes >= state.maxMistakes) {
         state.status = 'lost';
+        shellControl?.markFinished?.(true);
         recordCompletedGame({
           gameId: 'sudoku',
           gameTitle: game.title,
@@ -176,6 +131,7 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
 
     if (checkSolved()) {
       state.status = 'won';
+      shellControl?.markFinished?.(true);
       playTone('win');
       const diffBonus = state.difficulty === 'hard' ? 40 : state.difficulty === 'medium' ? 20 : 0;
       const xpEarned = game.xpBase + diffBonus + Math.max(0, 3 - state.mistakes) * 10;
@@ -231,7 +187,7 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
 
     state.selected = target;
     state.hintsLeft -= 1;
-    placeDigit(state.solution[target.row][target.col]);
+    placeDigit(state.solution[target.row][target.col], { forceValue: true });
     showToast({ message: 'Hint placed!', type: 'info' });
   };
 
@@ -252,6 +208,8 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
     } else if (e.key.toLowerCase() === 'p') {
       e.preventDefault();
       state.paused = !state.paused;
+      if (state.paused) shellControl?.pauseTimer?.();
+      else shellControl?.resumeTimer?.();
       render();
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
@@ -357,21 +315,21 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
     container.innerHTML = `
       <div class="arena-split arena-split--sudoku">
         <div style="display:flex;flex-direction:column;gap:14px;">
-          <div class="arena-hud-bar">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="arena-hud-bar" style="gap:6px;padding:8px 10px;">
+            <div style="display:flex;align-items:center;gap:5px;">
               ${['easy', 'medium', 'hard'].map((d) => `
-                <button type="button" class="btn btn--sm ${state.difficulty === d ? 'btn--primary' : 'btn--secondary'}" data-diff="${d}" style="text-transform:capitalize;">
+                <button type="button" class="btn btn--sm ${state.difficulty === d ? 'btn--primary' : 'btn--secondary'}" data-diff="${d}" style="text-transform:capitalize;padding:0 10px;min-height:30px;font-size:0.78rem;">
                   ${escapeHtml(d)}
                 </button>
               `).join('')}
             </div>
-            <div style="display:flex;align-items:center;gap:12px;">
-              <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums" style="font-size:0.74rem;padding:4px 8px;">
                 Mistakes: ${state.mistakes}/${state.maxMistakes}
               </span>
-              <span class="timer-badge" id="sudoku-timer">${iconSvg('clock', 15)} <span id="sudoku-time-val">${formatTime(state.seconds)}</span></span>
-              <button type="button" class="btn btn--secondary btn--sm" id="sudoku-pause-btn">
-                ${iconSvg(state.paused ? 'play' : 'pause', 14)}
+              <span class="timer-badge" id="sudoku-timer" style="padding:4px 8px;font-size:0.8rem;">${iconSvg('clock', 13)} <span id="sudoku-time-val">${formatTime(state.seconds)}</span></span>
+              <button type="button" class="btn btn--secondary btn--sm" id="sudoku-pause-btn" style="padding:0 10px;min-height:30px;font-size:0.78rem;">
+                ${iconSvg(state.paused ? 'play' : 'pause', 13)}
                 <span>${state.paused ? 'Resume' : 'Pause'}</span>
               </button>
             </div>
@@ -424,7 +382,7 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
 
           <button type="button" class="btn btn--secondary btn--full" id="sudoku-restart">
             ${iconSvg('refresh', 16)}
-            <span>New ${escapeHtml(state.difficulty)} Puzzle</span>
+            <span>New ${escapeHtml(state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1))} Puzzle</span>
           </button>
         </aside>
       </div>
@@ -474,10 +432,13 @@ export function mountSudokuGame(container, { game, isDaily = false, onFinish } =
     container.querySelector('#sudoku-hint')?.addEventListener('click', useHint);
     container.querySelector('#sudoku-pause-btn')?.addEventListener('click', () => {
       state.paused = !state.paused;
+      if (state.paused) shellControl?.pauseTimer?.();
+      else shellControl?.resumeTimer?.();
       render();
     });
     container.querySelector('#sudoku-resume-overlay')?.addEventListener('click', () => {
       state.paused = false;
+      shellControl?.resumeTimer?.();
       render();
     });
     container.querySelector('#sudoku-restart')?.addEventListener('click', () => initGame(state.difficulty));

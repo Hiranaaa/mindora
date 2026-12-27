@@ -1,208 +1,86 @@
 import { getAvatarSvg, getTrophyIllustrationSvg } from '../../components/game-art.js';
-import { openConfirmModal } from '../../components/modal.js';
+import { closeModal, openConfirmModal, openModal } from '../../components/modal.js';
 import { showToast } from '../../components/toast.js';
 import { ensureGuestProfile, recordCompletedGame } from '../../services/guest.js';
 import { escapeHtml, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
+import {
+  FILES,
+  PIECE_VALUES,
+  applyMove,
+  cloneBoard,
+  createInitialChessState,
+  findKing,
+  getAllLegalMoves,
+  getLegalMoves,
+  isKingInCheck,
+  isSquareAttacked,
+  toNotation
+} from './chess-engine.js';
 
-const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-
-function pieceSvg(type, color, size = 34) {
-  const fill = color === 'w' ? '#FFFFFF' : '#20233A';
-  const stroke = color === 'w' ? '#20233A' : '#FFFFFF';
-  const accentStroke = color === 'w' ? '#20233A' : '#20233A';
+function pieceSvg(type, color, size = 36) {
+  const fill = color === 'w' ? '#FFFDF9' : '#23201E';
+  const stroke = color === 'w' ? '#23201E' : '#141210';
+  const detail = color === 'w' ? '#23201E' : '#E8DCC8';
 
   const shapes = {
-    p: `<circle cx="16" cy="10" r="4.5" fill="${fill}" stroke="${accentStroke}" stroke-width="1.6"/>
-        <path d="M10 25h12l-2-9h-8l-2 9z" fill="${fill}" stroke="${accentStroke}" stroke-width="1.6"/>
-        <rect x="8" y="25" width="16" height="3" rx="1.5" fill="${fill}" stroke="${accentStroke}" stroke-width="1.5"/>`,
-    r: `<path d="M9 7h3v3h2.5V7h3v3H20V7h3v6l-2 2v9l2 2H9l2-2v-9l-2-2V7z" fill="${fill}" stroke="${accentStroke}" stroke-width="1.6" stroke-linejoin="round"/>
-        <line x1="11" y1="15" x2="21" y2="15" stroke="${stroke}" stroke-width="1.4"/>`,
-    n: `<path d="M10 26h13v-3l-2-9c0-4-3-7-7-7l-1-2-3 2 1 3-3 3 2 3 4-1-1 4-3 4v3z" fill="${fill}" stroke="${accentStroke}" stroke-width="1.6" stroke-linejoin="round"/>
-        <circle cx="14.5" cy="11.5" r="1.1" fill="${stroke}"/>`,
-    b: `<circle cx="16" cy="6.5" r="2" fill="${fill}" stroke="${accentStroke}" stroke-width="1.5"/>
-        <path d="M16 9c-4 2.5-5 6.5-3.5 10.5L10 25h12l-2.5-5.5C21 15.5 20 11.5 16 9z" fill="${fill}" stroke="${accentStroke}" stroke-width="1.6"/>
-        <line x1="13" y1="14" x2="19" y2="14" stroke="${stroke}" stroke-width="1.4"/>`,
-    q: `<circle cx="7" cy="10" r="1.7" fill="${fill}" stroke="${accentStroke}" stroke-width="1.4"/>
-        <circle cx="16" cy="7" r="1.9" fill="${fill}" stroke="${accentStroke}" stroke-width="1.4"/>
-        <circle cx="25" cy="10" r="1.7" fill="${fill}" stroke="${accentStroke}" stroke-width="1.4"/>
-        <path d="M8 12l4 6 4-9 4 9 4-6-2 13H10L8 12z" fill="${fill}" stroke="${accentStroke}" stroke-width="1.6" stroke-linejoin="round"/>`,
-    k: `<line x1="16" y1="4.5" x2="16" y2="10.5" stroke="${accentStroke}" stroke-width="2" stroke-linecap="round"/>
-        <line x1="13" y1="7" x2="19" y2="7" stroke="${accentStroke}" stroke-width="2" stroke-linecap="round"/>
-        <path d="M9 14c0-2.5 2.2-4 4.5-4 1.3 0 2.5.8 2.5.8s1.2-.8 2.5-.8c2.3 0 4.5 1.5 4.5 4 0 3.5-2.5 6.5-2.5 11h-9C11.5 20.5 9 17.5 9 14z" fill="${fill}" stroke="${accentStroke}" stroke-width="1.6"/>`
+    p: `<circle cx="16" cy="10" r="4.2" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+        <path d="M12.5 14h7l-1.5 2.5 2.5 7.5h-9l2.5-7.5-1.5-2.5z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+        <rect x="8.5" y="24" width="15" height="3.5" rx="1.6" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`,
+    r: `<path d="M9 7h3v3h2.5V7h3v3H20V7h3v5.5l-2 2V23l2 2v2.5H9V25l2-2v-8.5l-2-2V7z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+        <line x1="11" y1="14.5" x2="21" y2="14.5" stroke="${detail}" stroke-width="1.4"/>
+        <line x1="11" y1="23" x2="21" y2="23" stroke="${detail}" stroke-width="1.3"/>`,
+    n: `<path d="M9.5 27.5h13.5v-3L21 22c1-4 1-9-2-12.5L17 7l-1.5 2.2-2.8-1.4.4 3.2-3.6 3.5 1.8 2.8 3.7-1.2-1 3.7-3.5 4.2-1 3.5z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+        <circle cx="14.5" cy="12.5" r="1.15" fill="${detail}"/>
+        <path d="M18 11.5c1.5 2.2 1.8 5.2 1.2 8.2" stroke="${detail}" stroke-width="1.2" stroke-linecap="round"/>`,
+    b: `<circle cx="16" cy="6.2" r="2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+        <path d="M16 8.6c-4.2 2.4-5.2 6.8-3.5 10.9L10 24.5h12l-2.5-5C21.2 15.4 20.2 11 16 8.6z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M13.5 14.2h5M16 11.7v5" stroke="${detail}" stroke-width="1.4" stroke-linecap="round"/>
+        <rect x="8.5" y="24.5" width="15" height="3" rx="1.4" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`,
+    q: `<circle cx="6.8" cy="10" r="1.7" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+        <circle cx="11.5" cy="7.5" r="1.7" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+        <circle cx="16" cy="6.5" r="1.9" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+        <circle cx="20.5" cy="7.5" r="1.7" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+        <circle cx="25.2" cy="10" r="1.7" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+        <path d="M7.5 12l3.8 6.5L12 9.5l4 8.5 4-8.5.7 9 3.8-6.5-2.2 12.5H9.7L7.5 12z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+        <rect x="8.8" y="24.5" width="14.4" height="3" rx="1.4" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`,
+    k: `<line x1="16" y1="4.2" x2="16" y2="10.2" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>
+        <line x1="13.2" y1="6.8" x2="18.8" y2="6.8" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>
+        <path d="M9 14c0-2.6 2.2-4.2 4.5-4.2 1.3 0 2.5.8 2.5.8s1.2-.8 2.5-.8c2.3 0 4.5 1.6 4.5 4.2 0 3.6-2.4 6.4-2.4 10.5H11.4C11.4 20.4 9 17.6 9 14z" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+        <line x1="11.8" y1="20.5" x2="20.2" y2="20.5" stroke="${detail}" stroke-width="1.3"/>
+        <rect x="8.8" y="24.5" width="14.4" height="3" rx="1.4" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`
   };
 
   return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" aria-hidden="true">${shapes[type] || ''}</svg>`;
 }
 
-function initialBoard() {
-  const b = Array.from({ length: 8 }, () => Array(8).fill(null));
-  const backRank = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
-  for (let c = 0; c < 8; c += 1) {
-    b[0][c] = { type: backRank[c], color: 'b' };
-    b[1][c] = { type: 'p', color: 'b' };
-    b[6][c] = { type: 'p', color: 'w' };
-    b[7][c] = { type: backRank[c], color: 'w' };
-  }
-  return b;
-}
-
-function cloneBoard(b) {
-  return b.map((row) => row.map((cell) => (cell ? { ...cell } : null)));
-}
-
-function inBounds(r, c) {
-  return r >= 0 && r < 8 && c >= 0 && c < 8;
-}
-
-function findKing(board, color) {
-  for (let r = 0; r < 8; r += 1) {
-    for (let c = 0; c < 8; c += 1) {
-      const p = board[r][c];
-      if (p && p.color === color && p.type === 'k') return { r, c };
-    }
-  }
-  return null;
-}
-
-function getPseudoMoves(board, r, c) {
-  const p = board[r][c];
-  if (!p) return [];
-  const moves = [];
-  const opp = p.color === 'w' ? 'b' : 'w';
-
-  if (p.type === 'p') {
-    const dir = p.color === 'w' ? -1 : 1;
-    const startRank = p.color === 'w' ? 6 : 1;
-    if (inBounds(r + dir, c) && !board[r + dir][c]) {
-      moves.push({ r: r + dir, c });
-      if (r === startRank && !board[r + dir * 2][c]) {
-        moves.push({ r: r + dir * 2, c });
-      }
-    }
-    [-1, 1].forEach((dc) => {
-      const nr = r + dir;
-      const nc = c + dc;
-      if (inBounds(nr, nc) && board[nr][nc]?.color === opp) {
-        moves.push({ r: nr, c: nc });
-      }
-    });
-  } else if (p.type === 'n') {
-    [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]].forEach(([dr, dc]) => {
-      const nr = r + dr;
-      const nc = c + dc;
-      if (inBounds(nr, nc) && board[nr][nc]?.color !== p.color) {
-        moves.push({ r: nr, c: nc });
-      }
-    });
-  } else if (p.type === 'k') {
-    for (let dr = -1; dr <= 1; dr += 1) {
-      for (let dc = -1; dc <= 1; dc += 1) {
-        if (dr === 0 && dc === 0) continue;
-        const nr = r + dr;
-        const nc = c + dc;
-        if (inBounds(nr, nc) && board[nr][nc]?.color !== p.color) {
-          moves.push({ r: nr, c: nc });
-        }
-      }
-    }
-  } else {
-    const dirs = [];
-    if (p.type === 'r' || p.type === 'q') dirs.push([-1, 0], [1, 0], [0, -1], [0, 1]);
-    if (p.type === 'b' || p.type === 'q') dirs.push([-1, -1], [-1, 1], [1, -1], [1, 1]);
-    dirs.forEach(([dr, dc]) => {
-      let nr = r + dr;
-      let nc = c + dc;
-      while (inBounds(nr, nc)) {
-        const target = board[nr][nc];
-        if (!target) {
-          moves.push({ r: nr, c: nc });
-        } else {
-          if (target.color !== p.color) moves.push({ r: nr, c: nc });
-          break;
-        }
-        nr += dr;
-        nc += dc;
-      }
-    });
-  }
-
-  return moves;
-}
-
-function isSquareAttacked(board, targetR, targetC, byColor) {
-  for (let r = 0; r < 8; r += 1) {
-    for (let c = 0; c < 8; c += 1) {
-      const p = board[r][c];
-      if (!p || p.color !== byColor) continue;
-      const pseudo = getPseudoMoves(board, r, c);
-      if (pseudo.some((m) => m.r === targetR && m.c === targetC)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-function isKingInCheck(board, color) {
-  const king = findKing(board, color);
-  if (!king) return false;
-  return isSquareAttacked(board, king.r, king.c, color === 'w' ? 'b' : 'w');
-}
-
-function getLegalMoves(board, r, c) {
-  const p = board[r][c];
-  if (!p) return [];
-  const pseudo = getPseudoMoves(board, r, c);
-  return pseudo.filter((m) => {
-    const next = cloneBoard(board);
-    next[m.r][m.c] = next[r][c];
-    next[r][c] = null;
-    if (next[m.r][m.c].type === 'p' && (m.r === 0 || m.r === 7)) {
-      next[m.r][m.c].type = 'q';
-    }
-    return !isKingInCheck(next, p.color);
-  });
-}
-
-function getAllLegalMoves(board, color) {
-  const list = [];
-  for (let r = 0; r < 8; r += 1) {
-    for (let c = 0; c < 8; c += 1) {
-      if (board[r][c]?.color === color) {
-        getLegalMoves(board, r, c).forEach((to) => {
-          list.push({ fromR: r, fromC: c, toR: to.r, toC: to.c });
-        });
-      }
-    }
-  }
-  return list;
-}
-
-function toNotation(piece, fromR, fromC, toR, toC, captured, inCheck) {
-  const sym = piece.type === 'p' ? '' : piece.type.toUpperCase();
-  const cap = captured ? (piece.type === 'p' ? `${FILES[fromC]}x` : 'x') : '';
-  const sq = `${FILES[toC]}${8 - toR}`;
-  return `${sym}${cap}${sq}${inCheck ? '+' : ''}`;
-}
-
-export function mountChessGame(container, { game, onFinish } = {}) {
+export function mountChessGame(container, { game, roomConfig = null, shellControl = null, onFinish } = {}) {
   const profile = ensureGuestProfile();
+  const initialMode = roomConfig?.opponentMode === 'local' ? 'local' : 'bot';
+  const clockSec = Math.max(60, (Number(roomConfig?.clockMinutes) || 10) * 60);
+  const botPeer = roomConfig?.players?.find((p) => p.isBot) || null;
+  const botName = botPeer?.username || 'Tactician Bot';
+  const botAvatar = botPeer?.avatarId || 'avatar-07';
+
   let state = null;
   let timerInterval = null;
   let botTimeout = null;
+
+  shellControl?.hideTimer?.();
 
   const clearTimers = () => {
     if (botTimeout) window.clearTimeout(botTimeout);
     botTimeout = null;
   };
 
-  const initMatch = (opponentMode = 'bot') => {
+  const initMatch = (opponentMode = initialMode) => {
     clearTimers();
+    shellControl?.markFinished?.(false);
+    const base = createInitialChessState();
     state = {
-      opponentMode, // 'bot' | 'local'
-      board: initialBoard(),
+      opponentMode,
+      board: base.board,
+      castling: base.castling,
       turn: 'w',
       selected: null,
       legalTargets: [],
@@ -211,7 +89,7 @@ export function mountChessGame(container, { game, onFinish } = {}) {
       capturedByW: [],
       capturedByB: [],
       undoStack: [],
-      clocks: { w: 600, b: 600 },
+      clocks: { w: clockSec, b: clockSec },
       status: 'playing', // playing | won_w | won_b | draw
       resultReason: '',
       startedAt: Date.now()
@@ -220,9 +98,12 @@ export function mountChessGame(container, { game, onFinish } = {}) {
   };
 
   const finalizeMatch = (status, reason) => {
+    if (!state || state.status !== 'playing') return;
     state.status = status;
     state.resultReason = reason;
     clearTimers();
+    closeModal();
+    shellControl?.markFinished?.(true);
 
     const durationSec = Math.max(5, Math.round((Date.now() - state.startedAt) / 1000));
     const result = status === 'won_w' ? 'win' : status === 'draw' ? 'draw' : 'loss';
@@ -235,7 +116,7 @@ export function mountChessGame(container, { game, onFinish } = {}) {
       gameId: 'chess',
       gameTitle: game.title,
       category: game.category,
-      mode: state.opponentMode === 'bot' ? 'Solo vs Bot' : 'Local 2P',
+      mode: state.opponentMode === 'bot' ? 'Solo vs AI' : 'Local 2P',
       result,
       score: result === 'win' ? 1000 : result === 'draw' ? 500 : 150,
       xpEarned,
@@ -248,12 +129,14 @@ export function mountChessGame(container, { game, onFinish } = {}) {
     render();
   };
 
-  const executeMove = (fromR, fromC, toR, toC) => {
+  const executeMove = (fromR, fromC, toR, toC, promoteTo = 'q') => {
+    if (!state || state.status !== 'playing') return;
     const piece = state.board[fromR][fromC];
     if (!piece) return;
 
     state.undoStack.push({
       board: cloneBoard(state.board),
+      castling: { ...state.castling },
       turn: state.turn,
       lastMove: state.lastMove,
       moveHistory: [...state.moveHistory],
@@ -267,16 +150,21 @@ export function mountChessGame(container, { game, onFinish } = {}) {
       else state.capturedByB.push(captured);
     }
 
-    state.board[toR][toC] = { ...piece };
-    state.board[fromR][fromC] = null;
+    const castle = piece.type === 'k' && Math.abs(toC - fromC) === 2 ? (toC === 6 ? 'K' : 'Q') : null;
+    const nextEngine = applyMove(
+      { board: state.board, castling: state.castling, turn: state.turn },
+      fromR,
+      fromC,
+      toR,
+      toC,
+      promoteTo
+    );
 
-    if (piece.type === 'p' && (toR === 0 || toR === 7)) {
-      state.board[toR][toC].type = 'q';
-    }
-
-    const nextTurn = state.turn === 'w' ? 'b' : 'w';
+    state.board = nextEngine.board;
+    state.castling = nextEngine.castling;
+    const nextTurn = nextEngine.turn;
     const givesCheck = isKingInCheck(state.board, nextTurn);
-    const notation = toNotation(piece, fromR, fromC, toR, toC, captured, givesCheck);
+    const notation = toNotation(piece, fromR, fromC, toR, toC, captured, givesCheck, castle, promoteTo);
 
     state.moveHistory.push(notation);
     state.lastMove = { fromR, fromC, toR, toC };
@@ -284,9 +172,9 @@ export function mountChessGame(container, { game, onFinish } = {}) {
     state.legalTargets = [];
     state.turn = nextTurn;
 
-    playTone(captured ? 'success' : 'tap');
+    playTone(captured || castle ? 'success' : 'tap');
 
-    const oppMoves = getAllLegalMoves(state.board, nextTurn);
+    const oppMoves = getAllLegalMoves(state, nextTurn);
     if (oppMoves.length === 0) {
       if (givesCheck) {
         const winner = nextTurn === 'b' ? 'won_w' : 'won_b';
@@ -304,9 +192,43 @@ export function mountChessGame(container, { game, onFinish } = {}) {
     }
   };
 
+  const promptPromotionChoice = (fromR, fromC, toR, toC, color) => {
+    const choices = [
+      { type: 'q', label: 'Queen' },
+      { type: 'r', label: 'Rook' },
+      { type: 'b', label: 'Bishop' },
+      { type: 'n', label: 'Knight' }
+    ];
+    openModal({
+      title: 'Promote Pawn',
+      closeOnBackdrop: false,
+      maxWidth: '400px',
+      bodyHtml: `
+        <p style="color:var(--ink-secondary);">Choose the piece for your promoted pawn:</p>
+        <div class="grid-cards-2" style="gap:10px;">
+          ${choices.map((ch) => `
+            <button type="button" class="btn btn--secondary btn--lg" data-promo-choice="${ch.type}" style="gap:10px;">
+              ${pieceSvg(ch.type, color, 26)}
+              <span>${ch.label}</span>
+            </button>
+          `).join('')}
+        </div>
+      `,
+      onMount: (root, close) => {
+        root.querySelectorAll('[data-promo-choice]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const chosen = btn.getAttribute('data-promo-choice') || 'q';
+            close();
+            executeMove(fromR, fromC, toR, toC, chosen);
+          });
+        });
+      }
+    });
+  };
+
   const runBotMove = () => {
     if (!state || state.status !== 'playing' || state.turn !== 'b') return;
-    const moves = getAllLegalMoves(state.board, 'b');
+    const moves = getAllLegalMoves(state, 'b');
     if (!moves.length) return;
 
     let bestScore = -999;
@@ -316,15 +238,13 @@ export function mountChessGame(container, { game, onFinish } = {}) {
       let score = Math.random() * 0.4;
       const target = state.board[m.toR][m.toC];
       if (target) score += (PIECE_VALUES[target.type] || 1) * 10;
-
-      // Center control preference
+      if (m.castle) score += 2.2;
+      if (m.promotion) score += 8.5;
       if (m.toR >= 3 && m.toR <= 4 && m.toC >= 3 && m.toC <= 4) score += 1.2;
 
-      const sim = cloneBoard(state.board);
-      sim[m.toR][m.toC] = sim[m.fromR][m.fromC];
-      sim[m.fromR][m.fromC] = null;
-      if (isKingInCheck(sim, 'w')) score += 2.5;
-      if (isSquareAttacked(sim, m.toR, m.toC, 'w')) {
+      const sim = applyMove(state, m.fromR, m.fromC, m.toR, m.toC, 'q');
+      if (isKingInCheck(sim.board, 'w')) score += 2.5;
+      if (isSquareAttacked(sim.board, m.toR, m.toC, 'w')) {
         score -= (PIECE_VALUES[state.board[m.fromR][m.fromC].type] || 1) * 3;
       }
 
@@ -337,7 +257,7 @@ export function mountChessGame(container, { game, onFinish } = {}) {
     });
 
     const chosen = bestCandidates[Math.floor(Math.random() * bestCandidates.length)];
-    executeMove(chosen.fromR, chosen.fromC, chosen.toR, chosen.toC);
+    executeMove(chosen.fromR, chosen.fromC, chosen.toR, chosen.toC, 'q');
   };
 
   const renderCaptured = (list) => list.map((p) => pieceSvg(p.type, p.color, 18)).join('');
@@ -382,7 +302,7 @@ export function mountChessGame(container, { game, onFinish } = {}) {
             aria-label="${FILES[c]}${8 - r}${piece ? ` ${piece.color === 'w' ? 'White' : 'Black'} ${piece.type}` : ''}"
           >
             ${coordRank}
-            ${piece ? pieceSvg(piece.type, piece.color, 34) : ''}
+            ${piece ? pieceSvg(piece.type, piece.color, 36) : ''}
             ${legalMarker}
             ${coordFile}
           </button>
@@ -404,9 +324,9 @@ export function mountChessGame(container, { game, onFinish } = {}) {
         <div class="chess-board-wrap">
           <div class="arena-hud-bar ${state.turn === 'b' && state.status === 'playing' ? 'is-turn' : ''}">
             <div style="display:flex;align-items:center;gap:10px;">
-              ${getAvatarSvg('avatar-07', 'avatar--sm')}
+              ${getAvatarSvg(botAvatar, 'avatar--sm')}
               <div>
-                <strong style="font-size:0.9rem;">${state.opponentMode === 'bot' ? 'Tactician Bot (Black)' : 'Player 2 (Black)'}</strong>
+                <strong style="font-size:0.9rem;">${state.opponentMode === 'bot' ? `${escapeHtml(botName)} (Black)` : 'Player 2 (Black)'}</strong>
                 <div class="captured-tray">${renderCaptured(state.capturedByB)}</div>
               </div>
             </div>
@@ -431,7 +351,7 @@ export function mountChessGame(container, { game, onFinish } = {}) {
 
         <aside class="arena-panel">
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn--sm ${state.opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="bot" style="flex:1;">vs Bot</button>
+            <button type="button" class="btn btn--sm ${state.opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="bot" style="flex:1;">vs AI</button>
             <button type="button" class="btn btn--sm ${state.opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="local" style="flex:1;">Local 2P</button>
           </div>
 
@@ -482,17 +402,22 @@ export function mountChessGame(container, { game, onFinish } = {}) {
 
         const r = Number(sqBtn.getAttribute('data-sq-r'));
         const c = Number(sqBtn.getAttribute('data-sq-c'));
-        const isLegal = state.legalTargets.some((t) => t.r === r && t.c === c);
+        const legalTarget = state.legalTargets.find((t) => t.r === r && t.c === c);
 
-        if (state.selected && isLegal) {
-          executeMove(state.selected.r, state.selected.c, r, c);
+        if (state.selected && legalTarget) {
+          const movingPiece = state.board[state.selected.r][state.selected.c];
+          if (legalTarget.promotion && movingPiece?.type === 'p') {
+            promptPromotionChoice(state.selected.r, state.selected.c, r, c, movingPiece.color);
+          } else {
+            executeMove(state.selected.r, state.selected.c, r, c);
+          }
           return;
         }
 
         const clickedPiece = state.board[r][c];
         if (clickedPiece && clickedPiece.color === state.turn) {
           state.selected = { r, c };
-          state.legalTargets = getLegalMoves(state.board, r, c);
+          state.legalTargets = getLegalMoves(state, r, c);
           render();
         } else {
           state.selected = null;
@@ -509,12 +434,12 @@ export function mountChessGame(container, { game, onFinish } = {}) {
     container.querySelector('#chess-undo')?.addEventListener('click', () => {
       if (!state.undoStack.length || state.status !== 'playing') return;
       clearTimers();
-      // In bot mode undo 2 plies back to player's turn if possible
       const steps = state.opponentMode === 'bot' && state.turn === 'w' && state.undoStack.length >= 2 ? 2 : 1;
       for (let i = 0; i < steps; i += 1) {
         const snap = state.undoStack.pop();
         if (snap) {
           state.board = snap.board;
+          state.castling = snap.castling;
           state.turn = snap.turn;
           state.lastMove = snap.lastMove;
           state.moveHistory = snap.moveHistory;
@@ -542,7 +467,10 @@ export function mountChessGame(container, { game, onFinish } = {}) {
         message: 'Forfeit this game to your opponent?',
         confirmLabel: 'Resign',
         danger: true,
-        onConfirm: () => finalizeMatch(state.turn === 'w' ? 'won_b' : 'won_w', 'Resignation')
+        onConfirm: () => finalizeMatch(
+          state.opponentMode === 'bot' ? 'won_b' : (state.turn === 'w' ? 'won_b' : 'won_w'),
+          'Resignation'
+        )
       });
     });
 
@@ -550,7 +478,7 @@ export function mountChessGame(container, { game, onFinish } = {}) {
     container.querySelector('#chess-new-match')?.addEventListener('click', () => initMatch(state.opponentMode));
   };
 
-  initMatch('bot');
+  initMatch(initialMode);
 
   timerInterval = window.setInterval(() => {
     if (!state || state.status !== 'playing') return;
