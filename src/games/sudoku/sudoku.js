@@ -11,6 +11,7 @@ import {
   renderNextLevelButton,
   setGameLevel
 } from '../../services/levels.js';
+import { launchConfetti } from '../../utils/fx.js';
 import { escapeHtml, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 import { evaluateCompletedUnits, generateUniqueSudoku } from './sudoku-engine.js';
@@ -168,7 +169,7 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
 
     if (digit !== state.solution[row][col]) {
       state.mistakes += 1;
-      playTone('error');
+      playTone(state.mistakes >= state.maxMistakes ? 'lose' : 'error');
 
       const hasUnitErr = unitEval.errorUnits.length > 0;
       state.feedback = {
@@ -278,6 +279,9 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
     }
 
     render();
+    if (state.status === 'won') {
+      launchConfetti(container.querySelector('.sudoku-result-card'));
+    }
   };
 
   const eraseCell = () => {
@@ -366,7 +370,7 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
       const won = state.status === 'won';
       const nextLv = won ? state.lastAdvance?.nextLevel : null;
       container.innerHTML = `
-        <div class="bento-card" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
+        <div class="bento-card sudoku-result-card animate-pop" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
           ${won ? getTrophyIllustrationSvg() : ''}
           <span class="badge ${won ? 'badge--teal' : 'badge--danger'}">${won ? (isId ? 'PUZZLE SELESAI' : 'PUZZLE SOLVED') : (isId ? 'TERLALU BANYAK SALAH' : 'TOO MANY MISTAKES')}</span>
           <h1 class="section-h2">${won ? escapeHtml(t('sudoku.solvedTitle', { level: state.level })) : escapeHtml(t('sudoku.failedTitle'))}</h1>

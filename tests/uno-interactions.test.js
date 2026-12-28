@@ -14,7 +14,7 @@ describe('UNO tactile cards, 1-card UNO rule, emotes & Chess Level 1-10 AI', () 
     vi.useRealTimers();
   });
 
-  it('disables UNO callout button when holding more than 1 card and renders emote bar & Level bar', () => {
+  it('disables UNO callout button unless holding 1 card, shows visible opponent card fans, intro splash, and omits level bar', () => {
     const root = document.createElement('div');
     const cleanup = mountUnoGame(root, {
       game: { id: 'uno', title: 'UNO', category: 'card', xpBase: 60 },
@@ -24,8 +24,18 @@ describe('UNO tactile cards, 1-card UNO rule, emotes & Chess Level 1-10 AI', () 
     const unoBtn = root.querySelector('#uno-callout-btn');
     expect(unoBtn).not.toBeNull();
     expect(unoBtn.disabled).toBe(true);
-    expect(root.querySelector('[data-game-level-select="uno"]')).not.toBeNull();
+    expect(root.querySelector('[data-game-level-select="uno"]')).toBeNull();
     expect(root.querySelector('.uno-dir-ring')).not.toBeNull();
+
+    // All 3 opponent seats must display fanned card backs
+    const seats = root.querySelectorAll('[data-uno-seat]');
+    expect(seats).toHaveLength(3);
+    seats.forEach((seat) => {
+      expect(seat.querySelectorAll('.uno-fan__card').length).toBeGreaterThanOrEqual(5);
+    });
+
+    // Intro splash banner must appear when round begins
+    expect(root.querySelector('[data-uno-intro]')).not.toBeNull();
 
     const emoteBtns = root.querySelectorAll('[data-uno-emote]');
     expect(emoteBtns.length).toBeGreaterThanOrEqual(4);

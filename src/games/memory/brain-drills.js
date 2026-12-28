@@ -11,6 +11,7 @@ import {
   renderNextLevelButton,
   setGameLevel
 } from '../../services/levels.js';
+import { launchConfetti } from '../../utils/fx.js';
 import { escapeHtml, formatNumber, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 import {
@@ -41,7 +42,7 @@ function renderOutcomeCard(container, {
 }) {
   const isId = getLanguage() === 'id';
   container.innerHTML = `
-    <div class="bento-card" style="max-width:540px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;">
+    <div class="bento-card drill-result-card animate-pop" style="max-width:540px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;">
       ${won ? getTrophyIllustrationSvg() : ''}
       <span class="badge ${won ? 'badge--purple' : 'badge--danger'}">${escapeHtml(badgeText || (won ? game.title : (isId ? 'KESEMPATAN HABIS' : 'OUT OF CHANCES')))}</span>
       <h1 class="section-h2">${escapeHtml(title)}</h1>
@@ -57,6 +58,7 @@ function renderOutcomeCard(container, {
     if (typeof onNextLevel === 'function' && nextLevel) onNextLevel(nextLevel);
   });
   container.querySelector('#drill-replay')?.addEventListener('click', onReplay);
+  if (won) launchConfetti(container.querySelector('.drill-result-card'));
 }
 
 /* 1. REACTION TEST */

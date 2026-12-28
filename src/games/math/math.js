@@ -11,6 +11,7 @@ import {
   renderNextLevelButton,
   setGameLevel
 } from '../../services/levels.js';
+import { launchConfetti } from '../../utils/fx.js';
 import { escapeHtml, formatNumber, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 
@@ -187,7 +188,7 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
       ? 15
       : Math.max(25, Math.min(180, Math.round((state.score / 18) * spec.xpMult) + (isDaily ? 40 : 15)));
 
-    playTone(isLoss ? 'error' : 'win');
+    playTone(isLoss ? 'lose' : 'win');
 
     const summary = recordCompletedGame({
       gameId: 'math-challenge',
@@ -206,6 +207,7 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
     });
     if (typeof onFinish === 'function') onFinish();
     render();
+    if (!isLoss) launchConfetti(container.querySelector('.math-result-card'));
   };
 
   const submitAnswer = (pickedIndex) => {
@@ -260,7 +262,7 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
       const won = state.status === 'won';
       const nextLv = won ? state.lastAdvance?.nextLevel : null;
       container.innerHTML = `
-        <div class="bento-card" style="max-width:580px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
+        <div class="bento-card math-result-card animate-pop" style="max-width:580px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
           ${won ? getTrophyIllustrationSvg() : ''}
           <span class="badge ${won ? 'badge--purple' : 'badge--danger'}">${won ? (isId ? 'SPRINT SELESAI' : 'SPRINT COMPLETE') : (isId ? 'TERLALU BANYAK SALAH' : 'TOO MANY MISTAKES')} · Lv.${state.level}</span>
           <h1 class="section-h2">${won ? `${isId ? 'Skor' : 'Score'}: <span class="tabular-nums">${formatNumber(state.score)}</span>` : (isId ? 'Kesempatan Habis' : 'Out of Chances')}</h1>

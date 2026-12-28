@@ -12,6 +12,7 @@ import {
   setGameLevel
 } from '../../services/levels.js';
 import { saveMatchResultRecord } from '../../services/supabase.js';
+import { launchConfetti } from '../../utils/fx.js';
 import { escapeHtml, formatNumber, iconSvg } from '../../utils/helpers.js';
 import { navigateTo } from '../../utils/router.js';
 import { playTone } from '../../utils/sound.js';
@@ -371,7 +372,7 @@ export function mountQuizBattle(container, { game, roomConfig = null, shellContr
     const rank = sorted.findIndex((p) => p.isHuman) + 1;
     const won = rank === 1;
     const spec = getLevelSpec(activeLevel);
-    playTone(won ? 'win' : 'tap');
+    playTone(won ? 'win' : 'lose');
 
     if (won) {
       state.lastAdvance = advanceGameLevelOnWin('quiz-battle', activeLevel);
@@ -418,6 +419,7 @@ export function mountQuizBattle(container, { game, roomConfig = null, shellContr
     });
     if (typeof onFinish === 'function') onFinish();
     render();
+    if (won) launchConfetti(container.querySelector('.quiz-result-card'));
   };
 
   const handleKeydown = (e) => {
@@ -437,7 +439,7 @@ export function mountQuizBattle(container, { game, roomConfig = null, shellContr
       const winner = sorted[0];
       const nextLv = winner.isHuman ? state.lastAdvance?.nextLevel : null;
       container.innerHTML = `
-        <div class="bento-card" style="max-width:580px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
+        <div class="bento-card quiz-result-card animate-pop" style="max-width:580px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
           ${getTrophyIllustrationSvg()}
           <span class="badge ${winner.isHuman ? 'badge--teal' : 'badge--neutral'}">${isId ? 'ARENA SELESAI' : 'ARENA COMPLETE'} · Lv.${activeLevel}</span>
           <h1 class="section-h2">${winner.isHuman ? (isId ? 'Juara 1 Kuis!' : '1st Place Victory!') : `${escapeHtml(winner.name)} ${isId ? 'Memimpin Klasemen' : 'Leads the Table'}`}</h1>

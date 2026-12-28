@@ -163,9 +163,9 @@ a {
 }
 
 @keyframes mindora-pop {
-  0% { transform: scale(0.92); }
-  65% { transform: scale(1.06); }
-  100% { transform: scale(1); }
+  0% { opacity: 0; transform: scale(0.88); }
+  70% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes mindora-float {
@@ -173,22 +173,18 @@ a {
   50% { transform: translateY(-4px); }
 }
 
-.animate-fade-up {
-  animation: mindora-fade-up 240ms var(--ease-tactile) both;
-}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion="true"]) .animate-fade-up {
+    animation: mindora-fade-up 260ms var(--ease-tactile) both;
+  }
 
-.animate-pop {
-  animation: mindora-pop 280ms var(--ease-tactile) both;
+  :root:not([data-reduced-motion="true"]) .animate-pop {
+    animation: mindora-pop 340ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
   }
 }

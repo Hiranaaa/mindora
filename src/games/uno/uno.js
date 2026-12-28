@@ -3,16 +3,8 @@ import { openModal } from '../../components/modal.js';
 import { showToast } from '../../components/toast.js';
 import { ensureGuestProfile, recordCompletedGame } from '../../services/guest.js';
 import { getLanguage, t } from '../../services/i18n.js';
-import {
-  advanceGameLevelOnWin,
-  bindLevelBar,
-  getGameLevelState,
-  getLevelSpec,
-  renderLevelBar,
-  renderNextLevelButton,
-  setGameLevel
-} from '../../services/levels.js';
 import { saveMatchResultRecord } from '../../services/supabase.js';
+import { launchConfetti, popCalloutBadge, showGameIntroSplash } from '../../utils/fx.js';
 import { escapeHtml, iconSvg } from '../../utils/helpers.js';
 import { navigateTo } from '../../utils/router.js';
 import { playTone } from '../../utils/sound.js';
@@ -20,6 +12,27 @@ import { playTone } from '../../utils/sound.js';
 const COLORS = ['red', 'blue', 'yellow', 'green'];
 const RING_COLORS = { red: '#FB7185', blue: '#60A5FA', green: '#34D399', yellow: '#FACC15' };
 const UNO_PACE_MS = { relaxed: 960, standard: 660, snappy: 400 };
+
+const UNO_INTRO_EMBLEM_SVG = `
+  <svg width="112" height="68" viewBox="0 0 112 68" fill="none" aria-hidden="true">
+    <g transform="rotate(-18 32 42)">
+      <rect x="14" y="10" width="32" height="46" rx="6" fill="#EF4444" stroke="#FFFFFF" stroke-width="2.5"/>
+      <ellipse cx="30" cy="33" rx="10" ry="15" transform="rotate(-22 30 33)" fill="#FFFFFF"/>
+    </g>
+    <g transform="rotate(-6 48 36)">
+      <rect x="32" y="6" width="32" height="46" rx="6" fill="#2563EB" stroke="#FFFFFF" stroke-width="2.5"/>
+      <ellipse cx="48" cy="29" rx="10" ry="15" transform="rotate(-22 48 29)" fill="#FFFFFF"/>
+    </g>
+    <g transform="rotate(7 64 36)">
+      <rect x="48" y="6" width="32" height="46" rx="6" fill="#FACC15" stroke="#FFFFFF" stroke-width="2.5"/>
+      <ellipse cx="64" cy="29" rx="10" ry="15" transform="rotate(-22 64 29)" fill="#FFFFFF"/>
+    </g>
+    <g transform="rotate(19 80 42)">
+      <rect x="64" y="10" width="32" height="46" rx="6" fill="#10B981" stroke="#FFFFFF" stroke-width="2.5"/>
+      <ellipse cx="80" cy="33" rx="10" ry="15" transform="rotate(-22 80 33)" fill="#FFFFFF"/>
+    </g>
+  </svg>
+`;
 
 function colorLabel(color) {
   return t(`uno.${color}`) || color;
@@ -129,11 +142,12 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
   const baseBotDelay = UNO_PACE_MS[roomConfig?.aiPace] || UNO_PACE_MS.standard;
   const lobbyBots = (roomConfig?.players || []).filter((p) => p.isBot);
 
-  let activeLevel = getGameLevelState(game.id).currentLevel;
   let state = null;
   let botTimeout = null;
   let unoGraceTimeout = null;
   let replyTimeout = null;
+  let dealTimeout = null;
+  let introCleanup = null;
   let botCatchTimeouts = new Map();
   let bubbleTimeouts = new Map();
   let teamScore = { A: 0, B: 0 };
@@ -142,9 +156,13 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     if (botTimeout) window.clearTimeout(botTimeout);
     if (unoGraceTimeout) window.clearTimeout(unoGraceTimeout);
     if (replyTimeout) window.clearTimeout(replyTimeout);
+    if (dealTimeout) window.clearTimeout(dealTimeout);
+    if (introCleanup) introCleanup();
     botTimeout = null;
     unoGraceTimeout = null;
     replyTimeout = null;
+    dealTimeout = null;
+    introCleanup = null;
     botCatchTimeouts.forEach((id) => window.clearTimeout(id));
     botCatchTimeouts.clear();
     bubbleTimeouts.forEach((id) => window.clearTimeout(id));
@@ -164,11 +182,6 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       }
     }, durationMs);
     bubbleTimeouts.set(seatIdx, timer);
-  };
-
-  const getBotDelay = () => {
-    const spec = getLevelSpec(activeLevel);
-    return Math.max(300, Math.round(baseBotDelay * spec.aiDelayMult));
   };
 
   const drawCards = (count) => {
@@ -237,11 +250,34 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       direction: 1, // 1 = CW, -1 = CCW
       statusText: t('uno.yourTurnMatch', { color: colorLabel(firstCard.color), value: firstCard.value }),
       winnerSeat: null,
-      lastAdvance: null,
+      isDealing: true,
+      lastActionPop: null,
+      discardAnim: true,
       startedAt: Date.now()
     };
 
+    playTone('shuffle');
     render();
+
+    const feltEl = container.querySelector('.uno-felt');
+    if (feltEl) {
+      introCleanup = showGameIntroSplash(feltEl, {
+        badgeText: teamMode ? '2v2 TEAM ARENA' : '1v3 CLASSIC TABLE',
+        title: teamMode ? 'UNO 2v2!' : 'UNO!',
+        subtitle: isId ? 'Mengocok & membagikan 7 kartu...' : 'Shuffling deck & dealing 7 cards...',
+        emblemHtml: UNO_INTRO_EMBLEM_SVG,
+        extraAttr: 'data-uno-intro',
+        durationMs: 820
+      });
+    }
+
+    dealTimeout = window.setTimeout(() => {
+      if (state) {
+        state.isDealing = false;
+        state.discardAnim = false;
+      }
+      playTone('cardDeal');
+    }, 680);
   };
 
   const isPlayable = (card) => {
@@ -266,28 +302,18 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       else teamScore.B += 1;
     }
 
-    const spec = getLevelSpec(activeLevel);
     const durationSec = Math.max(8, Math.round((Date.now() - state.startedAt) / 1000));
-    const xpEarned = playerWon ? Math.round(game.xpBase * spec.xpMult) : 25;
+    const xpEarned = playerWon ? game.xpBase : 25;
 
-    playTone(playerWon ? 'win' : 'tap');
-
-    let adv = null;
-    if (playerWon) {
-      adv = advanceGameLevelOnWin(game.id, activeLevel);
-      state.lastAdvance = adv;
-      if (adv.newlyUnlocked) {
-        showToast({ message: t('level.unlockedToast', { level: adv.unlockedLevel }), type: 'success' });
-      }
-    }
+    playTone(playerWon ? 'win' : 'lose');
 
     const summary = recordCompletedGame({
       gameId: game.id,
       gameTitle: game.title,
       category: game.category,
-      mode: teamMode ? `2v2 Team · Lv.${activeLevel}` : `1v3 FFA · Lv.${activeLevel}`,
+      mode: teamMode ? '2v2 Team' : '1v3 Classic',
       result: playerWon ? 'win' : 'loss',
-      score: playerWon ? Math.round(500 * spec.xpMult) : 180,
+      score: playerWon ? 500 : 180,
       xpEarned,
       durationSec
     });
@@ -319,11 +345,11 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     });
     if (typeof onFinish === 'function') onFinish();
     render(matchRecord.matchId);
+    if (playerWon) launchConfetti(container.querySelector('.uno-result-card'));
   };
 
   const triggerHumanUnoCatchCheck = () => {
     if (unoGraceTimeout) window.clearTimeout(unoGraceTimeout);
-    const graceMs = activeLevel <= 3 ? 2800 : activeLevel <= 7 ? 2100 : 1600;
     unoGraceTimeout = window.setTimeout(() => {
       if (!state || state.winnerSeat) return;
       const human = state.seats[0];
@@ -331,7 +357,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
         const isId = getLanguage() === 'id';
         human.hand.push(...drawCards(2));
         human.catchable = false;
-        playTone('error');
+        playTone('catch');
         const catcher = state.seats[1];
         setSeatBubble(1, isId ? 'Ketahuan! +2 😈' : 'Caught! +2 😈');
         showToast({
@@ -342,15 +368,13 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
         });
         render();
       }
-    }, graceMs);
+    }, 2200);
   };
 
   const handleBotReachingUno = (seatIndex) => {
     const seat = state.seats[seatIndex];
     const isId = getLanguage() === 'id';
-    const spec = getLevelSpec(activeLevel);
-    // At easier levels, bots sometimes forget to shout UNO briefly so the player can catch them!
-    const shoutsImmediately = Math.random() < (0.45 + spec.aiSkill * 0.45);
+    const shoutsImmediately = Math.random() < 0.72;
     if (shoutsImmediately) {
       seat.unoCalled = true;
       seat.catchable = false;
@@ -363,7 +387,6 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     } else {
       seat.unoCalled = false;
       seat.catchable = true;
-      const catchWindowMs = Math.max(1500, 2600 - activeLevel * 100);
       const timer = window.setTimeout(() => {
         if (!state || state.winnerSeat) return;
         const s = state.seats[seatIndex];
@@ -374,7 +397,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
           setSeatBubble(seatIndex, 'UNO! 😅', 2200);
           render();
         }
-      }, catchWindowMs);
+      }, 2100);
       botCatchTimeouts.set(seatIndex, timer);
     }
   };
@@ -384,6 +407,8 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     const seat = state.seats[seatIndex];
     const [card] = seat.hand.splice(cardIndex, 1);
     state.discard.push(card);
+    state.isDealing = false;
+    state.discardAnim = true;
 
     const nextColor = card.color === 'wild' ? (chosenWildColor || 'blue') : card.color;
     state.activeColor = nextColor;
@@ -398,7 +423,6 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       return;
     }
 
-    // Check reaching exactly 1 card (Tap UNO only when sisa 1!)
     if (seat.hand.length === 1) {
       if (seat.isHuman) {
         seat.unoCalled = false;
@@ -415,6 +439,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     }
 
     let step = 1;
+    let actionPop = null;
     const colorText = colorLabel(nextColor);
     let actionNote = isId
       ? `${seat.name} memainkan ${card.color === 'wild' ? `${colorText} ` : ''}${card.value}.`
@@ -422,6 +447,8 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
 
     if (card.value === 'Rev') {
       state.direction *= -1;
+      playTone('skip');
+      actionPop = { seatIdx: seatIndex, text: '⇄ REVERSE!', variant: 'teal' };
       actionNote = isId
         ? `${seat.name} membalik arah giliran!`
         : `${seat.name} reversed turn direction!`;
@@ -432,6 +459,8 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       const skippedIdx = (seatIndex + state.direction + 4) % 4;
       const skipped = state.seats[skippedIdx];
       step = 2;
+      playTone('skip');
+      actionPop = { seatIdx: skippedIdx, text: isId ? '⊘ LEWAT!' : '⊘ SKIPPED!', variant: 'danger' };
       actionNote = isId
         ? `${seat.name} melewati giliran ${skipped.name}!`
         : `${seat.name} skipped ${skipped.name}!`;
@@ -445,6 +474,8 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       victim.unoCalled = false;
       victim.catchable = false;
       step = 2;
+      playTone('capture');
+      actionPop = { seatIdx: victimIdx, text: '+2 KARTU!', variant: 'danger' };
       actionNote = isId
         ? `${seat.name} memberi +2 kartu ke ${victim.name}!`
         : `${seat.name} hit ${victim.name} with +2!`;
@@ -458,18 +489,32 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       victim.unoCalled = false;
       victim.catchable = false;
       step = 2;
+      playTone('capture');
+      actionPop = { seatIdx: victimIdx, text: '+4 WILD!', variant: 'danger' };
       actionNote = isId
         ? `${seat.name} menjatuhkan Wild +4 (${colorText}) ke ${victim.name}!`
         : `${seat.name} dropped Wild +4 (${colorText}) on ${victim.name}!`;
       if (!victim.isHuman) {
         setSeatBubble(victimIdx, isId ? 'Ampun +4!! 😭' : 'Nooo +4!! 😭');
       }
+    } else if (card.color === 'wild') {
+      playTone('wild');
+      actionPop = { seatIdx: seatIndex, text: colorText.toUpperCase(), variant: 'gold' };
+    } else {
+      playTone('cardPlay');
     }
 
     state.statusText = actionNote;
+    state.lastActionPop = actionPop;
     advanceTurn(step);
-    playTone('tap');
     render();
+    if (actionPop) {
+      const targetAnchor = actionPop.seatIdx === 0
+        ? container.querySelector('.uno-center')
+        : container.querySelector(`[data-uno-seat="${actionPop.seatIdx}"]`);
+      popCalloutBadge(targetAnchor || container.querySelector('.uno-center'), actionPop.text, actionPop.variant);
+      state.lastActionPop = null;
+    }
     scheduleBotIfNeeded();
   };
 
@@ -502,14 +547,12 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
 
   const pickBotMove = (seatIndex) => {
     const seat = state.seats[seatIndex];
-    const spec = getLevelSpec(activeLevel);
     const playable = seat.hand
       .map((card, index) => ({ card, index }))
       .filter((item) => isPlayable(item.card));
     if (!playable.length) return null;
 
-    // Easy levels (Lv.1-2): relaxed semi-random choice
-    if (Math.random() > spec.aiSkill) {
+    if (Math.random() > 0.78) {
       return playable[Math.floor(Math.random() * playable.length)];
     }
 
@@ -526,7 +569,6 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       const isAttack = card.value === '+2' || card.value === '+4' || card.value === 'Skip';
 
       if (card.color === 'wild') {
-        // Save Wilds unless needed or opponent is close to winning
         sc += seat.hand.length <= 2 ? 12 : -4;
       } else {
         sc += 4;
@@ -585,12 +627,15 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
         seat.hand.push(...drawn);
         seat.unoCalled = false;
         seat.catchable = false;
+        state.isDealing = false;
+        state.discardAnim = false;
+        playTone('cardDraw');
         state.statusText = isId ? `${seat.name} mengambil 1 kartu.` : `${seat.name} drew 1 card.`;
         advanceTurn(1);
         render();
         scheduleBotIfNeeded();
       }
-    }, getBotDelay() + humanVulnerableDelay);
+    }, baseBotDelay + humanVulnerableDelay);
   };
 
   const cardInnerHtml = (card) => {
@@ -602,34 +647,52 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     `;
   };
 
-  const renderSeatCard = (seat, seatIdx, isTurn) => {
+  const renderSeatFan = (handLen, orientation = 'top', isDealing = false) => {
+    const shown = Math.max(1, Math.min(handLen, orientation === 'top' ? 9 : 7));
+    const mid = (shown - 1) / 2;
+    const cards = Array.from({ length: shown }, (_, i) => {
+      const dist = i - mid;
+      const rot = orientation === 'top'
+        ? (dist * -5.2).toFixed(1)
+        : orientation === 'left'
+          ? (dist * 6).toFixed(1)
+          : (dist * -6).toFixed(1);
+      const yShift = Math.round(Math.abs(dist) * 2.2);
+      const dealClass = isDealing ? 'is-deal-in' : '';
+      return `<i class="uno-fan__card ${dealClass}" style="--frot:${rot}deg;--fy:${yShift}px;--di:${i};"></i>`;
+    }).join('');
+    return `<div class="uno-fan uno-fan--${orientation}" aria-hidden="true">${cards}</div>`;
+  };
+
+  const renderSeatCard = (seat, seatIdx, isTurn, orientation = 'top') => {
     const isId = getLanguage() === 'id';
-    const fanCount = Math.min(seat.hand.length, 10);
-    const fan = Array.from({ length: fanCount }, () => '<i class="uno-fan__card"></i>').join('');
     const showUnoBadge = seat.hand.length === 1 && seat.unoCalled;
     const showCatchBtn = seat.hand.length === 1 && seat.catchable && !seat.unoCalled;
 
     return `
-      <div class="uno-opp ${isTurn ? 'is-turn' : ''} ${showUnoBadge ? 'is-uno' : ''}" data-uno-seat="${seatIdx}">
+      <div class="uno-opp uno-opp--${orientation} ${isTurn ? 'is-turn' : ''} ${showUnoBadge ? 'is-uno' : ''}" data-uno-seat="${seatIdx}">
         ${seat.bubble ? `<span class="uno-bubble" role="status">${escapeHtml(seat.bubble)}</span>` : ''}
         ${isTurn ? `<span class="uno-turn-tag">${isId ? 'Giliran' : 'Turn'}</span>` : ''}
         ${showUnoBadge ? '<span class="uno-uno-badge" aria-label="UNO">UNO!</span>' : ''}
+
         <div class="uno-opp__id">
-          ${getAvatarSvg(seat.avatarId, 'avatar--sm')}
+          <div class="uno-opp__avatar-wrap">
+            ${getAvatarSvg(seat.avatarId, 'avatar--sm')}
+            <span class="uno-seat-count tabular-nums" aria-label="${seat.hand.length} cards">${seat.hand.length}</span>
+          </div>
           <div class="uno-opp__meta">
             <strong>${escapeHtml(seat.name)}</strong>
             ${seat.team ? `<span class="uno-team uno-team--${seat.team.toLowerCase()}">${isId ? 'Tim' : 'Team'} ${seat.team}</span>` : ''}
           </div>
         </div>
-        <div class="uno-fan" aria-hidden="true">${fan}</div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span class="uno-count tabular-nums">${seat.hand.length} ${isId ? 'kartu' : 'cards'}</span>
-          ${showCatchBtn ? `
-            <button type="button" class="uno-catch-btn" data-catch-uno="${seatIdx}">
-              ${isId ? 'Tangkap! +2' : 'Catch! +2'}
-            </button>
-          ` : ''}
-        </div>
+
+        ${renderSeatFan(seat.hand.length, orientation, state.isDealing)}
+
+        ${showCatchBtn ? `
+          <button type="button" class="uno-catch-btn" data-catch-uno="${seatIdx}">
+            ${isId ? 'Tangkap! +2' : 'Catch! +2'}
+          </button>
+        ` : ''}
       </div>
     `;
   };
@@ -638,29 +701,20 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     const isId = getLanguage() === 'id';
     if (state.winnerSeat) {
       const playerWon = teamMode ? state.winnerSeat.team === 'A' : state.winnerSeat.isHuman;
-      const nextLv = playerWon ? state.lastAdvance?.nextLevel : null;
       container.innerHTML = `
-        <div class="bento-card" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
+        <div class="bento-card uno-result-card animate-pop" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
           ${getTrophyIllustrationSvg()}
-          <span class="badge ${playerWon ? 'badge--teal' : 'badge--neutral'}">${teamMode ? `Team A ${teamScore.A} — ${teamScore.B} Team B` : (isId ? 'RONDE SELESAI' : 'ROUND COMPLETE')} · Lv.${activeLevel}</span>
+          <span class="badge ${playerWon ? 'badge--teal' : 'badge--neutral'}">${teamMode ? `Team A ${teamScore.A} — ${teamScore.B} Team B` : (isId ? 'RONDE SELESAI' : 'ROUND COMPLETE')}</span>
           <h1 class="section-h2">${teamMode ? (playerWon ? (isId ? 'Tim A Menang!' : 'Team A Wins the Round!') : (isId ? 'Tim B Menang!' : 'Team B Takes the Round!')) : `${escapeHtml(state.winnerSeat.name)} ${isId ? 'Menang!' : 'Wins!'}`}</h1>
           <p style="color:var(--ink-secondary);">
             ${escapeHtml(state.winnerSeat.name)} ${isId ? 'berhasil menghabiskan semua kartunya lebih dulu.' : 'emptied their hand first.'}
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
-            ${nextLv ? renderNextLevelButton(nextLv, 'uno-next-level') : ''}
             <button type="button" class="btn btn--primary" id="uno-next-round">${iconSvg('refresh', 16)}<span>${isId ? 'Main Ronde Lagi' : 'Play Next Round'}</span></button>
             ${lastMatchId ? `<button type="button" class="btn btn--secondary" id="uno-view-results">${isId ? 'Ringkasan Tanding' : 'Full Match Summary'}</button>` : ''}
           </div>
         </div>
       `;
-      container.querySelector('#uno-next-level')?.addEventListener('click', () => {
-        if (nextLv) {
-          setGameLevel(game.id, nextLv);
-          activeLevel = nextLv;
-          initRound();
-        }
-      });
       container.querySelector('#uno-next-round')?.addEventListener('click', initRound);
       container.querySelector('#uno-view-results')?.addEventListener('click', () => navigateTo(`/multiplayer/results/${lastMatchId}`));
       return;
@@ -670,21 +724,27 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     const leftOpp = state.seats[1];
     const topSeat = state.seats[2];
     const rightOpp = state.seats[3];
+    const prevDiscard = state.discard.length > 1 ? state.discard[state.discard.length - 2] : null;
     const topDiscard = state.discard[state.discard.length - 1];
     const humanTurn = state.turnIndex === 0;
-    // Strictly allow tapping UNO ONLY when remaining card is exactly 1!
     const canTapUno = human.hand.length === 1 && !human.unoCalled;
     const humanHasUnoBadge = human.hand.length === 1 && human.unoCalled;
     const mid = (human.hand.length - 1) / 2;
+    const anyHumanPlayable = humanTurn && human.hand.some((c) => isPlayable(c));
+    const discardJustPlayed = state.discardAnim;
+    state.discardAnim = false;
 
     const handHtml = human.hand.map((card, i) => {
       const playable = humanTurn && isPlayable(card);
-      const tilt = human.hand.length <= 12 ? ((i - mid) * 1.4).toFixed(1) : '0';
+      const dist = i - mid;
+      const tilt = (dist * Math.min(2.6, 18 / Math.max(4, human.hand.length))).toFixed(1);
+      const arc = Math.round(Math.abs(dist) * Math.min(2.2, 12 / Math.max(4, human.hand.length)));
+      const dealCls = state.isDealing ? 'is-deal-in' : '';
       return `
         <button
           type="button"
-          class="uno-card uno-card--${card.color} uno-hand-card ${playable ? 'is-playable' : 'is-unplayable'}"
-          style="--tilt:${tilt}deg;"
+          class="uno-card uno-card--${card.color} uno-hand-card ${playable ? 'is-playable' : 'is-unplayable'} ${dealCls}"
+          style="--tilt:${tilt}deg;--arc:${arc}px;--di:${i};"
           data-play-card="${i}"
           ${playable ? '' : 'disabled'}
           aria-label="${card.color} ${card.value}"
@@ -696,54 +756,56 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     const emotes = getEmotes();
 
     container.innerHTML = `
-      <div class="uno-table">
-        <div class="arena-hud-bar">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="uno-table animate-fade-up">
+        <div class="arena-hud-bar uno-top-hud">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             ${teamMode
               ? `<span class="badge badge--navy tabular-nums">${isId ? 'Tim A' : 'Team A'}: ${teamScore.A}</span><span class="badge badge--pink tabular-nums">${isId ? 'Tim B' : 'Team B'}: ${teamScore.B}</span>`
               : `<span class="badge badge--pink">${escapeHtml(t('uno.classic'))}</span>`}
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;justify-content:flex-end;">
-            <div style="max-width:340px;width:100%;">
-              ${renderLevelBar(game.id, { activeLevel, compact: true })}
-            </div>
-            <button type="button" class="btn btn--secondary btn--sm" id="uno-restart-btn">${iconSvg('refresh', 14)}<span>${escapeHtml(t('play.newRound'))}</span></button>
-          </div>
+          <button type="button" class="btn btn--secondary btn--sm" id="uno-restart-btn">${iconSvg('refresh', 14)}<span>${escapeHtml(t('play.newRound'))}</span></button>
         </div>
 
         <div class="uno-felt">
-          <div class="uno-felt-top">${renderSeatCard(topSeat, 2, state.turnIndex === 2)}</div>
+          <div class="uno-felt-top">${renderSeatCard(topSeat, 2, state.turnIndex === 2, 'top')}</div>
 
           <div class="uno-felt-mid">
-            <div class="uno-felt-side">${renderSeatCard(leftOpp, 1, state.turnIndex === 1)}</div>
+            <div class="uno-felt-side uno-felt-side--left">${renderSeatCard(leftOpp, 1, state.turnIndex === 1, 'left')}</div>
 
             <div class="uno-center">
+              <div class="uno-orbit-halo ${state.direction === -1 ? 'is-ccw' : ''}" style="--ring:${ring};" aria-hidden="true"></div>
+
               <div class="uno-dir-ring ${state.direction === -1 ? 'is-ccw' : ''}" style="--ring:${ring};">
-                <span class="uno-dir-ring__arrow" aria-hidden="true">${iconSvg('refresh', 13)}</span>
+                <span class="uno-dir-ring__arrow" aria-hidden="true">${iconSvg('refresh', 12)}</span>
                 <span>${state.direction === 1 ? escapeHtml(t('uno.clockwise')) : escapeHtml(t('uno.counterClockwise'))}</span>
               </div>
 
               <div class="uno-piles">
                 <div class="uno-pile">
-                  <button type="button" class="uno-card uno-card--back ${humanTurn ? 'is-drawable' : ''}" id="uno-draw-pile" ${humanTurn ? '' : 'disabled'} aria-label="Draw card from deck">
+                  <button type="button" class="uno-card uno-card--back ${humanTurn ? 'is-drawable' : ''} ${humanTurn && !anyHumanPlayable ? 'is-draw-hint' : ''}" id="uno-draw-pile" ${humanTurn ? '' : 'disabled'} aria-label="Draw card from deck">
                     <span class="uno-card__oval"><b class="uno-card__value is-long">UNO</b></span>
                   </button>
                   <span class="uno-pile__label tabular-nums">${escapeHtml(t('uno.drawPile', { count: state.deck.length }))}</span>
                 </div>
-                <div class="uno-pile">
-                  <div class="uno-card uno-card--${state.activeColor} uno-discard" style="--ring:${ring};">${cardInnerHtml(topDiscard)}</div>
+
+                <div class="uno-pile uno-pile--discard">
+                  <div class="uno-discard-stack">
+                    ${prevDiscard ? `<div class="uno-card uno-card--${prevDiscard.color} uno-discard-under" aria-hidden="true">${cardInnerHtml(prevDiscard)}</div>` : ''}
+                    <div class="uno-card uno-card--${state.activeColor} uno-discard ${discardJustPlayed ? 'is-slam' : ''}" style="--ring:${ring};">${cardInnerHtml(topDiscard)}</div>
+                  </div>
                   <span class="uno-pile__label"><i class="uno-dot" style="background:${ring};--ring:${ring};"></i>${escapeHtml(colorLabel(state.activeColor))}</span>
                 </div>
               </div>
+
               <p class="uno-status" aria-live="polite">${escapeHtml(state.statusText)}</p>
             </div>
 
-            <div class="uno-felt-side">${renderSeatCard(rightOpp, 3, state.turnIndex === 3)}</div>
+            <div class="uno-felt-side uno-felt-side--right">${renderSeatCard(rightOpp, 3, state.turnIndex === 3, 'right')}</div>
           </div>
 
           <div class="uno-human">
             <div class="uno-human__bar">
-              <div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;">
+              <div class="uno-human__identity">
                 ${getAvatarSvg(human.avatarId, 'avatar--sm')}
                 <strong class="uno-human__name">${escapeHtml(human.name)}${teamMode ? ` · ${isId ? 'Tim A' : 'Team A'}` : ''}</strong>
                 <span class="badge ${humanTurn ? 'badge--yellow' : 'badge--neutral'}">${humanTurn ? escapeHtml(t('play.yourTurn')) : escapeHtml(t('play.waiting'))}</span>
@@ -751,36 +813,30 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
                 ${human.bubble ? `<span class="uno-bubble uno-bubble--human" role="status">${escapeHtml(human.bubble)}</span>` : ''}
               </div>
 
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <div class="uno-emote-bar" role="group" aria-label="${isId ? 'Reaksi cepat meja' : 'Quick table reactions'}">
-                  ${emotes.map((em) => `
-                    <button type="button" class="uno-emote-btn" data-uno-emote="${escapeHtml(em.text)}">${escapeHtml(em.text)}</button>
-                  `).join('')}
-                </div>
-                <button
-                  type="button"
-                  class="btn btn--sm ${canTapUno ? 'uno-callout-btn--ready' : humanHasUnoBadge ? 'btn--primary' : 'btn--secondary'}"
-                  id="uno-callout-btn"
-                  ${canTapUno ? '' : 'disabled'}
-                  title="${isId ? 'Hanya bisa ditekan saat kartu tersisa 1' : 'Enabled only when you have 1 card left'}"
-                >
-                  <span>${humanHasUnoBadge ? escapeHtml(t('uno.unoCalled')) : canTapUno ? (isId ? 'TAP UNO!' : 'TAP UNO!') : `${escapeHtml(t('uno.callUno'))} (${isId ? 'sisa 1' : '1 left'})`}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                class="uno-callout-orb ${canTapUno ? 'uno-callout-btn--ready' : humanHasUnoBadge ? 'is-called' : ''}"
+                id="uno-callout-btn"
+                ${canTapUno ? '' : 'disabled'}
+                title="${isId ? 'Hanya bisa ditekan saat kartu tersisa 1' : 'Enabled only when you have 1 card left'}"
+              >
+                <span>${humanHasUnoBadge ? escapeHtml(t('uno.unoCalled')) : canTapUno ? 'TAP UNO!' : `${escapeHtml(t('uno.callUno'))} (${isId ? 'sisa 1' : '1 left'})`}</span>
+              </button>
             </div>
 
-            <div class="uno-hand-scroll ${human.hand.length > 9 ? 'is-crowded' : ''}">
+            <div class="uno-emote-bar" role="group" aria-label="${isId ? 'Reaksi cepat meja' : 'Quick table reactions'}">
+              ${emotes.map((em) => `
+                <button type="button" class="uno-emote-btn" data-uno-emote="${escapeHtml(em.text)}">${escapeHtml(em.text)}</button>
+              `).join('')}
+            </div>
+
+            <div class="uno-hand-scroll ${human.hand.length >= 6 ? 'is-fanned' : ''}" style="--cards:${human.hand.length};">
               ${handHtml}
             </div>
           </div>
         </div>
       </div>
     `;
-
-    bindLevelBar(container, game.id, (pickedLevel) => {
-      activeLevel = pickedLevel;
-      initRound();
-    });
 
     container.querySelectorAll('[data-play-card]').forEach((cardBtn) => {
       cardBtn.addEventListener('click', () => {
@@ -803,7 +859,8 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       human.hand.push(...drawn);
       human.unoCalled = false;
       human.catchable = false;
-      playTone('tap');
+      state.isDealing = false;
+      playTone('cardDraw');
       state.statusText = t('uno.drewCard');
       advanceTurn(1);
       render();
@@ -834,7 +891,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
         target.hand.push(...drawCards(2));
         target.catchable = false;
         target.unoCalled = false;
-        playTone('uno');
+        playTone('catch');
         setSeatBubble(targetIdx, isId ? 'Ketahuan! +2 😱' : 'Caught! +2 😱', 2400);
         setSeatBubble(0, isId ? 'Tertangkap! ⚡' : 'Gotcha! ⚡', 2000);
         showToast({
@@ -853,7 +910,6 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
         playTone('emote');
         setSeatBubble(0, text, 2200);
         render();
-        // Playful rival reaction ~55% of the time
         if (Math.random() < 0.55) {
           const botIdx = 1 + Math.floor(Math.random() * 3);
           const replies = isId

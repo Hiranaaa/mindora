@@ -11,6 +11,7 @@ import {
   renderNextLevelButton,
   setGameLevel
 } from '../../services/levels.js';
+import { launchConfetti } from '../../utils/fx.js';
 import { escapeHtml, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 
@@ -27,6 +28,7 @@ const GLYPH_SHAPES = [
   { id: 'bolt', svg: '<polygon points="22,4 10,22 19,22 16,36 30,17 21,17" fill="#F59E0B" stroke="#0F172A" stroke-width="1.4"/>' }
 ];
 
+const CARD_BACK_CREST = '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true"><circle cx="14" cy="14" r="10" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-dasharray="3 2"/><polygon points="14,7 19.5,14 14,21 8.5,14" fill="rgba(255,255,255,0.85)"/></svg>';
 const PACE_MS = { relaxed: 820, standard: 520, snappy: 300 };
 
 function pairsForLevel(level) {
@@ -67,16 +69,18 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     state = {
       pairCount,
       cards: deck,
-      seenMemory: new Map(), // glyphId -> Set of indices bot has seen
+      seenMemory: new Map(),
       flipped: [],
       moves: 0,
-      turn: 0, // 0 = Player 1, 1 = AI or Player 2
+      turn: 0,
       scores: [0, 0],
       locked: false,
       done: false,
+      isFreshDeal: true,
       lastAdvance: null,
       startedAt: Date.now()
     };
+    playTone('cardDeal');
     render();
   };
 
@@ -94,7 +98,7 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     const spec = getLevelSpec(activeLevel);
     const isTie = isBattle && state.scores[0] === state.scores[1];
     const won = isBattle ? state.scores[0] > state.scores[1] : true;
-    playTone(won ? 'win' : 'tap');
+    playTone(won ? 'win' : isTie ? 'success' : 'lose');
 
     if (won && (!isBattle || opponentMode === 'bot')) {
       state.lastAdvance = advanceGameLevelOnWin(game.id, activeLevel);
@@ -121,6 +125,7 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     summary.newlyUnlocked.forEach((ach) => showToast({ message: `Achievement Unlocked: ${ach.title}`, type: 'info' }));
     if (typeof onFinish === 'function') onFinish();
     render();
+    if (won) launchConfetti(container.querySelector('.memory-result-card'));
   };
 
   const flipCard = (idx) => {
@@ -128,10 +133,11 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     const card = state.cards[idx];
     if (!card || card.revealed || card.matched) return;
 
+    state.isFreshDeal = false;
     card.revealed = true;
     rememberCard(idx);
     state.flipped.push(idx);
-    playTone('tap');
+    playTone('cardFlip');
     render();
 
     if (state.flipped.length < 2) return;
@@ -162,6 +168,7 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
         cardB.revealed = false;
         state.flipped = [];
         state.locked = false;
+        playTone('tap');
         if (isBattle) state.turn = state.turn === 0 ? 1 : 0;
         render();
         if (isBattle && opponentMode === 'bot' && state.turn === 1) scheduleBotMove();
@@ -179,7 +186,6 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
       const hidden = state.cards.map((c, i) => (!c.matched && !c.revealed ? i : -1)).filter((i) => i !== -1);
       if (hidden.length < 2) return;
 
-      // Check if bot recalls a known unmatched pair (scales with Level 1-10)
       let knownPair = null;
       if (Math.random() < spec.aiSkill * 0.92) {
         for (const [, indices] of state.seenMemory.entries()) {
@@ -227,7 +233,7 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
             : (won ? (isId ? 'Duel Memori Dimenangkan!' : 'Memory Duel Won!') : `${escapeHtml(botName)} ${isId ? 'Menang Lebih Banyak Pasang' : 'Took More Pairs'}`);
 
       container.innerHTML = `
-        <div class="bento-card" style="max-width:520px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;">
+        <div class="bento-card memory-result-card animate-pop" style="max-width:520px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;">
           ${getTrophyIllustrationSvg()}
           <span class="badge ${won ? 'badge--teal' : 'badge--neutral'}">${isBattle ? `${state.scores[0]} — ${state.scores[1]} ${isId ? 'PASANG' : 'PAIRS'}` : `${state.moves} ${isId ? 'LANGKAH' : 'MOVES'}`}</span>
           <h1 class="section-h2">${heading}</h1>
@@ -251,9 +257,11 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
 
     const p2Label = opponentMode === 'local' ? (isId ? 'Pemain 2' : 'Player 2') : botName;
     const isFiveCol = state.pairCount >= 10;
+    const freshDeal = state.isFreshDeal;
+    state.isFreshDeal = false;
 
     container.innerHTML = `
-      <div style="max-width:540px;margin-inline:auto;display:flex;flex-direction:column;gap:14px;">
+      <div class="animate-fade-up" style="max-width:540px;margin-inline:auto;display:flex;flex-direction:column;gap:14px;">
         ${isBattle ? `
           <div style="display:flex;gap:8px;width:100%;">
             <button type="button" class="btn btn--sm ${opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-mem-mode="bot" style="flex:1;">${escapeHtml(t('play.vsAi'))}</button>
@@ -281,12 +289,16 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
             return `
               <button
                 type="button"
-                class="memory-tile ${c.matched ? 'is-matched' : open ? 'is-revealed' : ''}"
+                class="memory-tile ${c.matched ? 'is-matched' : open ? 'is-revealed' : ''} ${freshDeal ? 'is-deal-in' : ''}"
+                style="--di:${idx};"
                 data-mem-idx="${idx}"
                 ${locked ? 'disabled' : ''}
                 aria-label="${open ? c.id : `Card ${idx + 1}`}"
               >
-                ${open ? `<svg width="40" height="40" viewBox="0 0 40 40">${c.svg}</svg>` : '<span>?</span>'}
+                <span class="memory-tile__inner">
+                  <span class="memory-tile__face memory-tile__face--back" aria-hidden="true">${CARD_BACK_CREST}</span>
+                  <span class="memory-tile__face memory-tile__face--front"><svg width="40" height="40" viewBox="0 0 40 40">${c.svg}</svg></span>
+                </span>
               </button>
             `;
           }).join('')}
