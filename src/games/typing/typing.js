@@ -12,8 +12,9 @@ import {
   setGameLevel
 } from '../../services/levels.js';
 import { getSettings, saveSettings } from '../../services/storage.js';
+import { launchConfetti } from '../../utils/fx.js';
 import { escapeHtml, formatNumber, iconSvg } from '../../utils/helpers.js';
-import { playTone } from '../../utils/sound.js';
+import { playTone, unlockAudio } from '../../utils/sound.js';
 
 const WORD_POOL_EN = [
   'logic', 'board', 'puzzle', 'sprint', 'focus', 'matrix', 'rhythm', 'signal', 'pattern', 'strategy',
@@ -229,7 +230,10 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
     container.querySelector('#tr-sfx-toggle')?.addEventListener('click', () => {
       const next = !getSettings().soundEnabled;
       saveSettings({ soundEnabled: next });
-      if (next) playTone('key');
+      if (next) {
+        unlockAudio();
+        playTone('key');
+      }
       const btn = container.querySelector('#tr-sfx-toggle');
       const isId = getLanguage() === 'id';
       if (btn) {
@@ -337,7 +341,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
     container.innerHTML = `
       <div class="tr-arena">
         ${settingsHtml()}
-        <div class="bento-card tr-result">
+        <div class="bento-card tr-result animate-pop">
           ${getTrophyIllustrationSvg()}
           <span class="badge ${rank === 1 ? 'badge--teal' : 'badge--neutral'}">${ordinal} · +${xp} XP · Lv.${activeLevel}</span>
           <h1 class="section-h2 tabular-nums">${formatNumber(wpm)} WPM</h1>
@@ -366,6 +370,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
     });
     container.querySelector('#tr-next')?.addEventListener('click', () => newRace());
     container.querySelector('#tr-retry')?.addEventListener('click', () => newRace(sameText));
+    if (rank === 1) launchConfetti(container.querySelector('.tr-result'));
   };
 
   const lane = (name, avatarId, barId, pctId, isMe) => {
@@ -411,7 +416,38 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
     bindSettings();
 
     const input = container.querySelector('#tr-input');
+    let lastKeySfxAt = 0;
+
+    const triggerKeySfx = (toneType) => {
+      lastKeySfxAt = Date.now();
+      playTone(toneType);
+    };
+
     input?.focus();
+    ['pointerdown', 'touchstart'].forEach((evt) => {
+      input?.addEventListener(evt, () => unlockAudio(), { passive: true });
+    });
+
+    input?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        newRace(state.text);
+        return;
+      }
+      if (state.done || e.ctrlKey || e.metaKey || e.altKey) return;
+      unlockAudio();
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        triggerKeySfx('key');
+        return;
+      }
+      if (e.key.length === 1) {
+        const expected = state.text[state.typed.length];
+        if (e.key !== expected) triggerKeySfx('keyError');
+        else if (e.key === ' ') triggerKeySfx('keySpace');
+        else triggerKeySfx('key');
+      }
+    });
+
     input?.addEventListener('input', (e) => {
       if (state.done) return;
       const prevLen = state.typed.length;
@@ -422,30 +458,22 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
       state.typed = e.target.value.slice(0, state.text.length);
       if (e.target.value.length > state.text.length) e.target.value = state.typed;
 
-      // Tactile mechanical keyboard sound FX per keystroke!
-      if (state.typed.length > prevLen) {
-        const lastIdx = state.typed.length - 1;
-        const ch = state.typed[lastIdx];
-        const expected = state.text[lastIdx];
-        if (ch !== expected) {
-          playTone('keyError');
-        } else if (ch === ' ') {
-          playTone('keySpace');
-        } else {
-          playTone('key');
+      // Mobile soft-keyboard fallback when keydown fires 'Unidentified' or before IME commit
+      if (Date.now() - lastKeySfxAt > 25) {
+        if (state.typed.length > prevLen) {
+          const lastIdx = state.typed.length - 1;
+          const ch = state.typed[lastIdx];
+          const expected = state.text[lastIdx];
+          if (ch !== expected) triggerKeySfx('keyError');
+          else if (ch === ' ') triggerKeySfx('keySpace');
+          else triggerKeySfx('key');
+        } else if (state.typed.length < prevLen) {
+          triggerKeySfx('key');
         }
-      } else if (state.typed.length < prevLen) {
-        playTone('key');
       }
 
       refreshLive();
       if (state.typed.length >= state.text.length) finishRace();
-    });
-    input?.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        newRace(state.text);
-      }
     });
   };
 

@@ -38,6 +38,7 @@ import { applySettingsToDocument, getSettings, shouldWarnStorage, toggleTheme } 
 import { getGameById } from './utils/constants.js';
 import { iconSvg } from './utils/helpers.js';
 import { matchRoute, navigateTo, parseHash } from './utils/router.js';
+import { didToneFireInCurrentClick, initGlobalAudioUnlock, playTone } from './utils/sound.js';
 
 let cleanupActivePage = null;
 
@@ -149,10 +150,11 @@ function renderApp() {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
 
-// Global delegation for Language (EN/ID), Theme Toggle, and Game Card Rules (?) modal
+// Global delegation for Language (EN/ID), Theme Toggle, Game Card Rules (?) modal, and universal UI SFX
 document.addEventListener('click', (event) => {
   const langBtn = event.target.closest?.('[data-toggle-lang]');
   if (langBtn) {
+    playTone('uiTap');
     const nextLang = toggleLanguage();
     renderApp();
     showToast({
@@ -165,6 +167,7 @@ document.addEventListener('click', (event) => {
 
   const themeBtn = event.target.closest?.('[data-toggle-theme]');
   if (themeBtn) {
+    playTone('uiTap');
     const next = toggleTheme();
     syncThemeToggleControls();
     showToast({
@@ -176,11 +179,26 @@ document.addEventListener('click', (event) => {
   }
 
   const trigger = event.target.closest?.('[data-open-rules]');
-  if (!trigger) return;
-  const gameId = trigger.getAttribute('data-open-rules');
-  const game = getGameById(gameId);
-  if (game) {
-    openGameRulesModal(game);
+  if (trigger) {
+    playTone('uiTap');
+    const gameId = trigger.getAttribute('data-open-rules');
+    const game = getGameById(gameId);
+    if (game) {
+      openGameRulesModal(game);
+    }
+    return;
+  }
+
+  if (!didToneFireInCurrentClick()) {
+    const navTarget = event.target.closest?.('a.primary-nav__link, a.bottom-nav__item, a.game-card__link, a.btn');
+    if (navTarget) {
+      playTone('nav');
+      return;
+    }
+    const uiTarget = event.target.closest?.('button:not(:disabled), [role="tab"], [role="switch"]');
+    if (uiTarget) {
+      playTone('uiTap');
+    }
   }
 });
 
@@ -189,12 +207,14 @@ document.addEventListener('submit', (event) => {
   const searchForm = event.target.closest?.('#navbar-search-form');
   if (!searchForm) return;
   event.preventDefault();
+  playTone('nav');
   const input = searchForm.querySelector('#navbar-search-input');
   const q = (input?.value || '').trim();
   navigateTo(q ? `/games?q=${encodeURIComponent(q)}` : '/games');
 });
 
 // Boot application
+initGlobalAudioUnlock();
 applySettingsToDocument();
 ensureGuestProfile();
 if (shouldWarnStorage()) {
