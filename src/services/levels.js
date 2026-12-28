@@ -4,6 +4,27 @@ import { readStorage, STORAGE_KEYS, writeStorage } from './storage.js';
 
 export const MAX_GAME_LEVEL = 10;
 
+export const LEVELED_GAMES = new Set([
+  'memory-match',
+  'memory-battle',
+  'sudoku',
+  'math-challenge',
+  'quiz-battle',
+  'typing-race',
+  'word-scramble',
+  'number-sequence',
+  'shape-rotation',
+  'spot-difference',
+  'iq-logic',
+  'visual-search',
+  'attention-challenge',
+  'reaction-test'
+]);
+
+export function isLeveledGame(gameId) {
+  return LEVELED_GAMES.has(gameId);
+}
+
 const LEVEL_SPECS = [
   { level: 1, tier: 'easy', aiSkill: 0.16, aiDelayMult: 1.2, xpMult: 1.0, badgeClass: 'badge--teal' },
   { level: 2, tier: 'easy', aiSkill: 0.28, aiDelayMult: 1.12, xpMult: 1.1, badgeClass: 'badge--teal' },
@@ -95,6 +116,7 @@ export function advanceGameLevelOnWin(gameId, completedLevel) {
 }
 
 export function renderLevelBar(gameId, { activeLevel, unlockedLevel, compact = false } = {}) {
+  if (!isLeveledGame(gameId)) return '';
   const state = getGameLevelState(gameId);
   const current = clampLevel(activeLevel ?? state.currentLevel);
   const unlocked = Math.max(current, clampLevel(unlockedLevel ?? state.unlockedLevel));
@@ -127,6 +149,7 @@ export function renderLevelBar(gameId, { activeLevel, unlockedLevel, compact = f
 }
 
 export function bindLevelBar(container, gameId, onSelectLevel) {
+  if (!isLeveledGame(gameId)) return;
   const select = container.querySelector(`[data-game-level-select="${gameId}"]`);
   select?.addEventListener('change', (e) => {
     const picked = clampLevel(e.target.value);

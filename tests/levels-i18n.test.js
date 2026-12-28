@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { getLanguage, setLanguage, toggleLanguage, t, getLocalizedGame } from '../src/services/i18n.js';
 import {
   MAX_GAME_LEVEL,
+  LEVELED_GAMES,
+  isLeveledGame,
   getGameLevelState,
   setGameLevel,
   advanceGameLevelOnWin,
@@ -49,12 +51,31 @@ describe('Progressive Game Level 1-10 service', () => {
     localStorage.clear();
   });
 
-  it('starts every game at Level 1 (Easy) and unlocks the next level on win up to MAX_GAME_LEVEL', () => {
-    const initial = getGameLevelState('uno');
+  it('applies levels only to progression games (memory, sudoku, brain drills, typing) and excludes classic board/card tables', () => {
+    expect(LEVELED_GAMES.has('memory-match')).toBe(true);
+    expect(LEVELED_GAMES.has('memory-battle')).toBe(true);
+    expect(LEVELED_GAMES.has('sudoku')).toBe(true);
+    expect(LEVELED_GAMES.has('math-challenge')).toBe(true);
+    expect(LEVELED_GAMES.has('typing-race')).toBe(true);
+
+    expect(isLeveledGame('uno')).toBe(false);
+    expect(isLeveledGame('uno-2v2')).toBe(false);
+    expect(isLeveledGame('checkers')).toBe(false);
+    expect(isLeveledGame('chess')).toBe(false);
+    expect(isLeveledGame('ludo')).toBe(false);
+    expect(isLeveledGame('connect-four')).toBe(false);
+    expect(isLeveledGame('tic-tac-toe')).toBe(false);
+
+    expect(renderLevelBar('checkers')).toBe('');
+    expect(renderLevelBar('uno')).toBe('');
+  });
+
+  it('starts every leveled game at Level 1 (Easy) and unlocks the next level on win up to MAX_GAME_LEVEL', () => {
+    const initial = getGameLevelState('memory-match');
     expect(initial.currentLevel).toBe(1);
     expect(initial.unlockedLevel).toBe(1);
 
-    const afterWin1 = advanceGameLevelOnWin('uno', 1);
+    const afterWin1 = advanceGameLevelOnWin('memory-match', 1);
     expect(afterWin1.unlockedLevel).toBe(2);
     expect(afterWin1.nextLevel).toBe(2);
     expect(afterWin1.newlyUnlocked).toBe(true);
@@ -62,25 +83,25 @@ describe('Progressive Game Level 1-10 service', () => {
     // Unlock up to 10 and ensure cap at MAX_GAME_LEVEL (10)
     let state;
     for (let lv = 2; lv <= MAX_GAME_LEVEL; lv += 1) {
-      state = advanceGameLevelOnWin('uno', lv);
+      state = advanceGameLevelOnWin('memory-match', lv);
     }
     expect(state.unlockedLevel).toBe(MAX_GAME_LEVEL);
     expect(state.nextLevel).toBeNull();
   });
 
   it('allows freely switching back to Level 1 (Easy) without losing unlocked highest level', () => {
-    advanceGameLevelOnWin('chess', 1);
-    advanceGameLevelOnWin('chess', 2);
-    advanceGameLevelOnWin('chess', 3);
-    expect(getGameLevelState('chess').unlockedLevel).toBe(4);
+    advanceGameLevelOnWin('sudoku', 1);
+    advanceGameLevelOnWin('sudoku', 2);
+    advanceGameLevelOnWin('sudoku', 3);
+    expect(getGameLevelState('sudoku').unlockedLevel).toBe(4);
 
     // Freely pick Easy Level 1
-    const picked = setGameLevel('chess', 1);
+    const picked = setGameLevel('sudoku', 1);
     expect(picked.currentLevel).toBe(1);
     expect(picked.unlockedLevel).toBe(4);
 
     // Winning Level 1 again does NOT downgrade unlockedLevel
-    const replayWin = advanceGameLevelOnWin('chess', 1);
+    const replayWin = advanceGameLevelOnWin('sudoku', 1);
     expect(replayWin.unlockedLevel).toBe(4);
     expect(replayWin.newlyUnlocked).toBe(false);
     expect(replayWin.nextLevel).toBe(2);
@@ -102,6 +123,6 @@ describe('Progressive Game Level 1-10 service', () => {
     expect(html).toContain('Lv. 2');
 
     resetAllLocalProgress();
-    expect(getGameLevelState('chess').unlockedLevel).toBe(1);
+    expect(getGameLevelState('sudoku').unlockedLevel).toBe(1);
   });
 });

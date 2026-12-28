@@ -3,15 +3,7 @@ import { closeModal, openConfirmModal, openModal } from '../../components/modal.
 import { showToast } from '../../components/toast.js';
 import { ensureGuestProfile, recordCompletedGame } from '../../services/guest.js';
 import { getLanguage, t } from '../../services/i18n.js';
-import {
-  advanceGameLevelOnWin,
-  bindLevelBar,
-  getGameLevelState,
-  getLevelSpec,
-  renderLevelBar,
-  renderNextLevelButton,
-  setGameLevel
-} from '../../services/levels.js';
+import { launchConfetti } from '../../utils/fx.js';
 import { escapeHtml, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 import {
@@ -71,7 +63,6 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
   const botName = botPeer?.username || 'Tactician Bot';
   const botAvatar = botPeer?.avatarId || 'avatar-07';
 
-  let activeLevel = getGameLevelState('chess').currentLevel;
   let state = null;
   let timerInterval = null;
   let botTimeout = null;
@@ -102,7 +93,6 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
       clocks: { w: clockSec, b: clockSec },
       status: 'playing', // playing | won_w | won_b | draw
       resultReason: '',
-      lastAdvance: null,
       startedAt: Date.now()
     };
     render();
@@ -116,29 +106,19 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     closeModal();
     shellControl?.markFinished?.(true);
 
-    const spec = getLevelSpec(activeLevel);
     const durationSec = Math.max(5, Math.round((Date.now() - state.startedAt) / 1000));
     const result = status === 'won_w' ? 'win' : status === 'draw' ? 'draw' : 'loss';
-    const xpEarned = result === 'win' ? Math.round(game.xpBase * spec.xpMult) : result === 'draw' ? 35 : 20;
+    const xpEarned = result === 'win' ? game.xpBase : result === 'draw' ? 35 : 20;
 
-    if (result === 'win') {
-      playTone('win');
-      const adv = advanceGameLevelOnWin('chess', activeLevel);
-      state.lastAdvance = adv;
-      if (adv.newlyUnlocked) {
-        showToast({ message: t('level.unlockedToast', { level: adv.unlockedLevel }), type: 'success' });
-      }
-    } else {
-      playTone('tap');
-    }
+    playTone(result === 'win' ? 'win' : result === 'draw' ? 'success' : 'lose');
 
     const summary = recordCompletedGame({
       gameId: 'chess',
       gameTitle: game.title,
       category: game.category,
-      mode: state.opponentMode === 'bot' ? `Solo vs AI · Lv.${activeLevel}` : 'Local 2P',
+      mode: state.opponentMode === 'bot' ? 'Solo vs AI' : 'Local 2P',
       result,
-      score: result === 'win' ? Math.round(1000 * spec.xpMult) : result === 'draw' ? 500 : 150,
+      score: result === 'win' ? 1000 : result === 'draw' ? 500 : 150,
       xpEarned,
       durationSec
     });
@@ -147,6 +127,9 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     });
     if (typeof onFinish === 'function') onFinish();
     render();
+    if (result === 'win') {
+      launchConfetti(container.querySelector('.chess-result-card'));
+    }
   };
 
   const executeMove = (fromR, fromC, toR, toC, promoteTo = 'q') => {
@@ -192,7 +175,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     state.legalTargets = [];
     state.turn = nextTurn;
 
-    playTone(captured || castle ? 'success' : 'tap');
+    playTone(givesCheck ? 'king' : captured || castle ? 'capture' : 'pieceMove');
 
     const oppMoves = getAllLegalMoves(state, nextTurn);
     if (oppMoves.length === 0) {
@@ -214,8 +197,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     render();
 
     if (state.status === 'playing' && state.opponentMode === 'bot' && state.turn === 'b') {
-      const delay = Math.max(260, Math.round(440 * getLevelSpec(activeLevel).aiDelayMult));
-      botTimeout = window.setTimeout(runBotMove, delay);
+      botTimeout = window.setTimeout(runBotMove, 440);
     }
   };
 
@@ -256,7 +238,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
 
   const runBotMove = () => {
     if (!state || state.status !== 'playing' || state.turn !== 'b') return;
-    const chosen = pickChessBotMove(state, 'b', activeLevel);
+    const chosen = pickChessBotMove(state, 'b', 5);
     if (!chosen) return;
     executeMove(chosen.fromR, chosen.fromC, chosen.toR, chosen.toC, 'q');
   };
@@ -278,6 +260,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
           (state.lastMove.fromR === r && state.lastMove.fromC === c)
           || (state.lastMove.toR === r && state.lastMove.toC === c)
         );
+        const isJustLanded = state.lastMove && state.lastMove.toR === r && state.lastMove.toC === c;
         const isCheckSq = checkKingPos && checkKingPos.r === r && checkKingPos.c === c;
 
         const cls = [
@@ -285,7 +268,8 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
           isLight ? 'chess-sq--light' : 'chess-sq--dark',
           isLast ? 'chess-sq--last' : '',
           isSelected ? 'chess-sq--selected' : '',
-          isCheckSq ? 'chess-sq--check' : ''
+          isCheckSq ? 'chess-sq--check' : '',
+          isJustLanded ? 'chess-sq--landed' : ''
         ].filter(Boolean).join(' ');
 
         const coordRank = c === 0 ? `<span class="chess-sq__coord-rank">${8 - r}</span>` : '';
@@ -321,10 +305,9 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     }
 
     const isId = getLanguage() === 'id';
-    const nextLv = state.status === 'won_w' ? state.lastAdvance?.nextLevel : null;
 
     container.innerHTML = `
-      <div class="arena-split arena-split--chess">
+      <div class="arena-split arena-split--chess animate-fade-up">
         <div class="chess-board-wrap">
           <div class="arena-hud-bar ${state.turn === 'b' && state.status === 'playing' ? 'is-turn' : ''}">
             <div style="display:flex;align-items:center;gap:10px;">
@@ -359,13 +342,10 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
             <button type="button" class="btn btn--sm ${state.opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="local" style="flex:1;">${escapeHtml(t('play.local2p'))}</button>
           </div>
 
-          ${state.opponentMode === 'bot' ? renderLevelBar('chess', { activeLevel, compact: true }) : ''}
-
           ${state.status !== 'playing' ? `
-            <div class="bento-card" style="padding:16px;text-align:center;background-color:var(--bg-canvas);display:flex;flex-direction:column;gap:10px;">
+            <div class="bento-card chess-result-card animate-pop" style="padding:16px;text-align:center;background-color:var(--bg-canvas);display:flex;flex-direction:column;gap:10px;">
               <div style="display:flex;justify-content:center;">${getTrophyIllustrationSvg()}</div>
               <span class="badge badge--navy">${escapeHtml(state.resultReason)}</span>
-              ${nextLv ? renderNextLevelButton(nextLv, 'chess-next-level') : ''}
               <button type="button" class="btn btn--primary btn--full" id="chess-new-match">${isId ? 'Main Tanding Baru' : 'Play New Match'}</button>
             </div>
           ` : `
@@ -402,11 +382,6 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
       </div>
     `;
 
-    bindLevelBar(container, 'chess', (picked) => {
-      activeLevel = picked;
-      initMatch(state.opponentMode);
-    });
-
     container.querySelectorAll('.chess-sq').forEach((sqBtn) => {
       sqBtn.addEventListener('click', () => {
         if (state.status !== 'playing') return;
@@ -428,6 +403,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
 
         const clickedPiece = state.board[r][c];
         if (clickedPiece && clickedPiece.color === state.turn) {
+          playTone('uiTap');
           state.selected = { r, c };
           state.legalTargets = getLegalMoves(state, r, c);
           render();
@@ -446,6 +422,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     container.querySelector('#chess-undo')?.addEventListener('click', () => {
       if (!state.undoStack.length || state.status !== 'playing') return;
       clearTimers();
+      playTone('uiTap');
       const steps = state.opponentMode === 'bot' && state.turn === 'w' && state.undoStack.length >= 2 ? 2 : 1;
       for (let i = 0; i < steps; i += 1) {
         const snap = state.undoStack.pop();
@@ -486,13 +463,6 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
       });
     });
 
-    container.querySelector('#chess-next-level')?.addEventListener('click', () => {
-      if (nextLv) {
-        setGameLevel('chess', nextLv);
-        activeLevel = nextLv;
-        initMatch(state.opponentMode);
-      }
-    });
     container.querySelector('#chess-restart')?.addEventListener('click', () => initMatch(state.opponentMode));
     container.querySelector('#chess-new-match')?.addEventListener('click', () => initMatch(state.opponentMode));
   };

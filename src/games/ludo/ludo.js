@@ -2,15 +2,7 @@ import { getAvatarSvg, getTrophyIllustrationSvg } from '../../components/game-ar
 import { showToast } from '../../components/toast.js';
 import { ensureGuestProfile, recordCompletedGame } from '../../services/guest.js';
 import { getLanguage, t } from '../../services/i18n.js';
-import {
-  advanceGameLevelOnWin,
-  bindLevelBar,
-  getGameLevelState,
-  getLevelSpec,
-  renderLevelBar,
-  renderNextLevelButton,
-  setGameLevel
-} from '../../services/levels.js';
+import { launchConfetti } from '../../utils/fx.js';
 import { escapeHtml, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 
@@ -106,12 +98,11 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   const profile = ensureGuestProfile();
   const baseBotDelay = LUDO_PACE_MS[roomConfig?.aiPace] || LUDO_PACE_MS.standard;
   const lobbyBots = (roomConfig?.players || []).filter((p) => p.isBot);
-  let activeLevel = getGameLevelState('ludo').currentLevel;
   let state = null;
   let botTimeout = null;
   let stepTimeout = null;
 
-  const getBotDelay = () => Math.max(220, Math.round(baseBotDelay * getLevelSpec(activeLevel).aiDelayMult));
+  const getBotDelay = () => baseBotDelay;
 
   const clearTimers = () => {
     if (botTimeout) window.clearTimeout(botTimeout);
@@ -138,11 +129,11 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       phase: 'roll', // 'roll' | 'move' | 'animating' | 'wait' | 'done'
       diceValue: 6,
       rolledThisTurn: false,
+      diceRollingAnim: false,
       consecutiveSixes: 0,
       eligibleTokens: [],
       logText: isId ? 'Giliranmu — tekan Kocok Dadu atau Spasi.' : 'Your turn — press Roll Dice or Spacebar.',
       winnerIndex: null,
-      lastAdvance: null,
       startedAt: Date.now()
     };
     render();
@@ -163,6 +154,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     state.turnIndex = (state.turnIndex + 1) % 4;
     state.phase = 'roll';
     state.rolledThisTurn = false;
+    state.diceRollingAnim = false;
     state.consecutiveSixes = 0;
     state.eligibleTokens = [];
     const active = state.players[state.turnIndex];
@@ -178,26 +170,18 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     state.winnerIndex = winnerIdx;
     state.phase = 'done';
     shellControl?.markFinished?.(true);
-    const spec = getLevelSpec(activeLevel);
     const won = winnerIdx === 0;
-    playTone(won ? 'win' : 'tap');
-
-    if (won) {
-      state.lastAdvance = advanceGameLevelOnWin('ludo', activeLevel);
-      if (state.lastAdvance.newlyUnlocked) {
-        showToast({ message: t('level.unlockedToast', { level: state.lastAdvance.unlockedLevel }), type: 'success' });
-      }
-    }
+    playTone(won ? 'win' : 'lose');
 
     const durationSec = Math.max(10, Math.round((Date.now() - state.startedAt) / 1000));
     const summary = recordCompletedGame({
       gameId: 'ludo',
       gameTitle: game.title,
       category: game.category,
-      mode: `4 Players · Lv.${activeLevel}`,
+      mode: '4 Players',
       result: won ? 'win' : 'loss',
-      score: won ? Math.round(400 * spec.xpMult) : 120,
-      xpEarned: won ? Math.round(game.xpBase * spec.xpMult) : 20,
+      score: won ? 400 : 120,
+      xpEarned: won ? game.xpBase : 20,
       durationSec
     });
     summary.newlyUnlocked.forEach((ach) => {
@@ -205,6 +189,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     });
     if (typeof onFinish === 'function') onFinish();
     render();
+    if (won) launchConfetti(container.querySelector('.ludo-result-card'));
   };
 
   const completeMoveLanding = (pIdx, tokenIdx, finalProg) => {
@@ -224,7 +209,8 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       });
     }
 
-    playTone(capturedOpp || finalProg === 56 ? 'success' : 'tap');
+    if (capturedOpp) playTone('capture');
+    else if (finalProg === 56) playTone('king');
 
     if (player.tokens.every((t) => t === 56)) {
       finishMatch(pIdx);
@@ -235,6 +221,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     if (bonusTurn) {
       state.phase = 'roll';
       state.rolledThisTurn = false;
+      state.diceRollingAnim = false;
       state.eligibleTokens = [];
       state.logText = capturedOpp
         ? `${player.name} captured a rival token! Bonus roll!`
@@ -272,7 +259,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       if (!state || state.phase !== 'animating') return;
       player.tokens[tokenIdx] += 1;
       stepsLeft -= 1;
-      playTone('tap');
+      playTone('tokenHop');
       render();
 
       if (stepsLeft > 0) {
@@ -286,8 +273,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   };
 
   const pickBestBotToken = (player, movable, roll) => {
-    const spec = getLevelSpec(activeLevel);
-    if (Math.random() > spec.aiSkill) {
+    if (Math.random() > 0.72) {
       return movable[Math.floor(Math.random() * movable.length)];
     }
 
@@ -302,7 +288,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
 
       const landed = getMainTrackIndex(state.turnIndex, nextP);
       if (landed !== null && SAFE_INDICES.has(landed)) {
-        sc += activeLevel >= 5 ? 26 : 10;
+        sc += 24;
       }
       if (landed !== null && !SAFE_INDICES.has(landed)) {
         const hitsOpp = state.players.some((o, oi) =>
@@ -327,7 +313,8 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     const roll = 1 + Math.floor(Math.random() * 6);
     state.diceValue = roll;
     state.rolledThisTurn = true;
-    playTone('tap');
+    state.diceRollingAnim = true;
+    playTone('diceRoll');
 
     if (roll === 6) {
       state.consecutiveSixes += 1;
@@ -413,27 +400,18 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     if (state.phase === 'done') {
       const won = state.winnerIndex === 0;
       const winner = state.players[state.winnerIndex];
-      const nextLv = won ? state.lastAdvance?.nextLevel : null;
       container.innerHTML = `
-        <div class="bento-card" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
+        <div class="bento-card ludo-result-card animate-pop" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
           ${getTrophyIllustrationSvg()}
-          <span class="badge ${won ? 'badge--teal' : 'badge--neutral'}">${won ? escapeHtml(t('play.victory')) : escapeHtml(t('play.matchFinished'))} · Lv.${activeLevel}</span>
+          <span class="badge ${won ? 'badge--teal' : 'badge--neutral'}">${won ? escapeHtml(t('play.victory')) : escapeHtml(t('play.matchFinished'))}</span>
           <h1 class="section-h2">${escapeHtml(winner.name)} ${isId ? 'Menang Ludo!' : 'Wins Ludo!'}</h1>
           <p style="color:var(--ink-secondary);">${isId ? 'Keempat bidak berhasil masuk ke rumah tengah.' : 'All four tokens safely reached the center home goal.'}</p>
           <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
-            ${nextLv ? renderNextLevelButton(nextLv, 'ludo-next-level') : ''}
             <button type="button" class="btn btn--primary" id="ludo-replay">${iconSvg('refresh', 16)}<span>${escapeHtml(t('play.playAgain'))}</span></button>
             <a href="#/games" class="btn btn--secondary">${escapeHtml(t('play.backToGames'))}</a>
           </div>
         </div>
       `;
-      container.querySelector('#ludo-next-level')?.addEventListener('click', () => {
-        if (nextLv) {
-          setGameLevel('ludo', nextLv);
-          activeLevel = nextLv;
-          initMatch();
-        }
-      });
       container.querySelector('#ludo-replay')?.addEventListener('click', initMatch);
       return;
     }
@@ -543,6 +521,9 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       pips.has(i) ? '<span class="dice-pip"></span>' : '<span></span>'
     ).join('');
 
+    const rollJustHappened = state.diceRollingAnim;
+    state.diceRollingAnim = false;
+
     const playerChipsHtml = state.players.map((p, idx) => {
       const cfg = PLAYER_CONFIGS[idx];
       const homeCount = p.tokens.filter((t) => t === 56).length;
@@ -582,7 +563,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       : '';
 
     container.innerHTML = `
-      <div class="arena-split arena-split--ludo">
+      <div class="arena-split arena-split--ludo animate-fade-up">
         <div>
           <div class="ludo-board-grid" role="grid" aria-label="15 by 15 Ludo board">
             ${yardsHtml}
@@ -592,8 +573,6 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
         </div>
 
         <aside class="arena-panel">
-          ${renderLevelBar('ludo', { activeLevel, compact: true })}
-
           <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
             <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
               <span class="eyebrow">${isId ? 'Giliran Aktif' : 'Active Turn'}</span>
@@ -604,7 +583,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
               <button
                 type="button"
                 id="ludo-dice-face-btn"
-                class="dice-face ${humanTurnRoll ? 'is-clickable' : ''} ${showWaitingDie ? 'is-waiting' : ''}"
+                class="dice-face ${humanTurnRoll ? 'is-clickable' : ''} ${showWaitingDie ? 'is-waiting' : ''} ${rollJustHappened ? 'is-rolling' : ''}"
                 ${humanTurnRoll ? '' : 'disabled'}
                 aria-label="Dice showing ${state.diceValue}. ${humanTurnRoll ? 'Click to roll dice' : ''}"
               >${diceHtml}</button>
@@ -635,11 +614,6 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
         </aside>
       </div>
     `;
-
-    bindLevelBar(container, 'ludo', (picked) => {
-      activeLevel = picked;
-      initMatch();
-    });
 
     container.querySelector('#ludo-roll-btn')?.addEventListener('click', rollDice);
     container.querySelector('#ludo-dice-face-btn')?.addEventListener('click', rollDice);

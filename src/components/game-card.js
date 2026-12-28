@@ -1,5 +1,5 @@
 import { getLanguage, t } from '../services/i18n.js';
-import { getGameLevelState } from '../services/levels.js';
+import { getGameLevelState, isLeveledGame } from '../services/levels.js';
 import { CATEGORY_LABELS } from '../utils/constants.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 import { getGameArtSvg } from './game-art.js';
@@ -25,8 +25,9 @@ export function renderGameCard(game, { eager = false, badgeOverride = null, subt
   const map = isId ? SHORT_CATEGORY_ID : SHORT_CATEGORY_EN;
   const categoryLabel = map[game.category] || CATEGORY_LABELS[game.category] || game.category;
   const modeLabel = badgeOverride || game.modeBadge;
-  const lvState = getGameLevelState(game.id);
-  const lvTag = lvState.unlockedLevel > 1 ? `Lv.${lvState.unlockedLevel}` : '';
+  const lvTag = isLeveledGame(game.id) && getGameLevelState(game.id).unlockedLevel > 1
+    ? `Lv.${getGameLevelState(game.id).unlockedLevel}`
+    : '';
   const extra = subtitleStat || lvTag;
   const subLabel = extra ? `${categoryLabel} · ${extra}` : categoryLabel;
 

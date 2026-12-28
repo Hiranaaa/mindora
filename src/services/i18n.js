@@ -24,7 +24,7 @@ const DICT = {
 
     'home.badge': 'PLAY INSTANTLY · 21 GAMES',
     'home.heroTitle': 'Pick a game.<br>Play in one tap.',
-    'home.heroDesc': 'Chess, UNO 2v2, Sudoku, Ludo, and rapid brain drills — zero sign-up, zero ads, progressive levels 1–10.',
+    'home.heroDesc': 'Chess, UNO 2v2, Sudoku, Ludo, and rapid brain drills — zero sign-up, zero ads, instant play.',
     'home.quickChess': 'Quick Play Chess',
     'home.surpriseMe': 'Surprise Me',
     'home.warmupTitle': 'Today’s 30-Sec Warmup',
@@ -52,7 +52,7 @@ const DICT = {
     'home.catMulti': '2P & Arena',
 
     'games.title': 'Games Library',
-    'games.subtitle': 'All 21 handcrafted games — every title supports Level 1–10 progression.',
+    'games.subtitle': 'All 21 handcrafted games — classic tables to play right away, plus Level 1–10 progression for memory & brain challenges.',
     'games.searchPlaceholder': 'Search by name, rule, or genre...',
     'games.allDifficulties': 'All Difficulties',
     'games.allModes': 'All Modes',
@@ -183,7 +183,7 @@ const DICT = {
 
     'home.badge': 'MAIN INSTAN · 21 GAME',
     'home.heroTitle': 'Pilih game.<br>Main sekali tap.',
-    'home.heroDesc': 'Catur, UNO 2v2, Sudoku, Ludo, kuis & asah otak — tanpa login, tanpa iklan, lengkap dengan Level 1–10.',
+    'home.heroDesc': 'Catur, UNO 2v2, Sudoku, Ludo, kuis & asah otak — tanpa login, tanpa iklan, langsung main.',
     'home.quickChess': 'Main Catur Cepat',
     'home.surpriseMe': 'Pilih Acak',
     'home.warmupTitle': 'Pemanasan 30 Detik Hari Ini',
@@ -211,7 +211,7 @@ const DICT = {
     'home.catMulti': '2P & Arena',
 
     'games.title': 'Perpustakaan Game',
-    'games.subtitle': 'Semua 21 game pilihan — tiap game punya progres Level 1–10 dari Mudah sampai Master.',
+    'games.subtitle': 'Semua 21 game pilihan — game klasik siap tanding instan, plus Level 1–10 pada game memori, logika & asah otak.',
     'games.searchPlaceholder': 'Cari nama game, aturan, atau kategori...',
     'games.allDifficulties': 'Semua Tingkat',
     'games.allModes': 'Semua Mode',
@@ -322,23 +322,22 @@ const DICT = {
 
 const ID_GAME_COPY = {
   chess: {
-    description: 'Duel catur penuh 8×8 lengkap dengan rokade, promosi pion, jam tanding, dan AI Level 1–10.',
+    description: 'Duel catur penuh 8×8 lengkap dengan rokade, promosi pion, jam tanding, dan mode AI / 2P Lokal.',
     rules: [
       'Pilih bidak untuk melihat kotak langkah legal dan tanda tangkap lawan.',
       'Lindungi Raja dan skakmat lawan. Pion di baris ujung otomatis bisa dipromosikan.',
-      'Menang membuka level AI yang makin tajam, atau kamu bisa pilih Level 1 (Mudah) kapan saja.'
+      'Bisa dimainkan melawan AI taktis maupun 2 Pemain Lokal bergantian.'
     ]
   },
   ludo: {
     description: 'Balapkan keempat pion mengelilingi papan Ludo menuju rumah tengah sambil menghindari tangkapan lawan.',
     rules: [
       'Lempar dadu (atau tekan Spasi). Angka 6 mengeluarkan pion dari kandang dan memberi lemparan bonus.',
-      'Mendarat di pion lawan mengembalikannya ke kandang; petak bintang (★) selalu aman.',
-      'Naik level membuat 3 lawan AI makin agresif mengejar tangkapan dan garis finis.'
+      'Mendarat di pion lawan mengembalikannya ke kandang; petak bintang (★) selalu aman.'
     ]
   },
   checkers: {
-    description: 'Permainan dam klasik 8×8 dengan lompatan beruntun dan promosi Raja bermahkota.',
+    description: 'Permainan dam papan kayu klasik 8×8 dengan lompatan beruntun dan promosi Raja bermahkota.',
     rules: [
       'Gerakkan bidak secara diagonal ke petak gelap yang kosong.',
       'Lompati bidak lawan untuk menangkapnya; lompatan beruntun aktif otomatis.',
@@ -350,22 +349,22 @@ const ID_GAME_COPY = {
     rules: [
       'Pilih kolom untuk menjatuhkan keping ke slot paling bawah yang tersedia.',
       'Susun 4 keping sejajar secara horizontal, vertikal, atau diagonal untuk menang.',
-      'Bisa dimainkan melawan AI Level 1–10 maupun 2 Pemain Lokal bergantian.'
+      'Bisa dimainkan melawan AI maupun 2 Pemain Lokal bergantian.'
     ]
   },
   'tic-tac-toe': {
-    description: 'Adu strategi cepat 3×3 mulai dari AI santai di Level 1 hingga tak terkalahkan di Level Master.',
+    description: 'Adu strategi cepat 3×3 melawan AI maupun 2 Pemain Lokal.',
     rules: [
       'Susun tiga simbol X atau O dalam satu baris, kolom, atau diagonal.',
-      'Level 1–3 cocok untuk pemanasan santai; Level 8–10 menggunakan minimax sempurna.'
+      'Pilih mode Lawan AI atau 2P Lokal kapan saja.'
     ]
   },
   uno: {
-    description: 'Meja kartu UNO klasik 1 lawan 3 dengan kartu aksi Skip, Reverse, +2, Wild, dan +4.',
+    description: 'Meja kartu UNO klasik 1 lawan 3 dengan tampilan tangan semua pemain, Skip, Reverse, +2, Wild, dan +4.',
     rules: [
       'Mainkan kartu yang warnanya atau angka/simbolnya sama dengan kartu teratas, atau pakai Wild.',
-      'Tekan tombol UNO! saat kartu di tangan tersisa 2 atau kurang.',
-      'Habiskan semua kartu di tangan duluan untuk menang dan membuka level berikutnya.'
+      'Tombol UNO! hanya menyala saat kartu tersisa 1 — segera tap sebelum lawan menangkapmu!',
+      'Kirim reaksi meja atau tangkap lawan yang lupa menekan UNO! saat sisa 1 kartu.'
     ]
   },
   'uno-2v2': {
