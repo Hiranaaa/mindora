@@ -68,6 +68,8 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
   let state = null;
   let timerInterval = null;
   let botTimeout = null;
+  let boardMounted = false;
+  let prevSqSigs = new Map();
 
   shellControl?.hideTimer?.();
 
@@ -80,6 +82,8 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     clearTimers();
     botDifficulty = nextDiff;
     selectedClockSec = nextClock;
+    boardMounted = false;
+    prevSqSigs.clear();
     shellControl?.markFinished?.(false);
     const base = createInitialChessState();
     state = {
@@ -91,6 +95,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
       selected: null,
       legalTargets: [],
       lastMove: null,
+      justLanded: null,
       moveHistory: [],
       capturedByW: [],
       capturedByB: [],
@@ -176,6 +181,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
 
     state.moveHistory.push(notation);
     state.lastMove = { fromR, fromC, toR, toC };
+    state.justLanded = { r: toR, c: toC };
     state.selected = null;
     state.legalTargets = [];
     state.turn = nextTurn;
@@ -251,170 +257,116 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
   const renderCaptured = (list) => list.map((p) => pieceSvg(p.type, p.color, 18)).join('');
 
   const render = () => {
+    const isId = getLanguage() === 'id';
     const inCheckColor = isKingInCheck(state.board, state.turn) ? state.turn : null;
     const checkKingPos = inCheckColor ? findKing(state.board, inCheckColor) : null;
+    const landedSq = state.justLanded;
+    state.justLanded = null;
 
-    const squaresHtml = [];
-    for (let r = 0; r < 8; r += 1) {
-      for (let c = 0; c < 8; c += 1) {
-        const isLight = (r + c) % 2 === 0;
-        const piece = state.board[r][c];
-        const isSelected = state.selected?.r === r && state.selected?.c === c;
-        const isLegal = state.legalTargets.some((t) => t.r === r && t.c === c);
-        const isLast = state.lastMove && (
-          (state.lastMove.fromR === r && state.lastMove.fromC === c)
-          || (state.lastMove.toR === r && state.lastMove.toC === c)
-        );
-        const isJustLanded = state.lastMove && state.lastMove.toR === r && state.lastMove.toC === c;
-        const isCheckSq = checkKingPos && checkKingPos.r === r && checkKingPos.c === c;
-
-        const cls = [
-          'chess-sq',
-          isLight ? 'chess-sq--light' : 'chess-sq--dark',
-          isLast ? 'chess-sq--last' : '',
-          isSelected ? 'chess-sq--selected' : '',
-          isCheckSq ? 'chess-sq--check' : '',
-          isJustLanded ? 'chess-sq--landed' : ''
-        ].filter(Boolean).join(' ');
-
-        const coordRank = c === 0 ? `<span class="chess-sq__coord-rank">${8 - r}</span>` : '';
-        const coordFile = r === 7 ? `<span class="chess-sq__coord-file">${FILES[c]}</span>` : '';
-        const legalMarker = isLegal
-          ? (piece ? '<span class="chess-sq__capture-ring"></span>' : '<span class="chess-sq__dot"></span>')
-          : '';
-
-        squaresHtml.push(`
-          <button
-            type="button"
-            class="${cls}"
-            data-sq-r="${r}"
-            data-sq-c="${c}"
-            aria-label="${FILES[c]}${8 - r}${piece ? ` ${piece.color === 'w' ? 'White' : 'Black'} ${piece.type}` : ''}"
-          >
-            ${coordRank}
-            ${piece ? pieceSvg(piece.type, piece.color, 36) : ''}
-            ${legalMarker}
-            ${coordFile}
-          </button>
-        `);
+    if (!boardMounted || !container.querySelector('#chess-root')) {
+      prevSqSigs.clear();
+      const skeletonSquares = [];
+      for (let r = 0; r < 8; r += 1) {
+        for (let c = 0; c < 8; c += 1) {
+          const isLight = (r + c) % 2 === 0;
+          skeletonSquares.push(`
+            <button
+              type="button"
+              class="chess-sq ${isLight ? 'chess-sq--light' : 'chess-sq--dark'}"
+              data-sq-r="${r}"
+              data-sq-c="${c}"
+            ></button>
+          `);
+        }
       }
-    }
 
-    const moveRows = [];
-    for (let i = 0; i < state.moveHistory.length; i += 2) {
-      moveRows.push(`
-        <span style="color:var(--ink-secondary);font-weight:700;">${i / 2 + 1}.</span>
-        <strong>${escapeHtml(state.moveHistory[i] || '')}</strong>
-        <strong>${escapeHtml(state.moveHistory[i + 1] || '')}</strong>
-      `);
-    }
-
-    const isId = getLanguage() === 'id';
-
-    container.innerHTML = `
-      <div class="arena-split arena-split--chess animate-fade-up">
-        <div class="chess-board-wrap">
-          <div class="arena-hud-bar ${state.turn === 'b' && state.status === 'playing' ? 'is-turn' : ''}">
-            <div style="display:flex;align-items:center;gap:10px;">
-              ${getAvatarSvg(botAvatar, 'avatar--sm')}
-              <div>
-                <strong style="font-size:0.9rem;">${state.opponentMode === 'bot' ? `${escapeHtml(botName)} (${isId ? 'Hitam' : 'Black'})` : (isId ? 'Pemain 2 (Hitam)' : 'Player 2 (Black)')}</strong>
-                <div class="captured-tray">${renderCaptured(state.capturedByB)}</div>
+      container.innerHTML = `
+        <div class="arena-split arena-split--chess animate-fade-up" id="chess-root">
+          <div class="chess-board-wrap">
+            <div class="arena-hud-bar" id="chess-hud-b">
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${getAvatarSvg(botAvatar, 'avatar--sm')}
+                <div>
+                  <strong style="font-size:0.9rem;" id="chess-name-b"></strong>
+                  <div class="captured-tray" id="chess-cap-b"></div>
+                </div>
               </div>
+              <span class="timer-badge" id="chess-clock-b"></span>
             </div>
-            <span class="timer-badge" id="chess-clock-b">${formatTime(state.clocks.b)}</span>
-          </div>
 
-          <div class="chess-board" role="grid" aria-label="8 by 8 Chess board">
-            ${squaresHtml.join('')}
-          </div>
+            <div class="chess-board" id="chess-board" role="grid" aria-label="8 by 8 Chess board">
+              ${skeletonSquares.join('')}
+            </div>
 
-          <div class="arena-hud-bar ${state.turn === 'w' && state.status === 'playing' ? 'is-turn' : ''}">
-            <div style="display:flex;align-items:center;gap:10px;">
-              ${getAvatarSvg(profile.avatarId, 'avatar--sm')}
-              <div>
-                <strong style="font-size:0.9rem;">${escapeHtml(profile.username)} (${isId ? 'Putih' : 'White'})</strong>
-                <div class="captured-tray">${renderCaptured(state.capturedByW)}</div>
+            <div class="arena-hud-bar" id="chess-hud-w">
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${getAvatarSvg(profile.avatarId, 'avatar--sm')}
+                <div>
+                  <strong style="font-size:0.9rem;" id="chess-name-w"></strong>
+                  <div class="captured-tray" id="chess-cap-w"></div>
+                </div>
               </div>
+              <span class="timer-badge" id="chess-clock-w"></span>
             </div>
-            <span class="timer-badge" id="chess-clock-w">${formatTime(state.clocks.w)}</span>
-          </div>
-        </div>
-
-        <aside class="arena-panel">
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn--sm ${state.opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="bot" style="flex:1;">${escapeHtml(t('play.vsAi'))}</button>
-            <button type="button" class="btn btn--sm ${state.opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="local" style="flex:1;">${escapeHtml(t('play.local2p'))}</button>
           </div>
 
-          ${state.opponentMode === 'bot' ? `
-            <div class="difficulty-bar">
+          <aside class="arena-panel">
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn--sm" data-chess-mode="bot" style="flex:1;">${escapeHtml(t('play.vsAi'))}</button>
+              <button type="button" class="btn btn--sm" data-chess-mode="local" style="flex:1;">${escapeHtml(t('play.local2p'))}</button>
+            </div>
+
+            <div class="difficulty-bar" id="chess-diff-bar">
               <span class="difficulty-bar__label">${isId ? 'Tantangan AI' : 'AI Challenge'}</span>
               <div class="difficulty-pills">
-                <button type="button" class="difficulty-pill ${botDifficulty === 2 ? 'is-active' : ''}" data-chess-diff="2">${isId ? 'Santai' : 'Casual'}</button>
-                <button type="button" class="difficulty-pill ${botDifficulty === 6 ? 'is-active' : ''}" data-chess-diff="6">${isId ? 'Taktis' : 'Tactical'}</button>
-                <button type="button" class="difficulty-pill ${botDifficulty === 10 ? 'is-active' : ''}" data-chess-diff="10">Master</button>
+                <button type="button" class="difficulty-pill" data-chess-diff="2">${isId ? 'Santai' : 'Casual'}</button>
+                <button type="button" class="difficulty-pill" data-chess-diff="6">${isId ? 'Taktis' : 'Tactical'}</button>
+                <button type="button" class="difficulty-pill" data-chess-diff="10">Master</button>
               </div>
             </div>
-          ` : ''}
 
-          <div class="difficulty-bar">
-            <span class="difficulty-bar__label">${isId ? 'Waktu' : 'Clock'}</span>
-            <div class="difficulty-pills">
-              <button type="button" class="difficulty-pill ${selectedClockSec === 600 ? 'is-active' : ''}" data-chess-clock="600">10m</button>
-              <button type="button" class="difficulty-pill ${selectedClockSec === 300 ? 'is-active' : ''}" data-chess-clock="300">5m Blitz</button>
-              <button type="button" class="difficulty-pill ${selectedClockSec === 180 ? 'is-active' : ''}" data-chess-clock="180">3m Bullet</button>
+            <div class="difficulty-bar">
+              <span class="difficulty-bar__label">${isId ? 'Waktu' : 'Clock'}</span>
+              <div class="difficulty-pills">
+                <button type="button" class="difficulty-pill" data-chess-clock="600">10m</button>
+                <button type="button" class="difficulty-pill" data-chess-clock="300">5m Blitz</button>
+                <button type="button" class="difficulty-pill" data-chess-clock="180">3m Bullet</button>
+              </div>
             </div>
-          </div>
 
-          ${state.status !== 'playing' ? `
-            <div class="bento-card chess-result-card animate-pop" style="padding:16px;text-align:center;background-color:var(--bg-canvas);display:flex;flex-direction:column;gap:10px;">
-              <div style="display:flex;justify-content:center;">${getTrophyIllustrationSvg()}</div>
-              <span class="badge badge--navy">${escapeHtml(state.resultReason)}</span>
-              <button type="button" class="btn btn--primary btn--full" id="chess-new-match">${isId ? 'Main Tanding Baru' : 'Play New Match'}</button>
+            <div id="chess-status-slot"></div>
+
+            <div>
+              <p class="eyebrow" style="margin-bottom:8px;">${isId ? 'Riwayat Langkah' : 'Move History'}</p>
+              <div class="chess-move-log" id="chess-move-log"></div>
             </div>
-          ` : `
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span class="eyebrow">Status</span>
-              <span class="badge ${inCheckColor ? 'badge--danger' : 'badge--navy'}">
-                ${inCheckColor ? (isId ? 'SKAK!' : 'CHECK!') : state.turn === 'w' ? (isId ? 'Giliran Putih' : 'White to Move') : (isId ? 'Giliran Hitam' : 'Black to Move')}
-              </span>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button type="button" class="btn btn--secondary btn--sm" id="chess-undo">
+                ${iconSvg('undo', 14)}<span>${isId ? 'Batal' : 'Undo'}</span>
+              </button>
+              <button type="button" class="btn btn--secondary btn--sm" id="chess-draw">
+                ${isId ? 'Tawar Seri' : 'Offer Draw'}
+              </button>
+              <button type="button" class="btn btn--danger btn--sm" id="chess-resign">
+                ${isId ? 'Menyerah' : 'Resign'}
+              </button>
+              <button type="button" class="btn btn--secondary btn--sm" id="chess-restart">
+                ${iconSvg('refresh', 14)}<span>${escapeHtml(t('play.restart'))}</span>
+              </button>
             </div>
-          `}
+          </aside>
+        </div>
+      `;
 
-          <div>
-            <p class="eyebrow" style="margin-bottom:8px;">${isId ? 'Riwayat Langkah' : 'Move History'}</p>
-            <div class="chess-move-log">
-              ${moveRows.length ? moveRows.join('') : `<span style="grid-column:span 3;color:var(--ink-secondary);">${isId ? 'Buat langkah pembuka (Putih).' : 'Make your opening move (White).'}</span>`}
-            </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button type="button" class="btn btn--secondary btn--sm" id="chess-undo" ${state.undoStack.length && state.status === 'playing' ? '' : 'disabled'}>
-              ${iconSvg('undo', 14)}<span>${isId ? 'Batal' : 'Undo'}</span>
-            </button>
-            <button type="button" class="btn btn--secondary btn--sm" id="chess-draw" ${state.status === 'playing' ? '' : 'disabled'}>
-              ${isId ? 'Tawar Seri' : 'Offer Draw'}
-            </button>
-            <button type="button" class="btn btn--danger btn--sm" id="chess-resign" ${state.status === 'playing' ? '' : 'disabled'}>
-              ${isId ? 'Menyerah' : 'Resign'}
-            </button>
-            <button type="button" class="btn btn--secondary btn--sm" id="chess-restart">
-              ${iconSvg('refresh', 14)}<span>${escapeHtml(t('play.restart'))}</span>
-            </button>
-          </div>
-        </aside>
-      </div>
-    `;
-
-    container.querySelectorAll('.chess-sq').forEach((sqBtn) => {
-      sqBtn.addEventListener('click', () => {
-        if (state.status !== 'playing') return;
+      container.querySelector('#chess-board')?.addEventListener('click', (e) => {
+        const sqBtn = e.target.closest('.chess-sq');
+        if (!sqBtn || state.status !== 'playing') return;
         if (state.opponentMode === 'bot' && state.turn === 'b') return;
 
         const r = Number(sqBtn.getAttribute('data-sq-r'));
         const c = Number(sqBtn.getAttribute('data-sq-c'));
-        const legalTarget = state.legalTargets.find((t) => t.r === r && t.c === c);
+        const legalTarget = state.legalTargets.find((tItem) => tItem.r === r && tItem.c === c);
 
         if (state.selected && legalTarget) {
           const movingPiece = state.board[state.selected.r][state.selected.c];
@@ -432,70 +384,184 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
           state.selected = { r, c };
           state.legalTargets = getLegalMoves(state, r, c);
           render();
-        } else {
+        } else if (state.selected || state.legalTargets.length) {
           state.selected = null;
           state.legalTargets = [];
           render();
         }
       });
-    });
 
-    container.querySelectorAll('[data-chess-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => initMatch(btn.getAttribute('data-chess-mode'), botDifficulty, selectedClockSec));
-    });
-    container.querySelectorAll('[data-chess-diff]').forEach((btn) => {
-      btn.addEventListener('click', () => initMatch(state.opponentMode, Number(btn.getAttribute('data-chess-diff')), selectedClockSec));
-    });
-    container.querySelectorAll('[data-chess-clock]').forEach((btn) => {
-      btn.addEventListener('click', () => initMatch(state.opponentMode, botDifficulty, Number(btn.getAttribute('data-chess-clock'))));
-    });
+      container.querySelectorAll('[data-chess-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => initMatch(btn.getAttribute('data-chess-mode'), botDifficulty, selectedClockSec));
+      });
+      container.querySelectorAll('[data-chess-diff]').forEach((btn) => {
+        btn.addEventListener('click', () => initMatch(state.opponentMode, Number(btn.getAttribute('data-chess-diff')), selectedClockSec));
+      });
+      container.querySelectorAll('[data-chess-clock]').forEach((btn) => {
+        btn.addEventListener('click', () => initMatch(state.opponentMode, botDifficulty, Number(btn.getAttribute('data-chess-clock'))));
+      });
 
-    container.querySelector('#chess-undo')?.addEventListener('click', () => {
-      if (!state.undoStack.length || state.status !== 'playing') return;
-      clearTimers();
-      playTone('uiTap');
-      const steps = state.opponentMode === 'bot' && state.turn === 'w' && state.undoStack.length >= 2 ? 2 : 1;
-      for (let i = 0; i < steps; i += 1) {
-        const snap = state.undoStack.pop();
-        if (snap) {
-          state.board = snap.board;
-          state.castling = snap.castling;
-          state.turn = snap.turn;
-          state.lastMove = snap.lastMove;
-          state.moveHistory = snap.moveHistory;
-          state.capturedByW = snap.capturedByW;
-          state.capturedByB = snap.capturedByB;
+      container.querySelector('#chess-undo')?.addEventListener('click', () => {
+        if (!state.undoStack.length || state.status !== 'playing') return;
+        clearTimers();
+        playTone('uiTap');
+        const steps = state.opponentMode === 'bot' && state.turn === 'w' && state.undoStack.length >= 2 ? 2 : 1;
+        for (let i = 0; i < steps; i += 1) {
+          const snap = state.undoStack.pop();
+          if (snap) {
+            state.board = snap.board;
+            state.castling = snap.castling;
+            state.turn = snap.turn;
+            state.lastMove = snap.lastMove;
+            state.moveHistory = snap.moveHistory;
+            state.capturedByW = snap.capturedByW;
+            state.capturedByB = snap.capturedByB;
+          }
         }
+        state.justLanded = null;
+        state.selected = null;
+        state.legalTargets = [];
+        render();
+      });
+
+      container.querySelector('#chess-draw')?.addEventListener('click', () => {
+        const curId = getLanguage() === 'id';
+        openConfirmModal({
+          title: curId ? 'Sepakati Seri?' : 'Agree to a Draw?',
+          message: curId ? 'Akhiri pertandingan Catur ini sebagai seri dan ambil XP partisipasi?' : 'Conclude this Chess match as a draw and award participation XP?',
+          confirmLabel: curId ? 'Terima Seri' : 'Accept Draw',
+          onConfirm: () => finalizeMatch('draw', curId ? 'Seri Disepakati' : 'Agreed Draw')
+        });
+      });
+
+      container.querySelector('#chess-resign')?.addEventListener('click', () => {
+        const curId = getLanguage() === 'id';
+        openConfirmModal({
+          title: curId ? 'Menyerah?' : 'Resign Match?',
+          message: curId ? 'Serahkan kemenangan pertandingan ini kepada lawan?' : 'Forfeit this game to your opponent?',
+          confirmLabel: curId ? 'Menyerah' : 'Resign',
+          danger: true,
+          onConfirm: () => finalizeMatch(
+            state.opponentMode === 'bot' ? 'won_b' : (state.turn === 'w' ? 'won_b' : 'won_w'),
+            curId ? 'Menyerah' : 'Resignation'
+          )
+        });
+      });
+
+      container.querySelector('#chess-restart')?.addEventListener('click', () => initMatch(state.opponentMode, botDifficulty, selectedClockSec));
+      container.querySelector('#chess-status-slot')?.addEventListener('click', (e) => {
+        if (e.target.closest('#chess-new-match')) initMatch(state.opponentMode, botDifficulty, selectedClockSec);
+      });
+
+      boardMounted = true;
+    }
+
+    // 1. Update board squares incrementally
+    container.querySelectorAll('#chess-board .chess-sq').forEach((sqBtn) => {
+      const r = Number(sqBtn.getAttribute('data-sq-r'));
+      const c = Number(sqBtn.getAttribute('data-sq-c'));
+      const key = `${r}-${c}`;
+      const isLight = (r + c) % 2 === 0;
+      const piece = state.board[r][c];
+      const isSelected = state.selected?.r === r && state.selected?.c === c;
+      const isLegal = state.legalTargets.some((tItem) => tItem.r === r && tItem.c === c);
+      const isLast = Boolean(state.lastMove && (
+        (state.lastMove.fromR === r && state.lastMove.fromC === c)
+        || (state.lastMove.toR === r && state.lastMove.toC === c)
+      ));
+      const isJustLanded = Boolean(landedSq && landedSq.r === r && landedSq.c === c);
+      const isCheckSq = Boolean(checkKingPos && checkKingPos.r === r && checkKingPos.c === c);
+
+      sqBtn.className = [
+        'chess-sq',
+        isLight ? 'chess-sq--light' : 'chess-sq--dark',
+        isLast ? 'chess-sq--last' : '',
+        isSelected ? 'chess-sq--selected' : '',
+        isCheckSq ? 'chess-sq--check' : '',
+        isJustLanded ? 'chess-sq--landed' : ''
+      ].filter(Boolean).join(' ');
+      sqBtn.setAttribute('aria-label', `${FILES[c]}${8 - r}${piece ? ` ${piece.color === 'w' ? 'White' : 'Black'} ${piece.type}` : ''}`);
+
+      const innerSig = `${piece ? `${piece.color}${piece.type}` : '0'}|${isLegal ? 1 : 0}`;
+      if (prevSqSigs.get(key) !== innerSig) {
+        prevSqSigs.set(key, innerSig);
+        const coordRank = c === 0 ? `<span class="chess-sq__coord-rank">${8 - r}</span>` : '';
+        const coordFile = r === 7 ? `<span class="chess-sq__coord-file">${FILES[c]}</span>` : '';
+        const legalMarker = isLegal
+          ? (piece ? '<span class="chess-sq__capture-ring"></span>' : '<span class="chess-sq__dot"></span>')
+          : '';
+        sqBtn.innerHTML = `${coordRank}${piece ? pieceSvg(piece.type, piece.color, 36) : ''}${legalMarker}${coordFile}`;
       }
-      state.selected = null;
-      state.legalTargets = [];
-      render();
     });
 
-    container.querySelector('#chess-draw')?.addEventListener('click', () => {
-      openConfirmModal({
-        title: isId ? 'Sepakati Seri?' : 'Agree to a Draw?',
-        message: isId ? 'Akhiri pertandingan Catur ini sebagai seri dan ambil XP partisipasi?' : 'Conclude this Chess match as a draw and award participation XP?',
-        confirmLabel: isId ? 'Terima Seri' : 'Accept Draw',
-        onConfirm: () => finalizeMatch('draw', isId ? 'Seri Disepakati' : 'Agreed Draw')
+    // 2. Update HUD & clocks
+    container.querySelector('#chess-hud-b')?.classList.toggle('is-turn', state.turn === 'b' && state.status === 'playing');
+    container.querySelector('#chess-hud-w')?.classList.toggle('is-turn', state.turn === 'w' && state.status === 'playing');
+
+    const nameB = container.querySelector('#chess-name-b');
+    const nameW = container.querySelector('#chess-name-w');
+    if (nameB) nameB.textContent = state.opponentMode === 'bot' ? `${botName} (${isId ? 'Hitam' : 'Black'})` : (isId ? 'Pemain 2 (Hitam)' : 'Player 2 (Black)');
+    if (nameW) nameW.textContent = `${profile.username} (${isId ? 'Putih' : 'White'})`;
+
+    const capB = container.querySelector('#chess-cap-b');
+    const capW = container.querySelector('#chess-cap-w');
+    if (capB) {
+      const nextB = renderCaptured(state.capturedByB);
+      if (capB.innerHTML !== nextB) capB.innerHTML = nextB;
+    }
+    if (capW) {
+      const nextW = renderCaptured(state.capturedByW);
+      if (capW.innerHTML !== nextW) capW.innerHTML = nextW;
+    }
+
+    const clockB = container.querySelector('#chess-clock-b');
+    const clockW = container.querySelector('#chess-clock-w');
+    if (clockB) clockB.textContent = formatTime(state.clocks.b);
+    if (clockW) clockW.textContent = formatTime(state.clocks.w);
+
+    // 3. Update sidebar controls & status
+    container.querySelectorAll('[data-chess-mode]').forEach((btn) => {
+      const active = btn.getAttribute('data-chess-mode') === state.opponentMode;
+      btn.className = `btn btn--sm ${active ? 'btn--primary' : 'btn--secondary'}`;
+    });
+    const diffBar = container.querySelector('#chess-diff-bar');
+    if (diffBar) {
+      diffBar.hidden = state.opponentMode !== 'bot';
+      diffBar.querySelectorAll('[data-chess-diff]').forEach((btn) => {
+        btn.classList.toggle('is-active', Number(btn.getAttribute('data-chess-diff')) === botDifficulty);
       });
+    }
+    container.querySelectorAll('[data-chess-clock]').forEach((btn) => {
+      btn.classList.toggle('is-active', Number(btn.getAttribute('data-chess-clock')) === selectedClockSec);
     });
 
-    container.querySelector('#chess-resign')?.addEventListener('click', () => {
-      openConfirmModal({
-        title: isId ? 'Menyerah?' : 'Resign Match?',
-        message: isId ? 'Serahkan kemenangan pertandingan ini kepada lawan?' : 'Forfeit this game to your opponent?',
-        confirmLabel: isId ? 'Menyerah' : 'Resign',
-        danger: true,
-        onConfirm: () => finalizeMatch(
-          state.opponentMode === 'bot' ? 'won_b' : (state.turn === 'w' ? 'won_b' : 'won_w'),
-          isId ? 'Menyerah' : 'Resignation'
-        )
-      });
-    });
+    const statusSlot = container.querySelector('#chess-status-slot');
+    if (statusSlot) {
+      const nextStatusHtml = state.status !== 'playing'
+        ? `<div class="bento-card chess-result-card animate-pop" style="padding:16px;text-align:center;background-color:var(--bg-canvas);display:flex;flex-direction:column;gap:10px;"><div style="display:flex;justify-content:center;">${getTrophyIllustrationSvg()}</div><span class="badge badge--navy">${escapeHtml(state.resultReason)}</span><button type="button" class="btn btn--primary btn--full" id="chess-new-match">${isId ? 'Main Tanding Baru' : 'Play New Match'}</button></div>`
+        : `<div style="display:flex;align-items:center;justify-content:space-between;"><span class="eyebrow">Status</span><span class="badge ${inCheckColor ? 'badge--danger' : 'badge--navy'}">${inCheckColor ? (isId ? 'SKAK!' : 'CHECK!') : state.turn === 'w' ? (isId ? 'Giliran Putih' : 'White to Move') : (isId ? 'Giliran Hitam' : 'Black to Move')}</span></div>`;
+      if (statusSlot.innerHTML !== nextStatusHtml) statusSlot.innerHTML = nextStatusHtml;
+    }
 
-    container.querySelector('#chess-restart')?.addEventListener('click', () => initMatch(state.opponentMode));
-    container.querySelector('#chess-new-match')?.addEventListener('click', () => initMatch(state.opponentMode));
+    const moveRows = [];
+    for (let i = 0; i < state.moveHistory.length; i += 2) {
+      moveRows.push(`<span style="color:var(--ink-secondary);font-weight:700;">${i / 2 + 1}.</span><strong>${escapeHtml(state.moveHistory[i] || '')}</strong><strong>${escapeHtml(state.moveHistory[i + 1] || '')}</strong>`);
+    }
+    const moveLogEl = container.querySelector('#chess-move-log');
+    if (moveLogEl) {
+      const nextLogHtml = moveRows.length ? moveRows.join('') : `<span style="grid-column:span 3;color:var(--ink-secondary);">${isId ? 'Buat langkah pembuka (Putih).' : 'Make your opening move (White).'}</span>`;
+      if (moveLogEl.innerHTML !== nextLogHtml) {
+        moveLogEl.innerHTML = nextLogHtml;
+        moveLogEl.scrollTop = moveLogEl.scrollHeight;
+      }
+    }
+
+    const undoBtn = container.querySelector('#chess-undo');
+    const drawBtn = container.querySelector('#chess-draw');
+    const resignBtn = container.querySelector('#chess-resign');
+    if (undoBtn) undoBtn.disabled = !(state.undoStack.length && state.status === 'playing');
+    if (drawBtn) drawBtn.disabled = state.status !== 'playing';
+    if (resignBtn) resignBtn.disabled = state.status !== 'playing';
   };
 
   initMatch(initialMode);

@@ -49,6 +49,7 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
   let lockTimeout = null;
   let botTimeout = null;
   let glimpseTimeout = null;
+  let gridMounted = false;
 
   const clearTimers = () => {
     if (lockTimeout) window.clearTimeout(lockTimeout);
@@ -68,6 +69,7 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
 
   const initMatch = (nextMode = opponentMode) => {
     clearTimers();
+    gridMounted = false;
     opponentMode = nextMode;
     shellControl?.markFinished?.(false);
     const pairCount = pairsForLevel(activeLevel);
@@ -289,6 +291,7 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
   const render = () => {
     const isId = getLanguage() === 'id';
     if (state.done) {
+      gridMounted = false;
       const isTie = isBattle && state.scores[0] === state.scores[1];
       const won = isBattle ? state.scores[0] >= state.scores[1] : state.wonSolo;
       const nextLv = won ? state.lastAdvance?.nextLevel : null;
@@ -332,70 +335,94 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     state.isFreshDeal = false;
     const mistakesLeft = Math.max(0, state.missBudget - state.mistakes);
 
-    container.innerHTML = `
-      <div class="animate-fade-up" style="max-width:540px;margin-inline:auto;display:flex;flex-direction:column;gap:14px;">
-        ${isBattle ? `
-          <div style="display:flex;gap:8px;width:100%;">
-            <button type="button" class="btn btn--sm ${opponentMode === 'bot' ? 'btn--primary' : 'btn--secondary'}" data-mem-mode="bot" style="flex:1;">${escapeHtml(t('play.vsAi'))}</button>
-            <button type="button" class="btn btn--sm ${opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-mem-mode="local" style="flex:1;">${escapeHtml(t('play.local2p'))}</button>
+    if (!gridMounted || !container.querySelector('#mem-root')) {
+      container.innerHTML = `
+        <div class="animate-fade-up" id="mem-root" style="max-width:540px;margin-inline:auto;display:flex;flex-direction:column;gap:14px;">
+          ${isBattle ? `
+            <div style="display:flex;gap:8px;width:100%;">
+              <button type="button" class="btn btn--sm" data-mem-mode="bot" style="flex:1;">${escapeHtml(t('play.vsAi'))}</button>
+              <button type="button" class="btn btn--sm" data-mem-mode="local" style="flex:1;">${escapeHtml(t('play.local2p'))}</button>
+            </div>
+          ` : ''}
+
+          ${renderLevelBar(game.id, { activeLevel, compact: true })}
+
+          <div class="arena-hud-bar" id="mem-hud-bar">
+            <div id="mem-hud-stats" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></div>
+            <button type="button" class="btn btn--secondary btn--sm" id="mem-reset">${iconSvg('refresh', 14)}<span>${isId ? 'Ulangi' : 'Reset'}</span></button>
           </div>
-        ` : ''}
 
-        ${renderLevelBar(game.id, { activeLevel, compact: true })}
-
-        <div class="arena-hud-bar">
-          ${state.isMemorizing ? `
-            <button type="button" class="badge badge--yellow animate-pop" id="mem-skip-glimpse" style="cursor:pointer;border:none;font-weight:800;">👀 ${isId ? 'Hafalkan posisi kartu...' : 'Memorize card positions!'}</button>
-          ` : isBattle ? `
-            <span class="badge ${state.turn === 0 ? 'badge--navy' : 'badge--neutral'} tabular-nums">${escapeHtml(profile.username)}: ${state.scores[0]}</span>
-            <span class="badge ${state.turn === 1 ? 'badge--teal' : 'badge--neutral'} tabular-nums">${escapeHtml(p2Label)}: ${state.scores[1]}</span>
-          ` : `
-            <span class="badge badge--purple tabular-nums">${isId ? 'Pasang' : 'Pairs'}: ${state.scores[0]}/${state.pairCount}</span>
-            <span class="badge ${mistakesLeft <= 3 ? 'badge--pink' : 'badge--neutral'} tabular-nums">${isId ? 'Sisa Salah' : 'Miss Left'}: ${mistakesLeft}/${state.missBudget}</span>
-          `}
-          ${!state.isMemorizing && state.streak >= 2 ? `<span class="badge badge--yellow animate-pop tabular-nums">🔥 x${state.streak}</span>` : ''}
-          <button type="button" class="btn btn--secondary btn--sm" id="mem-reset">${iconSvg('refresh', 14)}<span>${isId ? 'Ulangi' : 'Reset'}</span></button>
-        </div>
-
-        <div class="memory-grid-4x4 ${isFiveCol ? 'memory-grid--5col' : ''}">
-          ${state.cards.map((c, idx) => {
-            const open = c.revealed || c.matched;
-            const disabled = (!state.isMemorizing && open) || (isBattle && opponentMode === 'bot' && state.turn === 1);
-            return `
+          <div class="memory-grid-4x4 ${isFiveCol ? 'memory-grid--5col' : ''}" id="mem-grid-root">
+            ${state.cards.map((c, idx) => `
               <button
                 type="button"
-                class="memory-tile ${c.matched ? 'is-matched' : open ? 'is-revealed' : ''} ${freshDeal ? 'is-deal-in' : ''}"
+                class="memory-tile ${freshDeal ? 'is-deal-in' : ''}"
                 style="--di:${idx};"
                 data-mem-idx="${idx}"
-                ${disabled ? 'disabled' : ''}
-                aria-label="${open ? c.id : `Card ${idx + 1}`}"
               >
                 <span class="memory-tile__inner">
                   <span class="memory-tile__face memory-tile__face--back" aria-hidden="true">${CARD_BACK_CREST}</span>
                   <span class="memory-tile__face memory-tile__face--front"><svg width="40" height="40" viewBox="0 0 40 40">${c.svg}</svg></span>
                 </span>
               </button>
-            `;
-          }).join('')}
+            `).join('')}
+          </div>
         </div>
-      </div>
-    `;
+      `;
 
-    bindLevelBar(container, game.id, (picked) => {
-      activeLevel = picked;
-      initMatch(opponentMode);
-    });
+      bindLevelBar(container, game.id, (picked) => {
+        activeLevel = picked;
+        initMatch(opponentMode);
+      });
 
-    container.querySelector('#mem-skip-glimpse')?.addEventListener('click', endMemorizeEarly);
+      container.querySelector('#mem-hud-bar')?.addEventListener('click', (e) => {
+        if (e.target.closest('#mem-skip-glimpse')) endMemorizeEarly();
+      });
+
+      container.querySelectorAll('[data-mem-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => initMatch(btn.getAttribute('data-mem-mode')));
+      });
+
+      container.querySelectorAll('[data-mem-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => flipCard(Number(btn.getAttribute('data-mem-idx'))));
+      });
+      container.querySelector('#mem-reset')?.addEventListener('click', () => initMatch(opponentMode));
+      gridMounted = true;
+    }
 
     container.querySelectorAll('[data-mem-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => initMatch(btn.getAttribute('data-mem-mode')));
+      const active = btn.getAttribute('data-mem-mode') === opponentMode;
+      btn.className = `btn btn--sm ${active ? 'btn--primary' : 'btn--secondary'}`;
     });
 
-    container.querySelectorAll('[data-mem-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => flipCard(Number(btn.getAttribute('data-mem-idx'))));
+    const statsEl = container.querySelector('#mem-hud-stats');
+    if (statsEl) {
+      const nextStatsHtml = state.isMemorizing
+        ? `<button type="button" class="badge badge--yellow animate-pop" id="mem-skip-glimpse" style="cursor:pointer;border:none;font-weight:800;">👀 ${isId ? 'Hafalkan posisi kartu...' : 'Memorize card positions!'}</button>`
+        : `
+          ${isBattle ? `
+            <span class="badge ${state.turn === 0 ? 'badge--navy' : 'badge--neutral'} tabular-nums">${escapeHtml(profile.username)}: ${state.scores[0]}</span>
+            <span class="badge ${state.turn === 1 ? 'badge--teal' : 'badge--neutral'} tabular-nums">${escapeHtml(p2Label)}: ${state.scores[1]}</span>
+          ` : `
+            <span class="badge badge--purple tabular-nums">${isId ? 'Pasang' : 'Pairs'}: ${state.scores[0]}/${state.pairCount}</span>
+            <span class="badge ${mistakesLeft <= 3 ? 'badge--pink' : 'badge--neutral'} tabular-nums">${isId ? 'Sisa Salah' : 'Miss Left'}: ${mistakesLeft}/${state.missBudget}</span>
+          `}
+          ${state.streak >= 2 ? `<span class="badge badge--yellow tabular-nums">🔥 x${state.streak}</span>` : ''}
+        `;
+      if (statsEl.innerHTML !== nextStatsHtml) statsEl.innerHTML = nextStatsHtml;
+    }
+
+    container.querySelectorAll('#mem-grid-root .memory-tile').forEach((btn) => {
+      const idx = Number(btn.getAttribute('data-mem-idx'));
+      const c = state.cards[idx];
+      if (!c) return;
+      const open = c.revealed || c.matched;
+      const disabled = (!state.isMemorizing && open) || (isBattle && opponentMode === 'bot' && state.turn === 1);
+      btn.classList.toggle('is-matched', Boolean(c.matched));
+      btn.classList.toggle('is-revealed', Boolean(!c.matched && open));
+      btn.disabled = disabled;
+      btn.setAttribute('aria-label', open ? c.id : `Card ${idx + 1}`);
     });
-    container.querySelector('#mem-reset')?.addEventListener('click', () => initMatch(opponentMode));
   };
 
   initMatch(opponentMode);

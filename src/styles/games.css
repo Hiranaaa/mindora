@@ -459,8 +459,10 @@
   100% { transform: scale(1) translateY(0); }
 }
 
-.chess-sq:hover:not(:disabled) svg {
-  transform: translateY(-2px) scale(1.04);
+@media (hover: hover) {
+  .chess-sq:hover:not(:disabled) svg {
+    transform: translateY(-2px) scale(1.04);
+  }
 }
 
 .chess-sq--light { background-color: #F4EFE6; }
@@ -1031,11 +1033,22 @@
   :root:not([data-reduced-motion="true"]) .ludo-token.is-selectable {
     animation: ludo-pulse 0.9s ease-in-out infinite alternate;
   }
+
+  :root:not([data-reduced-motion="true"]) .ludo-token.is-hopping {
+    animation: ludo-token-hop 140ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) 1;
+    z-index: 6;
+  }
 }
 
 @keyframes ludo-pulse {
   from { transform: scale(1.08); }
   to { transform: scale(1.22); }
+}
+
+@keyframes ludo-token-hop {
+  0% { transform: scale(0.88) translateY(-4px); }
+  60% { transform: scale(1.18) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
 }
 
 .ludo-players-grid {
@@ -1089,9 +1102,11 @@
   transition: transform 140ms var(--ease-tactile), border-color 140ms ease;
 }
 
-.dice-face.is-clickable:hover {
-  border-color: var(--brand-primary);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .dice-face.is-clickable:hover {
+    border-color: var(--brand-primary);
+    transform: translateY(-2px);
+  }
 }
 
 .dice-face.is-clickable:active {
@@ -1251,10 +1266,12 @@
   transition: transform 120ms var(--ease-tactile), border-color 120ms ease, background-color 120ms ease;
 }
 
-.spot-tile--btn:hover {
-  border-color: var(--brand-primary);
-  background-color: var(--brand-primary-soft);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .spot-tile--btn:hover {
+    border-color: var(--brand-primary);
+    background-color: var(--brand-primary-soft);
+    transform: translateY(-1px);
+  }
 }
 
 .spot-tile--btn.is-wrong {
@@ -1318,10 +1335,12 @@
   transition: background-color 140ms ease, border-color 140ms ease, transform 120ms var(--ease-tactile);
 }
 
-.mini-board-3x3 button:hover:not(:disabled) {
-  border-color: var(--brand-primary);
-  background: var(--brand-primary-soft);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .mini-board-3x3 button:hover:not(:disabled) {
+    border-color: var(--brand-primary);
+    background: var(--brand-primary-soft);
+    transform: translateY(-2px);
+  }
 }
 
 .mini-board-3x3 button:active:not(:disabled) {
@@ -1385,9 +1404,11 @@
   transition: transform 140ms var(--ease-tactile), box-shadow 140ms ease;
 }
 
-.c4-slot:hover:not(:disabled):not(.c4-slot--p1):not(.c4-slot--p2) {
-  background-color: var(--brand-primary-soft);
-  transform: scale(1.04);
+@media (hover: hover) {
+  .c4-slot:hover:not(:disabled):not(.c4-slot--p1):not(.c4-slot--p2) {
+    background-color: var(--brand-primary-soft);
+    transform: scale(1.04);
+  }
 }
 
 .c4-slot--p1 {
@@ -1750,8 +1771,10 @@
   transition: transform 150ms var(--ease-tactile);
 }
 
-.memory-tile:hover:not(:disabled) {
-  transform: translateY(-3px);
+@media (hover: hover) {
+  .memory-tile:hover:not(:disabled) {
+    transform: translateY(-3px);
+  }
 }
 
 .memory-tile__inner {
@@ -2264,7 +2287,10 @@
 }
 
 .uno-status {
-  min-height: 22px;
+  min-height: 2.55em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   max-width: 340px;
   text-align: center;
   font-size: 0.86rem;
@@ -2518,8 +2544,10 @@
   cursor: pointer;
 }
 
-.uno-card.is-drawable:hover {
-  transform: translateY(-6px) rotate(-1.5deg);
+@media (hover: hover) {
+  .uno-card.is-drawable:hover {
+    transform: translateY(-6px) rotate(-1.5deg);
+  }
 }
 
 .uno-card:disabled {
@@ -2541,9 +2569,11 @@
   z-index: 2;
 }
 
-.uno-hand-card.is-playable:hover {
-  transform: translateY(-24px) scale(1.07) rotate(0deg);
-  z-index: 8;
+@media (hover: hover) {
+  .uno-hand-card.is-playable:hover {
+    transform: translateY(-24px) scale(1.07) rotate(0deg);
+    z-index: 8;
+  }
 }
 
 .uno-hand-card.is-unplayable {
@@ -2635,8 +2665,10 @@
   transition: transform 140ms var(--ease-tactile);
 }
 
-.uno-catch-btn:hover {
-  transform: scale(1.06);
+@media (hover: hover) {
+  .uno-catch-btn:hover {
+    transform: scale(1.06);
+  }
 }
 
 .uno-bubble {
@@ -2698,10 +2730,12 @@
   transition: transform 140ms var(--ease-spring), background-color 140ms ease, border-color 140ms ease;
 }
 
-.uno-emote-btn:hover {
-  background-color: rgba(255, 255, 255, 0.16);
-  border-color: #FACC15;
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .uno-emote-btn:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-color: #FACC15;
+    transform: translateY(-1px);
+  }
 }
 
 .uno-emote-btn:active {
@@ -3051,7 +3085,7 @@
   }
 
   .uno-felt {
-    padding: 10px 8px calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 18px 8px calc(12px + env(safe-area-inset-bottom, 0px));
     border-width: 4px;
     border-radius: 22px;
     gap: 8px;
@@ -3123,14 +3157,22 @@
   }
 
   .uno-opp--left .uno-bubble {
+    top: auto;
+    bottom: -26px;
     left: 2px;
     transform: none;
+    font-size: 0.66rem;
+    padding: 3px 8px;
   }
 
   .uno-opp--right .uno-bubble {
+    top: auto;
+    bottom: -26px;
     left: auto;
     right: 2px;
     transform: none;
+    font-size: 0.66rem;
+    padding: 3px 8px;
   }
 
   .uno-fan {
@@ -3169,9 +3211,11 @@
   }
 
   .uno-dir-ring {
-    font-size: 0.56rem;
-    padding: 3px 8px;
+    font-size: 0.5rem;
+    letter-spacing: 0.02em;
+    padding: 3px 7px;
     gap: 4px;
+    max-width: 100%;
     white-space: nowrap;
   }
 
@@ -3217,13 +3261,14 @@
   }
 
   .uno-human__bar {
-    flex-wrap: nowrap;
-    gap: 6px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    column-gap: 6px;
   }
 
   .uno-human__identity {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 auto;
+    min-width: 110px;
     gap: 6px;
   }
 
@@ -3231,13 +3276,19 @@
     font-size: 0.78rem;
   }
 
+  .uno-bubble--human {
+    font-size: 0.68rem;
+    padding: 3px 8px;
+  }
+
   .uno-callout-orb {
     min-width: 0;
-    min-height: 32px;
-    padding: 4px 10px;
-    font-size: 0.66rem;
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 0.64rem;
     white-space: nowrap;
     flex-shrink: 0;
+    margin-left: auto;
   }
 
   .uno-hand-scroll {

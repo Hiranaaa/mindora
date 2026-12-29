@@ -102,6 +102,11 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   let state = null;
   let botTimeout = null;
   let stepTimeout = null;
+  let boardMounted = false;
+  let prevCellHtml = new Map();
+  let prevYardHtml = new Map();
+  let lastGoalSig = '';
+  let lastHopToken = null;
 
   const getBotDelay = () => baseBotDelay;
 
@@ -115,6 +120,11 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   const initMatch = (nextStyle = aiStyle) => {
     clearTimers();
     aiStyle = nextStyle;
+    boardMounted = false;
+    prevCellHtml.clear();
+    prevYardHtml.clear();
+    lastGoalSig = '';
+    lastHopToken = null;
     shellControl?.markFinished?.(false);
     const isId = getLanguage() === 'id';
     const b1 = lobbyBots[0] || { username: 'Sora-309', avatarId: 'avatar-04' };
@@ -195,6 +205,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   };
 
   const completeMoveLanding = (pIdx, tokenIdx, finalProg) => {
+    lastHopToken = null;
     const player = state.players[pIdx];
     let capturedOpp = false;
     const landedTrackIdx = getMainTrackIndex(pIdx, finalProg);
@@ -247,6 +258,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
 
     if (startProg === -1) {
       player.tokens[tokenIdx] = 0;
+      lastHopToken = { pIdx, tIdx: tokenIdx };
       playTone('success');
       render();
       stepTimeout = window.setTimeout(() => completeMoveLanding(pIdx, tokenIdx, 0), 220);
@@ -261,6 +273,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       if (!state || state.phase !== 'animating') return;
       player.tokens[tokenIdx] += 1;
       stepsLeft -= 1;
+      lastHopToken = { pIdx, tIdx: tokenIdx };
       playTone('tokenHop');
       render();
 
@@ -420,6 +433,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   const render = () => {
     const isId = getLanguage() === 'id';
     if (state.phase === 'done') {
+      boardMounted = false;
       const won = state.winnerIndex === 0;
       const winner = state.players[state.winnerIndex];
       container.innerHTML = `
@@ -434,8 +448,116 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
           </div>
         </div>
       `;
-      container.querySelector('#ludo-replay')?.addEventListener('click', initMatch);
+      container.querySelector('#ludo-replay')?.addEventListener('click', () => initMatch(aiStyle));
       return;
+    }
+
+    if (!boardMounted || !container.querySelector('#ludo-board-root')) {
+      prevCellHtml.clear();
+      prevYardHtml.clear();
+      lastGoalSig = '';
+
+      const yardsSkeleton = PLAYER_CONFIGS.map((cfg, pIdx) => `
+        <div class="ludo-yard ludo-yard--${cfg.key}" style="grid-area:${cfg.yardGridArea};">
+          <div class="ludo-yard__inner">
+            ${[0, 1, 2, 3].map((tIdx) => `<div class="ludo-yard__pad ludo-yard__pad--${cfg.key}" data-ludo-yard="${pIdx}-${tIdx}"></div>`).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      const trackSkeleton = [];
+      for (let r = 0; r < 15; r += 1) {
+        for (let c = 0; c < 15; c += 1) {
+          const inTopLeft = r < 6 && c < 6;
+          const inTopRight = r < 6 && c > 8;
+          const inBotRight = r > 8 && c > 8;
+          const inBotLeft = r > 8 && c < 6;
+          const inCenter = r >= 6 && r <= 8 && c >= 6 && c <= 8;
+          if (inTopLeft || inTopRight || inBotRight || inBotLeft || inCenter) continue;
+          trackSkeleton.push(`
+            <div
+              class="ludo-cell"
+              data-ludo-cell="${r}-${c}"
+              style="grid-column:${c + 1};grid-row:${r + 1};${renderTrackCellStyle(r, c)}"
+            ></div>
+          `);
+        }
+      }
+
+      container.innerHTML = `
+        <div class="arena-split arena-split--ludo animate-fade-up" id="ludo-board-root">
+          <div>
+            <div class="ludo-board-grid" role="grid" aria-label="15 by 15 Ludo board">
+              ${yardsSkeleton}
+              <div class="ludo-goal" style="grid-area:7 / 7 / 10 / 10;" aria-label="Center Home Goal">
+                <svg class="ludo-goal__svg" viewBox="0 0 90 90" aria-hidden="true">
+                  <polygon points="0,0 45,45 0,90" fill="#10B981" stroke="#0F172A" stroke-width="2"/>
+                  <polygon points="0,0 90,0 45,45" fill="#EF4444" stroke="#0F172A" stroke-width="2"/>
+                  <polygon points="90,0 90,90 45,45" fill="#FACC15" stroke="#0F172A" stroke-width="2"/>
+                  <polygon points="0,90 90,90 45,45" fill="#2563EB" stroke="#0F172A" stroke-width="2"/>
+                  <circle cx="45" cy="45" r="10" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>
+                </svg>
+                <div class="ludo-goal__counts" id="ludo-goal-counts"></div>
+              </div>
+              ${trackSkeleton.join('')}
+            </div>
+          </div>
+
+          <aside class="arena-panel">
+            <div class="difficulty-bar">
+              <span class="difficulty-bar__label" id="ludo-tactic-label"></span>
+              <div class="difficulty-pills">
+                <button type="button" class="difficulty-pill" data-ludo-style="normal" id="ludo-style-normal"></button>
+                <button type="button" class="difficulty-pill" data-ludo-style="aggressive" id="ludo-style-aggressive"></button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
+              <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+                <span class="eyebrow" id="ludo-turn-eyebrow"></span>
+                <span class="badge" id="ludo-turn-badge"></span>
+              </div>
+
+              <div style="display:flex;align-items:center;gap:14px;width:100%;">
+                <button type="button" id="ludo-dice-face-btn" class="dice-face" data-rendered-die="0"></button>
+
+                <div style="flex:1;text-align:left;display:flex;flex-direction:column;gap:8px;">
+                  <p id="ludo-log-text" style="font-size:0.875rem;font-weight:700;color:var(--ink-primary);line-height:1.35;"></p>
+                  <button type="button" class="btn btn--primary btn--full" id="ludo-roll-btn">
+                    <span id="ludo-roll-btn-label"></span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="ludo-quick-choices" style="width:100%;"></div>
+            </div>
+
+            <div style="padding-top:12px;border-top:1.5px solid var(--border-crisp);">
+              <p class="eyebrow" id="ludo-players-eyebrow" style="margin-bottom:8px;"></p>
+              <div class="ludo-players-grid" id="ludo-players-grid"></div>
+            </div>
+
+            <button type="button" class="btn btn--secondary btn--sm btn--full" id="ludo-restart-btn">
+              ${iconSvg('refresh', 14)}<span id="ludo-restart-label"></span>
+            </button>
+          </aside>
+        </div>
+      `;
+
+      const rootEl = container.querySelector('#ludo-board-root');
+      rootEl?.addEventListener('click', (e) => {
+        const tokBtn = e.target.closest('[data-ludo-token]');
+        if (!tokBtn) return;
+        moveToken(Number(tokBtn.getAttribute('data-ludo-token')));
+      });
+
+      container.querySelector('#ludo-roll-btn')?.addEventListener('click', rollDice);
+      container.querySelector('#ludo-dice-face-btn')?.addEventListener('click', rollDice);
+      container.querySelector('#ludo-restart-btn')?.addEventListener('click', () => initMatch(aiStyle));
+      container.querySelectorAll('[data-ludo-style]').forEach((btn) => {
+        btn.addEventListener('click', () => initMatch(btn.getAttribute('data-ludo-style')));
+      });
+      boardMounted = true;
     }
 
     const isTokenMovable = (pIdx, tIdx) => state.phase === 'move'
@@ -443,51 +565,44 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       && state.players[pIdx].isHuman
       && state.eligibleTokens.includes(tIdx);
 
-    const yardsHtml = PLAYER_CONFIGS.map((cfg, pIdx) => {
+    const hopping = lastHopToken;
+    lastHopToken = null;
+
+    // 1. Update Yard Pads incrementally
+    PLAYER_CONFIGS.forEach((cfg, pIdx) => {
       const player = state.players[pIdx];
-      const padsHtml = [0, 1, 2, 3].map((tIdx) => {
+      [0, 1, 2, 3].forEach((tIdx) => {
+        const key = `${pIdx}-${tIdx}`;
         const inYard = player.tokens[tIdx] === -1;
         const movable = inYard && isTokenMovable(pIdx, tIdx);
-        return `
-          <div class="ludo-yard__pad ludo-yard__pad--${cfg.key}">
-            ${inYard ? `
-              <button
-                type="button"
-                class="ludo-token ludo-token--yard ludo-token--${cfg.key} ${movable ? 'is-selectable' : ''}"
-                ${movable ? `data-ludo-token="${tIdx}"` : 'disabled'}
-                aria-label="${cfg.label} token ${tIdx + 1} in yard"
-              >${tIdx + 1}</button>
-            ` : ''}
-          </div>
-        `;
-      }).join('');
+        const nextYard = inYard
+          ? `<button type="button" class="ludo-token ludo-token--yard ludo-token--${cfg.key} ${movable ? 'is-selectable' : ''}" ${movable ? `data-ludo-token="${tIdx}"` : 'disabled'} aria-label="${cfg.label} token ${tIdx + 1} in yard">${tIdx + 1}</button>`
+          : '';
+        if (prevYardHtml.get(key) !== nextYard) {
+          prevYardHtml.set(key, nextYard);
+          const padEl = container.querySelector(`[data-ludo-yard="${key}"]`);
+          if (padEl) padEl.innerHTML = nextYard;
+        }
+      });
+    });
 
-      return `
-        <div class="ludo-yard ludo-yard--${cfg.key}" style="grid-area:${cfg.yardGridArea};">
-          <div class="ludo-yard__inner">${padsHtml}</div>
-        </div>
-      `;
-    }).join('');
-
+    // 2. Update Center Goal Counts incrementally
     const goalCounts = state.players.map((p) => p.tokens.filter((t) => t === 56).length);
-    const goalHtml = `
-      <div class="ludo-goal" style="grid-area:7 / 7 / 10 / 10;" aria-label="Center Home Goal">
-        <svg class="ludo-goal__svg" viewBox="0 0 90 90" aria-hidden="true">
-          <polygon points="0,0 45,45 0,90" fill="#10B981" stroke="#0F172A" stroke-width="2"/>
-          <polygon points="0,0 90,0 45,45" fill="#EF4444" stroke="#0F172A" stroke-width="2"/>
-          <polygon points="90,0 90,90 45,45" fill="#FACC15" stroke="#0F172A" stroke-width="2"/>
-          <polygon points="0,90 90,90 45,45" fill="#2563EB" stroke="#0F172A" stroke-width="2"/>
-          <circle cx="45" cy="45" r="10" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>
-        </svg>
-        <div class="ludo-goal__counts">
+    const goalSig = goalCounts.join('-');
+    if (lastGoalSig !== goalSig) {
+      lastGoalSig = goalSig;
+      const goalEl = container.querySelector('#ludo-goal-counts');
+      if (goalEl) {
+        goalEl.innerHTML = `
           <span style="position:absolute;left:10%;top:50%;transform:translateY(-50%);color:#FFFFFF;">${goalCounts[0] || ''}</span>
           <span style="position:absolute;top:10%;left:50%;transform:translateX(-50%);color:#FFFFFF;">${goalCounts[1] || ''}</span>
           <span style="position:absolute;right:10%;top:50%;transform:translateY(-50%);color:#0F172A;">${goalCounts[2] || ''}</span>
           <span style="position:absolute;bottom:10%;left:50%;transform:translateX(-50%);color:#FFFFFF;">${goalCounts[3] || ''}</span>
-        </div>
-      </div>
-    `;
+        `;
+      }
+    }
 
+    // 3. Update Track Cells incrementally (only cells that changed)
     const cellTokens = new Map();
     state.players.forEach((p, pIdx) => {
       p.tokens.forEach((prog, tIdx) => {
@@ -499,161 +614,134 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       });
     });
 
-    const trackCellsHtml = [];
-    for (let r = 0; r < 15; r += 1) {
-      for (let c = 0; c < 15; c += 1) {
-        const inTopLeft = r < 6 && c < 6;
-        const inTopRight = r < 6 && c > 8;
-        const inBotRight = r > 8 && c > 8;
-        const inBotLeft = r > 8 && c < 6;
-        const inCenter = r >= 6 && r <= 8 && c >= 6 && c <= 8;
-        if (inTopLeft || inTopRight || inBotRight || inBotLeft || inCenter) continue;
+    container.querySelectorAll('[data-ludo-cell]').forEach((cellEl) => {
+      const key = cellEl.getAttribute('data-ludo-cell');
+      const [rStr, cStr] = key.split('-');
+      const r = Number(rStr);
+      const c = Number(cStr);
+      const tokensHere = cellTokens.get(key) || [];
+      const isSafeStar = MAIN_TRACK.some(([tr, tc], idx) => tr === r && tc === c && SAFE_INDICES.has(idx));
 
-        const key = `${r}-${c}`;
-        const tokensHere = cellTokens.get(key) || [];
-        const isSafeStar = MAIN_TRACK.some(([tr, tc], idx) => tr === r && tc === c && SAFE_INDICES.has(idx));
-
-        let inner = isSafeStar && tokensHere.length === 0 ? STAR_ICON_SVG : '';
-        if (tokensHere.length > 0) {
-          const topTok = tokensHere.find((t) => isTokenMovable(t.pIdx, t.tIdx)) || tokensHere[0];
-          const cfg = PLAYER_CONFIGS[topTok.pIdx];
-          const movable = isTokenMovable(topTok.pIdx, topTok.tIdx);
-
-          inner = `
-            <button
-              type="button"
-              class="ludo-token ludo-token--${cfg.key} ${movable ? 'is-selectable' : ''}"
-              ${movable ? `data-ludo-token="${topTok.tIdx}"` : 'disabled'}
-              aria-label="${cfg.label} token ${topTok.tIdx + 1}"
-            >${tokensHere.length > 1 ? `×${tokensHere.length}` : topTok.tIdx + 1}</button>
-          `;
-        }
-
-        trackCellsHtml.push(`
-          <div
-            class="ludo-cell"
-            style="grid-column:${c + 1};grid-row:${r + 1};${renderTrackCellStyle(r, c)}"
-          >${inner}</div>
-        `);
+      let nextCell = isSafeStar && tokensHere.length === 0 ? STAR_ICON_SVG : '';
+      if (tokensHere.length > 0) {
+        const topTok = tokensHere.find((t) => isTokenMovable(t.pIdx, t.tIdx))
+          || (hopping ? tokensHere.find((t) => t.pIdx === hopping.pIdx && t.tIdx === hopping.tIdx) : null)
+          || tokensHere[0];
+        const cfg = PLAYER_CONFIGS[topTok.pIdx];
+        const movable = isTokenMovable(topTok.pIdx, topTok.tIdx);
+        const isHopping = Boolean(hopping && hopping.pIdx === topTok.pIdx && hopping.tIdx === topTok.tIdx);
+        nextCell = `<button type="button" class="ludo-token ludo-token--${cfg.key} ${movable ? 'is-selectable' : ''} ${isHopping ? 'is-hopping' : ''}" ${movable ? `data-ludo-token="${topTok.tIdx}"` : 'disabled'} aria-label="${cfg.label} token ${topTok.tIdx + 1}">${tokensHere.length > 1 ? `×${tokensHere.length}` : topTok.tIdx + 1}</button>`;
       }
+
+      if (prevCellHtml.get(key) !== nextCell) {
+        prevCellHtml.set(key, nextCell);
+        cellEl.innerHTML = nextCell;
+      }
+    });
+
+    // 4. Update HUD, Dice & Sidebar incrementally
+    const tacticLabel = container.querySelector('#ludo-tactic-label');
+    if (tacticLabel) tacticLabel.textContent = isId ? 'Taktik Lawan' : 'AI Tactics';
+    const normBtn = container.querySelector('#ludo-style-normal');
+    if (normBtn) {
+      normBtn.classList.toggle('is-active', aiStyle === 'normal');
+      normBtn.textContent = isId ? 'Santai' : 'Normal';
+    }
+    const aggBtn = container.querySelector('#ludo-style-aggressive');
+    if (aggBtn) {
+      aggBtn.classList.toggle('is-active', aiStyle === 'aggressive');
+      aggBtn.textContent = isId ? 'Agresif' : 'Aggressive';
     }
 
-    const pips = new Set(DICE_PIPS[state.diceValue] || [4]);
-    const diceHtml = Array.from({ length: 9 }, (_, i) =>
-      pips.has(i) ? '<span class="dice-pip"></span>' : '<span></span>'
-    ).join('');
-
-    const rollJustHappened = state.diceRollingAnim;
-    state.diceRollingAnim = false;
-
-    const playerChipsHtml = state.players.map((p, idx) => {
-      const cfg = PLAYER_CONFIGS[idx];
-      const homeCount = p.tokens.filter((t) => t === 56).length;
-      const isActive = state.turnIndex === idx;
-      return `
-        <div class="ludo-player-chip ${isActive ? 'is-turn' : ''}">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            ${getAvatarSvg(p.avatarId, 'avatar--sm')}
-            <strong style="font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name)}</strong>
-            <span style="font-size:0.75rem;color:var(--ink-secondary);flex-shrink:0;">(${isId ? cfg.labelId : cfg.label})</span>
-          </div>
-          <span class="badge badge--neutral tabular-nums" style="padding:3px 8px;font-size:0.72rem;flex-shrink:0;">${homeCount}/4 ${isId ? 'Masuk' : 'Home'}</span>
-        </div>
-      `;
-    }).join('');
+    const turnEyebrow = container.querySelector('#ludo-turn-eyebrow');
+    if (turnEyebrow) turnEyebrow.textContent = isId ? 'Giliran Aktif' : 'Active Turn';
+    const turnBadge = container.querySelector('#ludo-turn-badge');
+    if (turnBadge) {
+      turnBadge.className = `badge ${state.turnIndex === 0 ? 'badge--navy' : 'badge--neutral'}`;
+      turnBadge.textContent = state.players[state.turnIndex].name;
+    }
 
     const humanTurnRoll = state.turnIndex === 0 && state.phase === 'roll';
     const humanChoosing = state.turnIndex === 0 && state.phase === 'move';
     const showWaitingDie = humanTurnRoll && !state.rolledThisTurn;
+    const rollJustHappened = state.diceRollingAnim;
+    state.diceRollingAnim = false;
 
-    const quickChoicesHtml = humanChoosing
-      ? `
-        <div style="display:flex;flex-wrap:wrap;gap:8px;width:100%;">
-          ${state.eligibleTokens.map((tIdx) => {
+    const diceBtn = container.querySelector('#ludo-dice-face-btn');
+    if (diceBtn) {
+      if (Number(diceBtn.getAttribute('data-rendered-die')) !== state.diceValue) {
+        const pips = new Set(DICE_PIPS[state.diceValue] || [4]);
+        diceBtn.innerHTML = Array.from({ length: 9 }, (_, i) => (pips.has(i) ? '<span class="dice-pip"></span>' : '<span></span>')).join('');
+        diceBtn.setAttribute('data-rendered-die', String(state.diceValue));
+      }
+      diceBtn.classList.toggle('is-clickable', humanTurnRoll);
+      diceBtn.classList.toggle('is-waiting', showWaitingDie);
+      diceBtn.disabled = !humanTurnRoll;
+      diceBtn.setAttribute('aria-label', `Dice showing ${state.diceValue}. ${humanTurnRoll ? 'Click to roll dice' : ''}`);
+      if (rollJustHappened) {
+        diceBtn.classList.remove('is-rolling');
+        void diceBtn.offsetWidth;
+        diceBtn.classList.add('is-rolling');
+      } else {
+        diceBtn.classList.remove('is-rolling');
+      }
+    }
+
+    const logEl = container.querySelector('#ludo-log-text');
+    if (logEl && logEl.textContent !== state.logText) logEl.textContent = state.logText;
+
+    const rollBtn = container.querySelector('#ludo-roll-btn');
+    if (rollBtn) rollBtn.disabled = !humanTurnRoll;
+    const rollBtnLabel = container.querySelector('#ludo-roll-btn-label');
+    if (rollBtnLabel) {
+      rollBtnLabel.textContent = humanTurnRoll
+        ? (isId ? 'Kocok Dadu' : 'Roll Dice')
+        : humanChoosing
+          ? (isId ? 'Pilih Bidak' : 'Pick Token')
+          : state.phase === 'animating'
+            ? (isId ? 'Bergerak...' : 'Moving...')
+            : (isId ? 'Giliran Lawan...' : 'Opponent Turn...');
+    }
+
+    const quickChoicesEl = container.querySelector('#ludo-quick-choices');
+    if (quickChoicesEl) {
+      const nextQuick = humanChoosing
+        ? `<div style="display:flex;flex-wrap:wrap;gap:8px;width:100%;">${state.eligibleTokens.map((tIdx) => {
             const prog = state.players[0].tokens[tIdx];
             const label = prog === -1
               ? (isId ? `Keluarkan #${tIdx + 1}` : `Deploy #${tIdx + 1}`)
               : (isId ? `Jalan #${tIdx + 1} (+${state.diceValue})` : `Move #${tIdx + 1} (+${state.diceValue})`);
-            return `
-              <button type="button" class="btn btn--highlight btn--sm" data-ludo-token="${tIdx}" style="flex:1 1 45%;">
-                ${escapeHtml(label)}
-              </button>
-            `;
-          }).join('')}
-        </div>
-      `
-      : '';
+            return `<button type="button" class="btn btn--highlight btn--sm" data-ludo-token="${tIdx}" style="flex:1 1 45%;">${escapeHtml(label)}</button>`;
+          }).join('')}</div>`
+        : '';
+      if (quickChoicesEl.innerHTML !== nextQuick) quickChoicesEl.innerHTML = nextQuick;
+    }
 
-    container.innerHTML = `
-      <div class="arena-split arena-split--ludo animate-fade-up">
-        <div>
-          <div class="ludo-board-grid" role="grid" aria-label="15 by 15 Ludo board">
-            ${yardsHtml}
-            ${goalHtml}
-            ${trackCellsHtml.join('')}
-          </div>
-        </div>
+    const playersEyebrow = container.querySelector('#ludo-players-eyebrow');
+    if (playersEyebrow) playersEyebrow.textContent = isId ? 'Pemain (Rumah Tengah)' : 'Players (Home Goal)';
 
-        <aside class="arena-panel">
-          <div class="difficulty-bar">
-            <span class="difficulty-bar__label">${isId ? 'Taktik Lawan' : 'AI Tactics'}</span>
-            <div class="difficulty-pills">
-              <button type="button" class="difficulty-pill ${aiStyle === 'normal' ? 'is-active' : ''}" data-ludo-style="normal">${isId ? 'Santai' : 'Normal'}</button>
-              <button type="button" class="difficulty-pill ${aiStyle === 'aggressive' ? 'is-active' : ''}" data-ludo-style="aggressive">${isId ? 'Agresif' : 'Aggressive'}</button>
+    const playersGridEl = container.querySelector('#ludo-players-grid');
+    if (playersGridEl) {
+      const nextPlayersHtml = state.players.map((p, idx) => {
+        const cfg = PLAYER_CONFIGS[idx];
+        const homeCount = p.tokens.filter((t) => t === 56).length;
+        const isActive = state.turnIndex === idx;
+        return `
+          <div class="ludo-player-chip ${isActive ? 'is-turn' : ''}">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              ${getAvatarSvg(p.avatarId, 'avatar--sm')}
+              <strong style="font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name)}</strong>
+              <span style="font-size:0.75rem;color:var(--ink-secondary);flex-shrink:0;">(${isId ? cfg.labelId : cfg.label})</span>
             </div>
+            <span class="badge badge--neutral tabular-nums" style="padding:3px 8px;font-size:0.72rem;flex-shrink:0;">${homeCount}/4 ${isId ? 'Masuk' : 'Home'}</span>
           </div>
+        `;
+      }).join('');
+      if (playersGridEl.innerHTML !== nextPlayersHtml) playersGridEl.innerHTML = nextPlayersHtml;
+    }
 
-          <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
-            <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-              <span class="eyebrow">${isId ? 'Giliran Aktif' : 'Active Turn'}</span>
-              <span class="badge ${state.turnIndex === 0 ? 'badge--navy' : 'badge--neutral'}">${escapeHtml(state.players[state.turnIndex].name)}</span>
-            </div>
-
-            <div style="display:flex;align-items:center;gap:14px;width:100%;">
-              <button
-                type="button"
-                id="ludo-dice-face-btn"
-                class="dice-face ${humanTurnRoll ? 'is-clickable' : ''} ${showWaitingDie ? 'is-waiting' : ''} ${rollJustHappened ? 'is-rolling' : ''}"
-                ${humanTurnRoll ? '' : 'disabled'}
-                aria-label="Dice showing ${state.diceValue}. ${humanTurnRoll ? 'Click to roll dice' : ''}"
-              >${diceHtml}</button>
-
-              <div style="flex:1;text-align:left;display:flex;flex-direction:column;gap:8px;">
-                <p style="font-size:0.875rem;font-weight:700;color:var(--ink-primary);line-height:1.35;">
-                  ${escapeHtml(state.logText)}
-                </p>
-                <button type="button" class="btn btn--primary btn--full" id="ludo-roll-btn" ${humanTurnRoll ? '' : 'disabled'}>
-                  <span>${humanTurnRoll ? (isId ? 'Kocok Dadu' : 'Roll Dice') : humanChoosing ? (isId ? 'Pilih Bidak' : 'Pick Token') : state.phase === 'animating' ? (isId ? 'Bergerak...' : 'Moving...') : (isId ? 'Giliran Lawan...' : 'Opponent Turn...')}</span>
-                </button>
-              </div>
-            </div>
-
-            ${quickChoicesHtml}
-          </div>
-
-          <div style="padding-top:12px;border-top:1.5px solid var(--border-crisp);">
-            <p class="eyebrow" style="margin-bottom:8px;">${isId ? 'Pemain (Rumah Tengah)' : 'Players (Home Goal)'}</p>
-            <div class="ludo-players-grid">
-              ${playerChipsHtml}
-            </div>
-          </div>
-
-          <button type="button" class="btn btn--secondary btn--sm btn--full" id="ludo-restart-btn">
-            ${iconSvg('refresh', 14)}<span>${isId ? 'Ulangi Ludo' : 'Restart Ludo'}</span>
-          </button>
-        </aside>
-      </div>
-    `;
-
-    container.querySelector('#ludo-roll-btn')?.addEventListener('click', rollDice);
-    container.querySelector('#ludo-dice-face-btn')?.addEventListener('click', rollDice);
-    container.querySelector('#ludo-restart-btn')?.addEventListener('click', () => initMatch(aiStyle));
-    container.querySelectorAll('[data-ludo-style]').forEach((btn) => {
-      btn.addEventListener('click', () => initMatch(btn.getAttribute('data-ludo-style')));
-    });
-    container.querySelectorAll('[data-ludo-token]').forEach((btn) => {
-      btn.addEventListener('click', () => moveToken(Number(btn.getAttribute('data-ludo-token'))));
-    });
+    const restartLabel = container.querySelector('#ludo-restart-label');
+    if (restartLabel) restartLabel.textContent = isId ? 'Ulangi Ludo' : 'Restart Ludo';
   };
 
   initMatch('aggressive');

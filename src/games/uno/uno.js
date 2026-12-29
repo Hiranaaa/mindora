@@ -152,6 +152,10 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
   let botCatchTimeouts = new Map();
   let bubbleTimeouts = new Map();
   let teamScore = { A: 0, B: 0 };
+  let prevFanSigs = {};
+  let prevHandSig = '';
+  let prevDiscardSig = '';
+  let tableMounted = false;
 
   const clearTimers = () => {
     if (botTimeout) window.clearTimeout(botTimeout);
@@ -206,6 +210,10 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
 
   const initRound = () => {
     clearTimers();
+    tableMounted = false;
+    prevFanSigs = {};
+    prevHandSig = '';
+    prevDiscardSig = '';
     shellControl?.markFinished?.(false);
     const isId = getLanguage() === 'id';
     const deck = buildDeck();
@@ -278,6 +286,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       if (state) {
         state.isDealing = false;
         state.discardAnim = false;
+        container.querySelectorAll('.is-deal-in').forEach((el) => el.classList.remove('is-deal-in'));
       }
       playTone('cardDeal');
     }, 680);
@@ -544,6 +553,13 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     scheduleBotIfNeeded();
   };
 
+  const WILD_PICK_STYLES = {
+    red: 'background:linear-gradient(145deg,#F87171,#DC2626);border:2px solid #991B1B;color:#FFFFFF;font-weight:800;',
+    blue: 'background:linear-gradient(145deg,#60A5FA,#2563EB);border:2px solid #1D4ED8;color:#FFFFFF;font-weight:800;',
+    yellow: 'background:linear-gradient(145deg,#FDE047,#EAB308);border:2px solid #A16207;color:#0F172A;font-weight:800;',
+    green: 'background:linear-gradient(145deg,#4ADE80,#16A34A);border:2px solid #15803D;color:#FFFFFF;font-weight:800;'
+  };
+
   const openColorPicker = (cardIndex) => {
     const isId = getLanguage() === 'id';
     openModal({
@@ -553,7 +569,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
         <p style="color:var(--ink-secondary);">${isId ? 'Pilih warna aktif untuk giliran berikutnya:' : 'Pick the color opponents must match next:'}</p>
         <div class="grid-cards-2" style="gap:12px;">
           ${COLORS.map((c) => `
-            <button type="button" class="btn btn--lg uno-card--${c}" data-pick-wild="${c}" style="color:${c === 'yellow' ? '#0F172A' : '#FFFFFF'};border:2px solid var(--ink-primary);">
+            <button type="button" class="btn btn--lg" data-pick-wild="${c}" style="${WILD_PICK_STYLES[c]}">
               ${escapeHtml(colorLabel(c))}
             </button>
           `).join('')}
@@ -702,42 +718,101 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     return `<div class="uno-fan uno-fan--${orientation}" aria-hidden="true">${cards}</div>`;
   };
 
-  const renderSeatCard = (seat, seatIdx, isTurn, orientation = 'top') => {
+  const renderSeatSkeleton = (seat, seatIdx, orientation = 'top') => `
+    <div class="uno-opp uno-opp--${orientation}" data-uno-seat="${seatIdx}">
+      <div class="uno-opp-bubble-slot" id="uno-opp-bubble-${seatIdx}"></div>
+      <div id="uno-opp-turn-${seatIdx}"></div>
+      <div id="uno-opp-unobadge-${seatIdx}"></div>
+
+      <div class="uno-opp__id">
+        <div class="uno-opp__avatar-wrap">
+          ${getAvatarSvg(seat.avatarId, 'avatar--sm')}
+          <span class="uno-seat-count tabular-nums" id="uno-opp-count-${seatIdx}" aria-label="${seat.hand.length} cards">${seat.hand.length}</span>
+        </div>
+        <div class="uno-opp__meta">
+          <strong>${escapeHtml(seat.name)}</strong>
+          ${seat.team ? `<span class="uno-team uno-team--${seat.team.toLowerCase()}" id="uno-opp-team-${seatIdx}"></span>` : ''}
+        </div>
+      </div>
+
+      <div class="uno-fan uno-fan--${orientation}" id="uno-opp-fan-${seatIdx}" aria-hidden="true"></div>
+      <div id="uno-opp-catch-${seatIdx}"></div>
+    </div>
+  `;
+
+  const updateSeatPod = (seat, seatIdx, orientation = 'top') => {
     const isId = getLanguage() === 'id';
+    const isTurn = state.turnIndex === seatIdx;
     const showUnoBadge = seat.hand.length === 1 && seat.unoCalled;
     const showCatchBtn = seat.hand.length === 1 && seat.catchable && !seat.unoCalled;
 
-    return `
-      <div class="uno-opp uno-opp--${orientation} ${isTurn ? 'is-turn' : ''} ${showUnoBadge ? 'is-uno' : ''}" data-uno-seat="${seatIdx}">
-        ${seat.bubble ? `<span class="uno-bubble" role="status">${escapeHtml(seat.bubble)}</span>` : ''}
-        ${isTurn ? `<span class="uno-turn-tag">${isId ? 'Giliran' : 'Turn'}</span>` : ''}
-        ${showUnoBadge ? '<span class="uno-uno-badge" aria-label="UNO">UNO!</span>' : ''}
+    const pod = container.querySelector(`[data-uno-seat="${seatIdx}"]`);
+    if (!pod) return;
+    pod.classList.toggle('is-turn', isTurn);
+    pod.classList.toggle('is-uno', showUnoBadge);
 
-        <div class="uno-opp__id">
-          <div class="uno-opp__avatar-wrap">
-            ${getAvatarSvg(seat.avatarId, 'avatar--sm')}
-            <span class="uno-seat-count tabular-nums" aria-label="${seat.hand.length} cards">${seat.hand.length}</span>
-          </div>
-          <div class="uno-opp__meta">
-            <strong>${escapeHtml(seat.name)}</strong>
-            ${seat.team ? `<span class="uno-team uno-team--${seat.team.toLowerCase()}">${isId ? 'Tim' : 'Team'} ${seat.team}</span>` : ''}
-          </div>
-        </div>
+    const bubbleEl = container.querySelector(`#uno-opp-bubble-${seatIdx}`);
+    if (bubbleEl) {
+      const nextBubble = seat.bubble ? `<span class="uno-bubble" role="status">${escapeHtml(seat.bubble)}</span>` : '';
+      if (bubbleEl.innerHTML !== nextBubble) bubbleEl.innerHTML = nextBubble;
+    }
 
-        ${renderSeatFan(seat.hand.length, orientation, state.isDealing)}
+    const turnEl = container.querySelector(`#uno-opp-turn-${seatIdx}`);
+    if (turnEl) {
+      const nextTurn = isTurn ? `<span class="uno-turn-tag">${isId ? 'Giliran' : 'Turn'}</span>` : '';
+      if (turnEl.innerHTML !== nextTurn) turnEl.innerHTML = nextTurn;
+    }
 
-        ${showCatchBtn ? `
-          <button type="button" class="uno-catch-btn" data-catch-uno="${seatIdx}">
-            ${isId ? 'Tangkap! +2' : 'Catch! +2'}
-          </button>
-        ` : ''}
-      </div>
-    `;
+    const unoBadgeEl = container.querySelector(`#uno-opp-unobadge-${seatIdx}`);
+    if (unoBadgeEl) {
+      const nextUno = showUnoBadge ? '<span class="uno-uno-badge" aria-label="UNO">UNO!</span>' : '';
+      if (unoBadgeEl.innerHTML !== nextUno) unoBadgeEl.innerHTML = nextUno;
+    }
+
+    const countEl = container.querySelector(`#uno-opp-count-${seatIdx}`);
+    if (countEl && countEl.textContent !== String(seat.hand.length)) {
+      countEl.textContent = String(seat.hand.length);
+      countEl.setAttribute('aria-label', `${seat.hand.length} cards`);
+    }
+
+    const teamEl = container.querySelector(`#uno-opp-team-${seatIdx}`);
+    if (teamEl && seat.team) {
+      const nextTeam = `${isId ? 'Tim' : 'Team'} ${seat.team}`;
+      if (teamEl.textContent !== nextTeam) teamEl.textContent = nextTeam;
+    }
+
+    const fanSig = `${seat.hand.length}-${orientation}`;
+    const fanEl = container.querySelector(`#uno-opp-fan-${seatIdx}`);
+    if (fanEl && prevFanSigs[seatIdx] !== fanSig) {
+      prevFanSigs[seatIdx] = fanSig;
+      const shown = Math.max(1, Math.min(seat.hand.length, orientation === 'top' ? 9 : 7));
+      const midFan = (shown - 1) / 2;
+      fanEl.innerHTML = Array.from({ length: shown }, (_, i) => {
+        const dist = i - midFan;
+        const rot = orientation === 'top'
+          ? (dist * -5.2).toFixed(1)
+          : orientation === 'left'
+            ? (dist * 6).toFixed(1)
+            : (dist * -6).toFixed(1);
+        const yShift = Math.round(Math.abs(dist) * 2.2);
+        const dealClass = state.isDealing ? 'is-deal-in' : '';
+        return `<i class="uno-fan__card ${dealClass}" style="--frot:${rot}deg;--fy:${yShift}px;--di:${i};"></i>`;
+      }).join('');
+    }
+
+    const catchEl = container.querySelector(`#uno-opp-catch-${seatIdx}`);
+    if (catchEl) {
+      const nextCatch = showCatchBtn
+        ? `<button type="button" class="uno-catch-btn" data-catch-uno="${seatIdx}">${isId ? 'Tangkap! +2' : 'Catch! +2'}</button>`
+        : '';
+      if (catchEl.innerHTML !== nextCatch) catchEl.innerHTML = nextCatch;
+    }
   };
 
   const render = (lastMatchId = null) => {
     const isId = getLanguage() === 'id';
     if (state.winnerSeat) {
+      tableMounted = false;
       const playerWon = teamMode ? state.winnerSeat.team === 'A' : state.winnerSeat.isHuman;
       container.innerHTML = `
         <div class="bento-card uno-result-card animate-pop" style="max-width:560px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:18px;">
@@ -762,187 +837,111 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     const leftOpp = state.seats[1];
     const topSeat = state.seats[2];
     const rightOpp = state.seats[3];
-    const prevDiscard = state.discard.length > 1 ? state.discard[state.discard.length - 2] : null;
-    const topDiscard = state.discard[state.discard.length - 1];
-    const humanTurn = state.turnIndex === 0;
-    const canTapUno = human.hand.length === 1 && !human.unoCalled;
-    const humanHasUnoBadge = human.hand.length === 1 && human.unoCalled;
-    const mid = (human.hand.length - 1) / 2;
-    const anyHumanPlayable = humanTurn && human.hand.some((c) => isPlayable(c));
-    const discardJustPlayed = state.discardAnim;
-    state.discardAnim = false;
-
-    const handHtml = human.hand.map((card, i) => {
-      const playable = humanTurn && isPlayable(card);
-      const dist = i - mid;
-      const tilt = (dist * Math.min(2.6, 18 / Math.max(4, human.hand.length))).toFixed(1);
-      const arc = Math.round(Math.abs(dist) * Math.min(2.2, 12 / Math.max(4, human.hand.length)));
-      const dealCls = state.isDealing ? 'is-deal-in' : '';
-      return `
-        <button
-          type="button"
-          class="uno-card uno-card--${card.color} uno-hand-card ${playable ? 'is-playable' : 'is-unplayable'} ${dealCls}"
-          style="--tilt:${tilt}deg;--arc:${arc}px;--di:${i};"
-          data-play-card="${i}"
-          ${playable ? '' : 'disabled'}
-          aria-label="${card.color} ${card.value}"
-        >${cardInnerHtml(card)}</button>
-      `;
-    }).join('');
-
     const ring = RING_COLORS[state.activeColor] || '#FFFFFF';
-    const emotes = getEmotes();
 
-    container.innerHTML = `
-      <div class="uno-table animate-fade-up">
-        <div class="arena-hud-bar uno-top-hud">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            ${teamMode
-              ? `<span class="badge badge--navy tabular-nums">${isId ? 'Tim A' : 'Team A'}: ${teamScore.A}</span><span class="badge badge--pink tabular-nums">${isId ? 'Tim B' : 'Team B'}: ${teamScore.B}</span>`
-              : `<span class="badge badge--pink">${escapeHtml(t('uno.classic'))}</span>`}
-            <button type="button" class="btn btn--secondary btn--sm ${stackRule ? 'is-active' : ''}" id="uno-stack-toggle" aria-pressed="${stackRule ? 'true' : 'false'}">+2/+4 Stack: ${stackRule ? 'ON' : 'OFF'}</button>
+    if (!tableMounted || !container.querySelector('#uno-table-root')) {
+      prevFanSigs = {};
+      prevHandSig = '';
+      prevDiscardSig = '';
+      const emotes = getEmotes();
+
+      container.innerHTML = `
+        <div class="uno-table animate-fade-up" id="uno-table-root">
+          <div class="arena-hud-bar uno-top-hud">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div id="uno-hud-scores" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></div>
+              <button type="button" class="btn btn--secondary btn--sm ${stackRule ? 'is-active' : ''}" id="uno-stack-toggle" aria-pressed="${stackRule ? 'true' : 'false'}">+2/+4 Stack: ${stackRule ? 'ON' : 'OFF'}</button>
+            </div>
+            <button type="button" class="btn btn--secondary btn--sm" id="uno-restart-btn">${iconSvg('refresh', 14)}<span>${escapeHtml(t('play.newRound'))}</span></button>
           </div>
-          <button type="button" class="btn btn--secondary btn--sm" id="uno-restart-btn">${iconSvg('refresh', 14)}<span>${escapeHtml(t('play.newRound'))}</span></button>
-        </div>
 
-        <div class="uno-felt">
-          <div class="uno-felt-top">${renderSeatCard(topSeat, 2, state.turnIndex === 2, 'top')}</div>
+          <div class="uno-felt">
+            <div class="uno-felt-top">${renderSeatSkeleton(topSeat, 2, 'top')}</div>
 
-          <div class="uno-felt-mid">
-            <div class="uno-felt-side uno-felt-side--left">${renderSeatCard(leftOpp, 1, state.turnIndex === 1, 'left')}</div>
+            <div class="uno-felt-mid">
+              <div class="uno-felt-side uno-felt-side--left">${renderSeatSkeleton(leftOpp, 1, 'left')}</div>
 
-            <div class="uno-center">
-              <div class="uno-orbit-halo ${state.direction === -1 ? 'is-ccw' : ''}" style="--ring:${ring};" aria-hidden="true"></div>
+              <div class="uno-center">
+                <div class="uno-orbit-halo" id="uno-orbit-halo" style="--ring:${ring};" aria-hidden="true"></div>
 
-              <div class="uno-dir-ring ${state.direction === -1 ? 'is-ccw' : ''}" style="--ring:${ring};">
-                <span class="uno-dir-ring__arrow" aria-hidden="true">${iconSvg('refresh', 12)}</span>
-                <span>${state.direction === 1 ? escapeHtml(t('uno.clockwise')) : escapeHtml(t('uno.counterClockwise'))}</span>
-              </div>
-
-              ${state.pendingDraw > 0 ? `<span class="badge badge--pink animate-pop" id="uno-stack-alert" style="position:relative;z-index:2;font-weight:800;">⚡ ${isId ? `Tumpuk ${state.pendingDrawType} / Ambil +${state.pendingDraw}` : `Stack ${state.pendingDrawType} or Draw +${state.pendingDraw}`}</span>` : ''}
-
-              <div class="uno-piles">
-                <div class="uno-pile">
-                  <button type="button" class="uno-card uno-card--back ${humanTurn ? 'is-drawable' : ''} ${humanTurn && !anyHumanPlayable ? 'is-draw-hint' : ''}" id="uno-draw-pile" ${humanTurn ? '' : 'disabled'} aria-label="${state.pendingDraw > 0 ? `Draw ${state.pendingDraw} penalty cards` : 'Draw card from deck'}">
-                    <span class="uno-card__oval"><b class="uno-card__value is-long">${state.pendingDraw > 0 ? `+${state.pendingDraw}` : 'UNO'}</b></span>
-                  </button>
-                  <span class="uno-pile__label tabular-nums">${state.pendingDraw > 0 ? (isId ? `Ambil +${state.pendingDraw}` : `Draw +${state.pendingDraw}`) : escapeHtml(t('uno.drawPile', { count: state.deck.length }))}</span>
+                <div class="uno-dir-ring" id="uno-dir-ring" style="--ring:${ring};">
+                  <span class="uno-dir-ring__arrow" aria-hidden="true">${iconSvg('refresh', 12)}</span>
+                  <span id="uno-dir-text"></span>
                 </div>
 
-                <div class="uno-pile uno-pile--discard">
-                  <div class="uno-discard-stack">
-                    ${prevDiscard ? `<div class="uno-card uno-card--${prevDiscard.color} uno-discard-under" aria-hidden="true">${cardInnerHtml(prevDiscard)}</div>` : ''}
-                    <div class="uno-card uno-card--${state.activeColor} uno-discard ${discardJustPlayed ? 'is-slam' : ''}" style="--ring:${ring};">${cardInnerHtml(topDiscard)}</div>
+                <div id="uno-stack-alert-slot" style="position:relative;z-index:2;"></div>
+
+                <div class="uno-piles">
+                  <div class="uno-pile">
+                    <button type="button" class="uno-card uno-card--back" id="uno-draw-pile" aria-label="Draw card from deck">
+                      <span class="uno-card__oval"><b class="uno-card__value is-long" id="uno-draw-val">UNO</b></span>
+                    </button>
+                    <span class="uno-pile__label tabular-nums" id="uno-draw-label"></span>
                   </div>
-                  <span class="uno-pile__label"><i class="uno-dot" style="background:${ring};--ring:${ring};"></i>${escapeHtml(colorLabel(state.activeColor))}</span>
+
+                  <div class="uno-pile uno-pile--discard">
+                    <div class="uno-discard-stack" id="uno-discard-zone"></div>
+                    <span class="uno-pile__label" id="uno-color-label"></span>
+                  </div>
                 </div>
+
+                <p class="uno-status" id="uno-status" aria-live="polite"></p>
               </div>
 
-              <p class="uno-status" aria-live="polite">${escapeHtml(state.statusText)}</p>
+              <div class="uno-felt-side uno-felt-side--right">${renderSeatSkeleton(rightOpp, 3, 'right')}</div>
             </div>
 
-            <div class="uno-felt-side uno-felt-side--right">${renderSeatCard(rightOpp, 3, state.turnIndex === 3, 'right')}</div>
-          </div>
+            <div class="uno-human">
+              <div class="uno-human__bar">
+                <div class="uno-human__identity">
+                  ${getAvatarSvg(human.avatarId, 'avatar--sm')}
+                  <strong class="uno-human__name" id="uno-human-name"></strong>
+                  <span class="badge" id="uno-human-turn-badge"></span>
+                  <span id="uno-human-uno-slot"></span>
+                  <span id="uno-human-bubble-slot"></span>
+                </div>
 
-          <div class="uno-human">
-            <div class="uno-human__bar">
-              <div class="uno-human__identity">
-                ${getAvatarSvg(human.avatarId, 'avatar--sm')}
-                <strong class="uno-human__name">${escapeHtml(human.name)}${teamMode ? ` · ${isId ? 'Tim A' : 'Team A'}` : ''}</strong>
-                <span class="badge ${humanTurn ? 'badge--yellow' : 'badge--neutral'}">${humanTurn ? escapeHtml(t('play.yourTurn')) : escapeHtml(t('play.waiting'))}</span>
-                ${humanHasUnoBadge ? '<span class="uno-uno-badge">UNO!</span>' : ''}
-                ${human.bubble ? `<span class="uno-bubble uno-bubble--human" role="status">${escapeHtml(human.bubble)}</span>` : ''}
+                <button
+                  type="button"
+                  class="uno-callout-orb"
+                  id="uno-callout-btn"
+                  title="${isId ? 'Hanya bisa ditekan saat kartu tersisa 1' : 'Enabled only when you have 1 card left'}"
+                >
+                  <span id="uno-callout-text"></span>
+                </button>
               </div>
 
-              <button
-                type="button"
-                class="uno-callout-orb ${canTapUno ? 'uno-callout-btn--ready' : humanHasUnoBadge ? 'is-called' : ''}"
-                id="uno-callout-btn"
-                ${canTapUno ? '' : 'disabled'}
-                title="${isId ? 'Hanya bisa ditekan saat kartu tersisa 1' : 'Enabled only when you have 1 card left'}"
-              >
-                <span>${humanHasUnoBadge ? escapeHtml(t('uno.unoCalled')) : canTapUno ? 'TAP UNO!' : `${escapeHtml(t('uno.callUno'))} (${isId ? 'sisa 1' : '1 left'})`}</span>
-              </button>
-            </div>
+              <div class="uno-emote-bar" role="group" aria-label="${isId ? 'Reaksi cepat meja' : 'Quick table reactions'}">
+                ${emotes.map((em) => `
+                  <button type="button" class="uno-emote-btn" data-uno-emote="${escapeHtml(em.text)}">${escapeHtml(em.text)}</button>
+                `).join('')}
+              </div>
 
-            <div class="uno-emote-bar" role="group" aria-label="${isId ? 'Reaksi cepat meja' : 'Quick table reactions'}">
-              ${emotes.map((em) => `
-                <button type="button" class="uno-emote-btn" data-uno-emote="${escapeHtml(em.text)}">${escapeHtml(em.text)}</button>
-              `).join('')}
-            </div>
-
-            <div class="uno-hand-scroll ${human.hand.length >= 6 ? 'is-fanned' : ''}" style="--cards:${human.hand.length};">
-              ${handHtml}
+              <div class="uno-hand-scroll" id="uno-hand-scroll"></div>
             </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
 
-    container.querySelectorAll('[data-play-card]').forEach((cardBtn) => {
-      cardBtn.addEventListener('click', () => {
-        if (state.turnIndex !== 0) return;
+      const handScrollEl = container.querySelector('#uno-hand-scroll');
+      handScrollEl?.addEventListener('click', (e) => {
+        const cardBtn = e.target.closest('[data-play-card]');
+        if (!cardBtn || state.turnIndex !== 0) return;
         const idx = Number(cardBtn.getAttribute('data-play-card'));
-        const card = human.hand[idx];
+        const card = state.seats[0].hand[idx];
         if (!card || !isPlayable(card)) return;
-
         if (card.color === 'wild') {
           openColorPicker(idx);
         } else {
           applyPlayedCard(0, idx);
         }
       });
-    });
 
-    container.querySelector('#uno-draw-pile')?.addEventListener('click', () => {
-      if (state.turnIndex !== 0) return;
-      const isId = getLanguage() === 'id';
-      if (state.pendingDraw > 0) {
-        const penalty = state.pendingDraw;
-        human.hand.push(...drawCards(penalty));
-        human.unoCalled = false;
-        human.catchable = false;
-        state.pendingDraw = 0;
-        state.pendingDrawType = null;
-        state.isDealing = false;
-        playTone('capture');
-        setSeatBubble(0, isId ? `Kena +${penalty}! 😅` : `Took +${penalty}! 😅`, 2200);
-        state.statusText = isId ? `Kamu mengambil ${penalty} kartu penalti.` : `You drew +${penalty} stacked cards.`;
-      } else {
-        const drawn = drawCards(1);
-        human.hand.push(...drawn);
-        human.unoCalled = false;
-        human.catchable = false;
-        state.isDealing = false;
-        playTone('cardDraw');
-        state.statusText = t('uno.drewCard');
-      }
-      advanceTurn(1);
-      render();
-      scheduleBotIfNeeded();
-    });
-
-    container.querySelector('#uno-stack-toggle')?.addEventListener('click', () => {
-      stackRule = !stackRule;
-      playTone('click');
-      render();
-    });
-
-    container.querySelector('#uno-callout-btn')?.addEventListener('click', () => {
-      if (human.hand.length !== 1 || human.unoCalled) return;
-      if (unoGraceTimeout) window.clearTimeout(unoGraceTimeout);
-      unoGraceTimeout = null;
-      human.unoCalled = true;
-      human.catchable = false;
-      playTone('uno');
-      setSeatBubble(0, 'UNO!! 🔥', 2500);
-      showToast({ message: t('uno.unoCalled'), type: 'success' });
-      render();
-    });
-
-    container.querySelectorAll('[data-catch-uno]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const targetIdx = Number(btn.getAttribute('data-catch-uno'));
+      container.querySelector('.uno-felt')?.addEventListener('click', (e) => {
+        const catchBtn = e.target.closest('[data-catch-uno]');
+        if (!catchBtn) return;
+        const curId = getLanguage() === 'id';
+        const targetIdx = Number(catchBtn.getAttribute('data-catch-uno'));
         const target = state.seats[targetIdx];
         if (!target || target.hand.length !== 1 || !target.catchable || target.unoCalled) return;
         if (botCatchTimeouts.has(targetIdx)) {
@@ -953,40 +952,244 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
         target.catchable = false;
         target.unoCalled = false;
         playTone('catch');
-        setSeatBubble(targetIdx, isId ? 'Ketahuan! +2 😱' : 'Caught! +2 😱', 2400);
-        setSeatBubble(0, isId ? 'Tertangkap! ⚡' : 'Gotcha! ⚡', 2000);
+        setSeatBubble(targetIdx, curId ? 'Ketahuan! +2 😱' : 'Caught! +2 😱', 2400);
+        setSeatBubble(0, curId ? 'Tertangkap! ⚡' : 'Gotcha! ⚡', 2000);
         showToast({
-          message: isId
+          message: curId
             ? `Berhasil menangkap ${target.name} lupa UNO! +2 kartu.`
             : `Caught ${target.name} forgetting UNO! +2 cards.`,
           type: 'success'
         });
         render();
       });
-    });
 
-    container.querySelectorAll('[data-uno-emote]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const text = btn.getAttribute('data-uno-emote') || '🔥';
-        playTone('emote');
-        setSeatBubble(0, text, 2200);
-        render();
-        if (Math.random() < 0.55) {
-          const botIdx = 1 + Math.floor(Math.random() * 3);
-          const replies = isId
-            ? ['😄 Santai!', '🔥 Ayo gas!', '😎 Siap!', '👀 Hati-hati!']
-            : ['😄 Bring it!', '🔥 Let’s go!', '😎 Ready!', '👀 Watch out!'];
-          if (replyTimeout) window.clearTimeout(replyTimeout);
-          replyTimeout = window.setTimeout(() => {
-            if (!state || state.winnerSeat) return;
-            setSeatBubble(botIdx, replies[Math.floor(Math.random() * replies.length)], 2000);
-            render();
-          }, 550);
+      container.querySelector('#uno-draw-pile')?.addEventListener('click', () => {
+        if (state.turnIndex !== 0) return;
+        const curId = getLanguage() === 'id';
+        const h = state.seats[0];
+        if (state.pendingDraw > 0) {
+          const penalty = state.pendingDraw;
+          h.hand.push(...drawCards(penalty));
+          h.unoCalled = false;
+          h.catchable = false;
+          state.pendingDraw = 0;
+          state.pendingDrawType = null;
+          state.isDealing = false;
+          playTone('capture');
+          setSeatBubble(0, curId ? `Kena +${penalty}! 😅` : `Took +${penalty}! 😅`, 2200);
+          state.statusText = curId ? `Kamu mengambil ${penalty} kartu penalti.` : `You drew +${penalty} stacked cards.`;
+        } else {
+          const drawn = drawCards(1);
+          h.hand.push(...drawn);
+          h.unoCalled = false;
+          h.catchable = false;
+          state.isDealing = false;
+          playTone('cardDraw');
+          state.statusText = t('uno.drewCard');
         }
+        advanceTurn(1);
+        render();
+        scheduleBotIfNeeded();
       });
-    });
 
-    container.querySelector('#uno-restart-btn')?.addEventListener('click', initRound);
+      container.querySelector('#uno-stack-toggle')?.addEventListener('click', () => {
+        stackRule = !stackRule;
+        playTone('click');
+        render();
+      });
+
+      container.querySelector('#uno-callout-btn')?.addEventListener('click', () => {
+        const h = state.seats[0];
+        if (h.hand.length !== 1 || h.unoCalled) return;
+        if (unoGraceTimeout) window.clearTimeout(unoGraceTimeout);
+        unoGraceTimeout = null;
+        h.unoCalled = true;
+        h.catchable = false;
+        playTone('uno');
+        setSeatBubble(0, 'UNO!! 🔥', 2500);
+        showToast({ message: t('uno.unoCalled'), type: 'success' });
+        render();
+      });
+
+      container.querySelectorAll('[data-uno-emote]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const curId = getLanguage() === 'id';
+          const text = btn.getAttribute('data-uno-emote') || '🔥';
+          playTone('emote');
+          setSeatBubble(0, text, 2200);
+          render();
+          if (Math.random() < 0.55) {
+            const botIdx = 1 + Math.floor(Math.random() * 3);
+            const replies = curId
+              ? ['😄 Santai!', '🔥 Ayo gas!', '😎 Siap!', '👀 Hati-hati!']
+              : ['😄 Bring it!', '🔥 Let’s go!', '😎 Ready!', '👀 Watch out!'];
+            if (replyTimeout) window.clearTimeout(replyTimeout);
+            replyTimeout = window.setTimeout(() => {
+              if (!state || state.winnerSeat) return;
+              setSeatBubble(botIdx, replies[Math.floor(Math.random() * replies.length)], 2000);
+              render();
+            }, 550);
+          }
+        });
+      });
+
+      container.querySelector('#uno-restart-btn')?.addEventListener('click', initRound);
+      tableMounted = true;
+    }
+
+    const hudScores = container.querySelector('#uno-hud-scores');
+    if (hudScores) {
+      const nextScoreHtml = teamMode
+        ? `<span class="badge badge--navy tabular-nums">${isId ? 'Tim A' : 'Team A'}: ${teamScore.A}</span><span class="badge badge--pink tabular-nums">${isId ? 'Tim B' : 'Team B'}: ${teamScore.B}</span>`
+        : `<span class="badge badge--pink">${escapeHtml(t('uno.classic'))}</span>`;
+      if (hudScores.innerHTML !== nextScoreHtml) hudScores.innerHTML = nextScoreHtml;
+    }
+
+    const stackBtn = container.querySelector('#uno-stack-toggle');
+    if (stackBtn) {
+      stackBtn.classList.toggle('is-active', stackRule);
+      stackBtn.setAttribute('aria-pressed', stackRule ? 'true' : 'false');
+      stackBtn.textContent = `+2/+4 Stack: ${stackRule ? 'ON' : 'OFF'}`;
+    }
+
+    updateSeatPod(topSeat, 2, 'top');
+    updateSeatPod(leftOpp, 1, 'left');
+    updateSeatPod(rightOpp, 3, 'right');
+
+    const haloEl = container.querySelector('#uno-orbit-halo');
+    if (haloEl) {
+      haloEl.classList.toggle('is-ccw', state.direction === -1);
+      haloEl.style.setProperty('--ring', ring);
+    }
+
+    const dirRingEl = container.querySelector('#uno-dir-ring');
+    if (dirRingEl) {
+      dirRingEl.classList.toggle('is-ccw', state.direction === -1);
+      dirRingEl.style.setProperty('--ring', ring);
+    }
+    const dirTextEl = container.querySelector('#uno-dir-text');
+    if (dirTextEl) {
+      dirTextEl.textContent = state.direction === 1 ? t('uno.clockwise') : t('uno.counterClockwise');
+    }
+
+    const stackAlertSlot = container.querySelector('#uno-stack-alert-slot');
+    if (stackAlertSlot) {
+      const nextAlert = state.pendingDraw > 0
+        ? `<span class="badge badge--pink animate-pop" id="uno-stack-alert" style="font-weight:800;">⚡ ${isId ? `Tumpuk ${state.pendingDrawType} / Ambil +${state.pendingDraw}` : `Stack ${state.pendingDrawType} or Draw +${state.pendingDraw}`}</span>`
+        : '';
+      if (stackAlertSlot.innerHTML !== nextAlert) stackAlertSlot.innerHTML = nextAlert;
+    }
+
+    const humanTurn = state.turnIndex === 0;
+    const anyHumanPlayable = humanTurn && human.hand.some((c) => isPlayable(c));
+    const drawPileEl = container.querySelector('#uno-draw-pile');
+    if (drawPileEl) {
+      drawPileEl.classList.toggle('is-drawable', humanTurn);
+      drawPileEl.classList.toggle('is-draw-hint', humanTurn && !anyHumanPlayable);
+      drawPileEl.disabled = !humanTurn;
+      drawPileEl.setAttribute('aria-label', state.pendingDraw > 0 ? `Draw ${state.pendingDraw} penalty cards` : 'Draw card from deck');
+    }
+    const drawValEl = container.querySelector('#uno-draw-val');
+    if (drawValEl) drawValEl.textContent = state.pendingDraw > 0 ? `+${state.pendingDraw}` : 'UNO';
+    const drawLabelEl = container.querySelector('#uno-draw-label');
+    if (drawLabelEl) {
+      drawLabelEl.textContent = state.pendingDraw > 0
+        ? (isId ? `Ambil +${state.pendingDraw}` : `Draw +${state.pendingDraw}`)
+        : t('uno.drawPile', { count: state.deck.length });
+    }
+
+    const prevDiscard = state.discard.length > 1 ? state.discard[state.discard.length - 2] : null;
+    const topDiscard = state.discard[state.discard.length - 1];
+    const discardJustPlayed = state.discardAnim;
+    state.discardAnim = false;
+    const discardSig = `${state.discard.length}-${topDiscard.color}-${topDiscard.value}-${state.activeColor}-${discardJustPlayed ? 1 : 0}`;
+    const discardZone = container.querySelector('#uno-discard-zone');
+    if (discardZone && prevDiscardSig !== discardSig) {
+      prevDiscardSig = discardSig;
+      discardZone.innerHTML = `
+        ${prevDiscard ? `<div class="uno-card uno-card--${prevDiscard.color} uno-discard-under" aria-hidden="true">${cardInnerHtml(prevDiscard)}</div>` : ''}
+        <div class="uno-card uno-card--${state.activeColor} uno-discard ${discardJustPlayed ? 'is-slam' : ''}" style="--ring:${ring};">${cardInnerHtml(topDiscard)}</div>
+      `;
+    }
+
+    const colorLabelEl = container.querySelector('#uno-color-label');
+    if (colorLabelEl) {
+      const nextColorHtml = `<i class="uno-dot" style="background:${ring};--ring:${ring};"></i>${escapeHtml(colorLabel(state.activeColor))}`;
+      if (colorLabelEl.innerHTML !== nextColorHtml) colorLabelEl.innerHTML = nextColorHtml;
+    }
+
+    const statusEl = container.querySelector('#uno-status');
+    if (statusEl && statusEl.textContent !== state.statusText) {
+      statusEl.textContent = state.statusText;
+    }
+
+    const humanNameEl = container.querySelector('#uno-human-name');
+    if (humanNameEl) {
+      humanNameEl.textContent = `${human.name}${teamMode ? ` · ${isId ? 'Tim A' : 'Team A'}` : ''}`;
+    }
+    const turnBadgeEl = container.querySelector('#uno-human-turn-badge');
+    if (turnBadgeEl) {
+      turnBadgeEl.className = `badge ${humanTurn ? 'badge--yellow' : 'badge--neutral'}`;
+      turnBadgeEl.textContent = humanTurn ? t('play.yourTurn') : t('play.waiting');
+    }
+
+    const canTapUno = human.hand.length === 1 && !human.unoCalled;
+    const humanHasUnoBadge = human.hand.length === 1 && human.unoCalled;
+    const humanUnoSlot = container.querySelector('#uno-human-uno-slot');
+    if (humanUnoSlot) {
+      const nextUnoSlot = humanHasUnoBadge ? '<span class="uno-uno-badge">UNO!</span>' : '';
+      if (humanUnoSlot.innerHTML !== nextUnoSlot) humanUnoSlot.innerHTML = nextUnoSlot;
+    }
+    const humanBubbleSlot = container.querySelector('#uno-human-bubble-slot');
+    if (humanBubbleSlot) {
+      const nextBubbleSlot = human.bubble ? `<span class="uno-bubble uno-bubble--human" role="status">${escapeHtml(human.bubble)}</span>` : '';
+      if (humanBubbleSlot.innerHTML !== nextBubbleSlot) humanBubbleSlot.innerHTML = nextBubbleSlot;
+    }
+
+    const calloutBtn = container.querySelector('#uno-callout-btn');
+    if (calloutBtn) {
+      calloutBtn.className = `uno-callout-orb ${canTapUno ? 'uno-callout-btn--ready' : humanHasUnoBadge ? 'is-called' : ''}`;
+      calloutBtn.disabled = !canTapUno;
+    }
+    const calloutText = container.querySelector('#uno-callout-text');
+    if (calloutText) {
+      calloutText.textContent = humanHasUnoBadge
+        ? t('uno.unoCalled')
+        : canTapUno
+          ? 'TAP UNO!'
+          : `${t('uno.callUno')} (${isId ? 'sisa 1' : '1 left'})`;
+    }
+
+    const handSig = human.hand
+      .map((card) => `${card.color}:${card.value}:${humanTurn && isPlayable(card) ? 1 : 0}`)
+      .join('|');
+    const handScrollEl = container.querySelector('#uno-hand-scroll');
+    if (handScrollEl && prevHandSig !== handSig) {
+      prevHandSig = handSig;
+      const savedScroll = handScrollEl.scrollLeft;
+      const mid = (human.hand.length - 1) / 2;
+      handScrollEl.classList.toggle('is-fanned', human.hand.length >= 6);
+      handScrollEl.classList.toggle('is-crowded', human.hand.length >= 9);
+      handScrollEl.style.setProperty('--cards', human.hand.length);
+      handScrollEl.innerHTML = human.hand.map((card, i) => {
+        const playable = humanTurn && isPlayable(card);
+        const dist = i - mid;
+        const tilt = (dist * Math.min(2.6, 18 / Math.max(4, human.hand.length))).toFixed(1);
+        const arc = Math.round(Math.abs(dist) * Math.min(2.2, 12 / Math.max(4, human.hand.length)));
+        const dealCls = state.isDealing ? 'is-deal-in' : '';
+        return `
+          <button
+            type="button"
+            class="uno-card uno-card--${card.color} uno-hand-card ${playable ? 'is-playable' : 'is-unplayable'} ${dealCls}"
+            style="--tilt:${tilt}deg;--arc:${arc}px;--di:${i};"
+            data-play-card="${i}"
+            ${playable ? '' : 'disabled'}
+            aria-label="${card.color} ${card.value}"
+          >${cardInnerHtml(card)}</button>
+        `;
+      }).join('');
+      handScrollEl.scrollLeft = savedScroll;
+    }
   };
 
   initRound();
