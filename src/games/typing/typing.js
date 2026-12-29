@@ -469,7 +469,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
       pendingKeyTimer = window.setTimeout(() => {
         pendingKey = null;
         pendingKeyTimer = null;
-      }, 40);
+      }, 120);
     };
 
     const triggerKeySfx = (toneType) => {
@@ -491,10 +491,12 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
       if (state.done || e.ctrlKey || e.metaKey || e.altKey) return;
       unlockAudio();
       if (e.key === 'Backspace' || e.key === 'Delete') {
+        if (!state.typed.length && !input.value.length) return;
         armPendingKey('del');
         triggerKeySfx('keyBackspace');
         return;
       }
+      if (e.repeat) return;
       if (e.key && e.key !== 'Unidentified' && e.key.length === 1) {
         const expected = state.text[state.typed.length];
         armPendingKey('char', e.key);

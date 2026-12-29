@@ -613,14 +613,14 @@ function getMasterOutput(ctx) {
   if (masterBus && masterBus.context === ctx) return masterBus.input;
   if (typeof ctx.createDynamicsCompressor === 'function' && typeof ctx.createGain === 'function') {
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.setValueAtTime(-6, ctx.currentTime);
-    comp.knee.setValueAtTime(8, ctx.currentTime);
-    comp.ratio.setValueAtTime(2.0, ctx.currentTime);
-    comp.attack.setValueAtTime(0.003, ctx.currentTime);
-    comp.release.setValueAtTime(0.06, ctx.currentTime);
+    comp.threshold.setValueAtTime(-10, ctx.currentTime);
+    comp.knee.setValueAtTime(10, ctx.currentTime);
+    comp.ratio.setValueAtTime(2.3, ctx.currentTime);
+    comp.attack.setValueAtTime(0.002, ctx.currentTime);
+    comp.release.setValueAtTime(0.065, ctx.currentTime);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(1.04, ctx.currentTime);
+    gain.gain.setValueAtTime(1.12, ctx.currentTime);
 
     comp.connect(gain);
     gain.connect(ctx.destination);
@@ -789,12 +789,12 @@ function spawnNoise(
 
 function playMechanicalKey(ctx, dest, variant = 'key') {
   pitchStepCursor = (pitchStepCursor + 1) % 64;
-  const organicCurve = [0.99, 1.008, 0.994, 1.012, 0.988, 1.01, 0.996, 1.006];
+  const organicCurve = [0.988, 1.008, 0.994, 1.012, 0.986, 1.01, 0.995, 1.006];
   const pitch = organicCurve[pitchStepCursor % organicCurve.length] * (0.994 + Math.random() * 0.012);
 
   if (variant === 'keyError') {
     const sampleKey = resolveSampleKeyForAction('key', activeSoundProfile);
-    if (playSample(ctx, dest, sampleKey, { gain: 0.56, rate: 0.84, lowpassHz: 920 })) {
+    if (playSample(ctx, dest, sampleKey, { gain: 0.68, rate: 0.85, lowpassHz: 950 })) {
       return;
     }
 
@@ -805,7 +805,7 @@ function playMechanicalKey(ctx, dest, variant = 'key') {
   }
 
   const sampleKey = resolveSampleKeyForAction(variant, activeSoundProfile);
-  if (playSample(ctx, dest, sampleKey, { gain: variant === 'keySpace' ? 0.76 : 0.72, rate: pitch })) {
+  if (playSample(ctx, dest, sampleKey, { gain: variant === 'keySpace' ? 0.94 : 0.9, rate: pitch })) {
     return;
   }
 

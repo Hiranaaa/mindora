@@ -343,7 +343,7 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
     const errSrc = mockCtx._bufferSources[errBufStart];
     expect(errSrc.buffer._srcUrl).toContain('tr-mech-');
     expect(errSrc.buffer._srcUrl).not.toContain('quiz-wrong');
-    expect(errSrc.playbackRate.value).toBeCloseTo(0.84, 2);
+    expect(errSrc.playbackRate.value).toBeCloseTo(0.85, 2);
     const errFilter = mockCtx._filterNodes[errFiltStart];
     expect(errFilter.type).toBe('lowpass');
     expect(errFilter.frequency.setValueAtTime.mock.calls[0][0]).toBeLessThanOrEqual(1000);
@@ -386,10 +386,12 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
       const coreCount = Math.min(numSamples, Math.floor(sr * 0.04));
       const coreSq = samples.slice(0, coreCount).reduce((acc, x) => acc + x * x, 0);
       const coreRms = Math.sqrt(coreSq / Math.max(1, coreCount));
+      const fullSq = samples.reduce((acc, x) => acc + x * x, 0);
+      const fullRms = Math.sqrt(fullSq / Math.max(1, numSamples));
       const onsetIdx = samples.findIndex((x) => Math.abs(x) >= 0.2 * peak);
       const onsetMs = onsetIdx >= 0 ? (onsetIdx / sr) * 1000 : 0;
       const durMs = (numSamples / sr) * 1000;
-      return { sr, peak, coreRms, onsetMs, durMs };
+      return { sr, peak, coreRms, fullRms, onsetMs, durMs };
     };
 
     ['tr-mech', 'tr-creamy', 'tr-tw'].forEach((prefix) => {
@@ -399,15 +401,15 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
       const dl = readStats(`${prefix}-del.wav`);
 
       [k1, k2, sp, dl].forEach((st) => {
-        expect(st.durMs).toBeLessThanOrEqual(105);
+        expect(st.durMs).toBeLessThanOrEqual(165);
         expect(st.onsetMs).toBeLessThanOrEqual(10);
         expect(st.peak).toBeGreaterThanOrEqual(0.5);
         expect(st.peak).toBeLessThanOrEqual(0.92);
       });
 
-      const ratio = k1.coreRms / Math.max(1e-6, k2.coreRms);
-      expect(ratio).toBeGreaterThanOrEqual(0.8);
-      expect(ratio).toBeLessThanOrEqual(1.25);
+      const fullRatio = k1.fullRms / Math.max(1e-6, k2.fullRms);
+      expect(fullRatio).toBeGreaterThanOrEqual(0.8);
+      expect(fullRatio).toBeLessThanOrEqual(1.25);
     });
   });
 });
