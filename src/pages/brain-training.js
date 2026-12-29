@@ -58,14 +58,14 @@ export function renderBrainTrainingPage() {
     <section aria-labelledby="brain-hub-heading">
       <div class="section-header" style="margin-bottom:var(--space-6);">
         <div class="section-header__copy">
-          <h1 id="brain-hub-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.45rem);">Brain Training Hub</h1>
+          <h1 id="brain-hub-heading" class="section-h2 reveal-blur-focus" style="font-size:clamp(1.75rem,3vw,2.45rem);"><span class="text-highlight">Brain Training Hub</span></h1>
           <p class="section-subtitle">
             Structured two-minute drills across calculation, deduction, working memory, focus, spatial reasoning, and reflex speed.
           </p>
         </div>
       </div>
 
-      <div class="brain-hero-split">
+      <div class="brain-hero-split reveal-fade-up">
         <article class="bento-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:20px;">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
             <span class="badge badge--purple">Daily Brain Challenge</span>
@@ -80,7 +80,7 @@ export function renderBrainTrainingPage() {
             </p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:12px;">
-            <a href="#/play/math-challenge?daily=1" class="btn btn--primary">
+            <a href="#/play/math-challenge?daily=1" class="btn btn--primary btn--shimmer">
               ${iconSvg('play', 16)}
               <span>${daily.completedToday ? 'Replay Daily Sprint' : 'Start Daily Sprint'}</span>
             </a>
@@ -106,11 +106,11 @@ export function renderBrainTrainingPage() {
           <div class="grid-cards-2" style="gap:12px;">
             <div class="stat-card" style="padding:12px 14px;">
               <span class="stat-card__label">Best Streak</span>
-              <span class="stat-card__value" style="font-size:1.25rem;">${stats.bestStreak || 0}d</span>
+              <span class="stat-card__value" style="font-size:1.25rem;" data-counter="${stats.bestStreak || 0}" data-counter-suffix="d">${stats.bestStreak || 0}d</span>
             </div>
             <div class="stat-card" style="padding:12px 14px;">
               <span class="stat-card__label">Total Sessions</span>
-              <span class="stat-card__value" style="font-size:1.25rem;">${stats.totalGames}</span>
+              <span class="stat-card__value" style="font-size:1.25rem;" data-counter="${stats.totalGames}">${stats.totalGames}</span>
             </div>
           </div>
         </aside>

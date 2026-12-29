@@ -1,4 +1,5 @@
 import { getLanguage, t } from '../services/i18n.js';
+import { isFavorite } from '../services/favorites.js';
 import { getGameLevelState, isLeveledGame } from '../services/levels.js';
 import { CATEGORY_LABELS } from '../utils/constants.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
@@ -30,6 +31,7 @@ export function renderGameCard(game, { eager = false, badgeOverride = null, subt
     : '';
   const extra = subtitleStat || lvTag;
   const subLabel = extra ? `${categoryLabel} · ${extra}` : categoryLabel;
+  const fav = isFavorite(game.id);
 
   return `
     <article class="game-card" data-game-id="${escapeHtml(game.id)}">
@@ -40,9 +42,19 @@ export function renderGameCard(game, { eager = false, badgeOverride = null, subt
           class="game-card__rules-fab game-card__rules-btn"
           data-open-rules="${escapeHtml(game.id)}"
           aria-label="${escapeHtml(t('play.rules'))}: ${escapeHtml(game.title)}"
-          title="${escapeHtml(t('play.howToPlay'))}: ${escapeHtml(game.title)}"
+          title="${escapeHtml(t('ui.quickView'))}: ${escapeHtml(game.title)}"
         >
           ${iconSvg('help', 15)}
+        </button>
+        <button
+          type="button"
+          class="game-card__fav-btn ${fav ? 'is-saved' : ''}"
+          data-toggle-fav="${escapeHtml(game.id)}"
+          aria-pressed="${fav ? 'true' : 'false'}"
+          aria-label="${escapeHtml(t('ui.saveFavorite'))}: ${escapeHtml(game.title)}"
+          title="${escapeHtml(fav ? t('ui.savedFavorite') : t('ui.saveFavorite'))}"
+        >
+          ${iconSvg(fav ? 'bookmarkFilled' : 'bookmark', 14)}
         </button>
         <span class="game-card__mode-pill">${escapeHtml(modeLabel)}</span>
       </div>
@@ -61,7 +73,7 @@ export function renderGameCard(game, { eager = false, badgeOverride = null, subt
 
 export function renderGameCardSkeleton() {
   return `
-    <div class="game-card" aria-hidden="true">
+    <div class="game-card game-card--skeleton" aria-hidden="true">
       <div class="game-card__art skeleton" style="border-radius:0;"></div>
       <div class="game-card__body">
         <div class="skeleton" style="height:18px;width:72%;"></div>

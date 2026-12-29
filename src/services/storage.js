@@ -11,7 +11,8 @@ export const STORAGE_KEYS = {
   SETTINGS: 'mindora_settings',
   ACTIVE_ROOM: 'mindora_active_room',
   MATCH_RESULTS: 'mindora_match_results',
-  GAME_LEVELS: 'mindora_game_levels'
+  GAME_LEVELS: 'mindora_game_levels',
+  FAVORITES: 'mindora_favorites'
 };
 
 const memoryFallback = new Map();

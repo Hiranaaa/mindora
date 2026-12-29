@@ -99,3 +99,52 @@ export function popCalloutBadge(anchorEl, text, variant = 'gold') {
   anchorEl.appendChild(badge);
   window.setTimeout(() => badge.remove(), 980);
 }
+
+export function flyToTarget(sourceEl, targetEl = null, { label = '★', durationMs = 520 } = {}) {
+  if (typeof document === 'undefined' || !sourceEl) return false;
+
+  const fallbackTarget = targetEl || document.querySelector('[data-favorites-dock]');
+  const srcRect = sourceEl.getBoundingClientRect?.() || { left: 24, top: 24, width: 32, height: 32 };
+  const dstRect = fallbackTarget?.getBoundingClientRect?.() || {
+    left: (window.innerWidth || 390) - 84,
+    top: (window.innerHeight || 844) - 88,
+    width: 44,
+    height: 36
+  };
+
+  const particle = document.createElement('span');
+  particle.className = 'fly-to-tray-badge';
+  particle.setAttribute('aria-hidden', 'true');
+  particle.textContent = label ? `★ ${label}` : '★';
+
+  const startX = srcRect.left + srcRect.width / 2;
+  const startY = srcRect.top + srcRect.height / 2;
+  const endX = dstRect.left + dstRect.width / 2;
+  const endY = dstRect.top + dstRect.height / 2;
+  const dx = endX - startX;
+  const dy = endY - startY;
+
+  particle.style.left = `${startX}px`;
+  particle.style.top = `${startY}px`;
+  document.body.appendChild(particle);
+
+  const reduce = prefersReducedMotion();
+  if (!reduce) {
+    const raf = typeof window.requestAnimationFrame === 'function' ? window.requestAnimationFrame : (cb) => setTimeout(cb, 16);
+    raf(() => {
+      particle.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.72)`;
+      particle.style.opacity = '0.2';
+    });
+  }
+
+  window.setTimeout(() => {
+    particle.remove();
+    if (fallbackTarget) {
+      fallbackTarget.classList.add('is-receiving-fly');
+      window.setTimeout(() => fallbackTarget.classList.remove('is-receiving-fly'), 280);
+    }
+  }, reduce ? 220 : durationMs);
+
+  return true;
+}
+

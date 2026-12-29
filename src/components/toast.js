@@ -1,3 +1,4 @@
+import { attachSwipeToDismiss } from '../utils/gestures.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 
 const TOAST_ICONS = {
@@ -19,6 +20,7 @@ export function showToast({ message, type = 'info', duration = 3400 } = {}) {
     }
     if (duration > 0) {
       existing._dismissTimer = window.setTimeout(() => {
+        existing._cleanupSwipe?.();
         if (existing.parentNode) existing.parentNode.removeChild(existing);
       }, duration);
     }
@@ -28,6 +30,7 @@ export function showToast({ message, type = 'info', duration = 3400 } = {}) {
   while (root.children.length >= 4) {
     const oldest = root.firstElementChild;
     if (oldest?._dismissTimer) window.clearTimeout(oldest._dismissTimer);
+    oldest?._cleanupSwipe?.();
     root.removeChild(oldest);
   }
 
@@ -50,10 +53,18 @@ export function showToast({ message, type = 'info', duration = 3400 } = {}) {
       window.clearTimeout(toast._dismissTimer);
       toast._dismissTimer = null;
     }
+    toast._cleanupSwipe?.();
+    toast._cleanupSwipe = null;
     if (toast.parentNode) {
       toast.parentNode.removeChild(toast);
     }
   };
+
+  toast._cleanupSwipe = attachSwipeToDismiss(toast, {
+    axis: 'x',
+    threshold: 72,
+    onDismiss: dismiss
+  });
 
   toast.querySelector('button')?.addEventListener('click', dismiss);
   root.appendChild(toast);

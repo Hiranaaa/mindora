@@ -157,7 +157,32 @@ const DICT = {
     'settings.exitDesc': 'Prompt before exiting an active match from the gameplay top bar.',
     'settings.resetTitle': 'Reset Local Progress',
     'settings.resetDesc': 'Clears local XP, stats, game levels, history, achievements, and generates a fresh Guest ID.',
-    'settings.resetBtn': 'Reset Data'
+    'settings.resetBtn': 'Reset Data',
+    'settings.pwaTitle': 'Install MINDORA App (PWA)',
+    'settings.pwaDesc': 'Save MINDORA to your home screen for one-tap offline-ready play.',
+    'settings.pwaBtn': 'Install App',
+    'settings.pwaInstalled': 'Installed',
+
+    'ui.quickView': 'Quick View',
+    'ui.saveFavorite': 'Save to Favorites',
+    'ui.savedFavorite': 'Saved',
+    'ui.favoritesTitle': 'Saved Play Deck',
+    'ui.favoritesEmpty': 'Bookmark any game card to pin it to your Quick Play Deck.',
+    'ui.commandPlaceholder': 'Type a game, genre, or command (e.g. Sudoku, Dark, ID)...',
+    'ui.commandTitle': 'Quick Command Palette',
+    'ui.commandHint': 'Up/Down to navigate · Enter to launch · Esc to close',
+    'ui.commandEmpty': 'No matching games or commands.',
+    'ui.pullToRefresh': 'Pull down to refresh',
+    'ui.releaseToRefresh': 'Release to refresh',
+    'ui.refreshing': 'Refreshing...',
+    'ui.refreshBtn': 'Refresh feed',
+    'ui.pauseMarquee': 'Pause game ticker',
+    'ui.resumeMarquee': 'Play game ticker',
+    'ui.flipCard': 'Flip card details',
+    'ui.continueGame': 'Continue',
+    'ui.backToTop': 'Back to Top',
+    'ui.savedToast': 'Added {title} to Saved Deck',
+    'ui.removedToast': 'Removed {title} from Saved Deck'
   },
 
   id: {
@@ -316,7 +341,32 @@ const DICT = {
     'settings.exitDesc': 'Tampilkan peringatan sebelum keluar dari pertandingan yang sedang berjalan.',
     'settings.resetTitle': 'Reset Data Lokal',
     'settings.resetDesc': 'Menghapus XP, statistik, level game, riwayat, pencapaian, dan membuat ID Tamu baru.',
-    'settings.resetBtn': 'Reset Data'
+    'settings.resetBtn': 'Reset Data',
+    'settings.pwaTitle': 'Pasang Aplikasi MINDORA (PWA)',
+    'settings.pwaDesc': 'Simpan MINDORA ke layar utama agar langsung bisa dibuka kapan saja & mendukung mode offline.',
+    'settings.pwaBtn': 'Pasang Aplikasi',
+    'settings.pwaInstalled': 'Terpasang',
+
+    'ui.quickView': 'Pratinjau',
+    'ui.saveFavorite': 'Simpan ke Favorit',
+    'ui.savedFavorite': 'Tersimpan',
+    'ui.favoritesTitle': 'Dek Game Favorit',
+    'ui.favoritesEmpty': 'Ketuk ikon simpan pada kartu game mana saja untuk menyematkannya ke Dek Cepat.',
+    'ui.commandPlaceholder': 'Ketik nama game, genre, atau perintah (mis. Sudoku, Gelap, ID)...',
+    'ui.commandTitle': 'Palet Perintah Cepat',
+    'ui.commandHint': 'Atas/Bawah untuk pilih · Enter untuk buka · Esc untuk tutup',
+    'ui.commandEmpty': 'Tidak ada game atau perintah yang cocok.',
+    'ui.pullToRefresh': 'Tarik ke bawah untuk segarkan',
+    'ui.releaseToRefresh': 'Lepaskan untuk segarkan',
+    'ui.refreshing': 'Menyegarkan...',
+    'ui.refreshBtn': 'Segarkan halaman',
+    'ui.pauseMarquee': 'Jeda ticker game',
+    'ui.resumeMarquee': 'Putar ticker game',
+    'ui.flipCard': 'Balik detail kartu',
+    'ui.continueGame': 'Lanjut',
+    'ui.backToTop': 'Ke Atas',
+    'ui.savedToast': '{title} ditambahkan ke Dek Favorit',
+    'ui.removedToast': '{title} dihapus dari Dek Favorit'
   }
 };
 

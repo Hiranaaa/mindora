@@ -125,8 +125,8 @@ export function renderMultiplayerHubPage() {
             <span>${escapeHtml(isId ? 'Meja AI & 2P Lokal Siap Main' : statusLabel)}</span>
           </span>
         </div>
-        <h1 id="multi-hub-heading" class="arena-hero__title">
-          ${isId ? 'Main Lawan AI Cerdas &amp; Pass-and-Play' : 'Play Smart AI &amp; Pass-and-Play Tables'}
+        <h1 id="multi-hub-heading" class="arena-hero__title reveal-blur-focus">
+          ${isId ? 'Main Lawan <span class="text-highlight">AI Cerdas</span> &amp; Pass-and-Play' : 'Play <span class="text-highlight">Smart AI</span> &amp; Pass-and-Play Tables'}
         </h1>
         <p class="arena-hero__desc">
           ${isId
@@ -135,7 +135,7 @@ export function renderMultiplayerHubPage() {
         </p>
       </div>
 
-      <aside class="arena-hero__pass" aria-label="${isId ? 'Profil Arena Anda' : 'Your Arena Pass'}">
+      <aside class="arena-hero__pass reveal-zoom-in" aria-label="${isId ? 'Profil Arena Anda' : 'Your Arena Pass'}">
         <div class="arena-pass__player">
           ${getAvatarSvg(profile.avatarId, 'avatar--md', { eager: true })}
           <div style="min-width:0;">
@@ -147,11 +147,11 @@ export function renderMultiplayerHubPage() {
         <div class="arena-pass__stats">
           <div class="arena-pass__stat">
             <span>${isId ? 'Game Arena' : 'Arena Games'}</span>
-            <strong class="tabular-nums">${ARENA_GAMES.length}</strong>
+            <strong class="tabular-nums" data-counter="${ARENA_GAMES.length}">${ARENA_GAMES.length}</strong>
           </div>
           <div class="arena-pass__stat">
             <span>${isId ? 'Meja Terbuka' : 'Open Tables'}</span>
-            <strong class="tabular-nums">${publicRooms.length}</strong>
+            <strong class="tabular-nums" data-counter="${publicRooms.length}">${publicRooms.length}</strong>
           </div>
           <div class="arena-pass__stat">
             <span>${isId ? 'Mode' : 'Mode'}</span>
@@ -161,7 +161,7 @@ export function renderMultiplayerHubPage() {
       </aside>
     </section>
 
-    <section class="arena-deck" aria-label="${isId ? 'Pilih cara mulai bermain' : 'Arena quick actions'}">
+    <section class="arena-deck reveal-fade-up" aria-label="${isId ? 'Pilih cara mulai bermain' : 'Arena quick actions'}">
       <article class="arena-action-card arena-action-card--featured">
         <header class="arena-action-card__header">
           <span class="section-kicker" style="color:var(--accent-multi-text);">${isId ? 'MULAI INSTAN' : 'INSTANT SEAT'}</span>
@@ -190,7 +190,7 @@ export function renderMultiplayerHubPage() {
         </div>
 
         <footer class="arena-action-card__footer">
-          <button type="button" class="btn btn--primary btn--full" id="start-quick-match">
+          <button type="button" class="btn btn--primary btn--full btn--shimmer" id="start-quick-match">
             ${iconSvg('play', 16)}
             <span>${isId ? 'Buka Meja Sekarang' : 'Open Table Now'}</span>
           </button>

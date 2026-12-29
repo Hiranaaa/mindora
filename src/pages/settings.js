@@ -2,6 +2,7 @@ import { openConfirmModal } from '../components/modal.js';
 import { showToast } from '../components/toast.js';
 import { ensureGuestProfile } from '../services/guest.js';
 import { getLanguage, setLanguage, t } from '../services/i18n.js';
+import { getPwaInstallState, promptPwaInstall } from '../services/pwa.js';
 import { getSettings, resetAllLocalProgress, saveSettings } from '../services/storage.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
@@ -11,6 +12,7 @@ export function renderSettingsPage({ onReset, onThemeChange, onLanguageChange } 
   const profile = ensureGuestProfile();
   const isDark = settings.theme === 'dark';
   const lang = getLanguage();
+  const pwa = getPwaInstallState();
 
   const toggleRow = (key, title, desc, checked, extraAttr = '') => `
     <div class="setting-row">
@@ -62,6 +64,22 @@ export function renderSettingsPage({ onReset, onThemeChange, onLanguageChange } 
         ${toggleRow('highContrastBoards', t('settings.contrastTitle'), t('settings.contrastDesc'), settings.highContrastBoards)}
         ${toggleRow('confirmExit', t('settings.exitTitle'), t('settings.exitDesc'), settings.confirmExit)}
 
+        <div class="setting-row">
+          <div>
+            <strong style="display:block;font-family:var(--font-display);">${escapeHtml(t('settings.pwaTitle'))}</strong>
+            <span style="font-size:0.875rem;color:var(--ink-secondary);">${escapeHtml(t('settings.pwaDesc'))}</span>
+          </div>
+          <button
+            type="button"
+            class="btn ${pwa.installed ? 'btn--secondary' : 'btn--primary'} btn--sm"
+            id="settings-pwa-install-btn"
+            ${pwa.installed ? 'disabled' : ''}
+          >
+            ${iconSvg(pwa.installed ? 'check' : 'download', 15)}
+            <span>${escapeHtml(pwa.installed ? t('settings.pwaInstalled') : t('settings.pwaBtn'))}</span>
+          </button>
+        </div>
+
         <div class="setting-row" style="border-color:var(--status-danger);background-color:var(--status-danger-soft);">
           <div>
             <strong style="display:block;font-family:var(--font-display);color:var(--status-danger);">${escapeHtml(t('settings.resetTitle'))}</strong>
@@ -111,6 +129,17 @@ export function renderSettingsPage({ onReset, onThemeChange, onLanguageChange } 
           saveSettings({ [key]: nextVal });
           showToast({ message: lang === 'id' ? 'Pengaturan tersimpan.' : 'Preference saved.', type: 'info' });
         });
+      });
+
+      container.querySelector('#settings-pwa-install-btn')?.addEventListener('click', async (e) => {
+        const res = await promptPwaInstall();
+        showToast({ message: res.message, type: res.outcome === 'accepted' ? 'success' : 'info', duration: 4200 });
+        if (res.outcome === 'accepted' || res.outcome === 'already-installed') {
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          btn.className = 'btn btn--secondary btn--sm';
+          btn.innerHTML = `${iconSvg('check', 15)}<span>${escapeHtml(t('settings.pwaInstalled'))}</span>`;
+        }
       });
 
       container.querySelector('#settings-reset-btn')?.addEventListener('click', () => {

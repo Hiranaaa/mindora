@@ -56,8 +56,20 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
             class="navbar-search__input"
             placeholder="${escapeHtml(t('nav.searchPlaceholder'))}"
             aria-label="${escapeHtml(t('nav.searchPlaceholder'))}"
+            aria-autocomplete="list"
+            aria-controls="navbar-elastic-dropdown"
             autocomplete="off"
           />
+          <button
+            type="button"
+            class="navbar-search__kbd"
+            data-open-command="true"
+            aria-label="${escapeHtml(t('ui.commandTitle'))}"
+            title="${escapeHtml(t('ui.commandTitle'))} (Ctrl/⌘K)"
+          >
+            ⌘K
+          </button>
+          <div id="navbar-elastic-dropdown" class="elastic-dropdown liquid-glass" hidden role="listbox"></div>
         </form>
 
         <nav class="primary-nav" aria-label="Primary">
@@ -65,6 +77,30 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
         </nav>
 
         <div class="header-actions">
+          <button
+            type="button"
+            id="navbar-cmd-mobile-btn"
+            class="theme-toggle-btn mobile-only-nav-action"
+            data-open-command="true"
+            aria-label="${escapeHtml(t('ui.commandTitle'))}"
+            title="${escapeHtml(t('ui.commandTitle'))}"
+          >
+            ${iconSvg('search', 17)}
+          </button>
+
+          <button
+            type="button"
+            id="navbar-favorites-btn"
+            class="theme-toggle-btn desktop-only-header-action nav-fav-btn"
+            data-open-favorites="true"
+            data-favorites-dock="true"
+            aria-label="${escapeHtml(t('ui.favoritesTitle'))}"
+            title="${escapeHtml(t('ui.favoritesTitle'))}"
+          >
+            ${iconSvg('bookmark', 17)}
+            <span class="nav-fav-btn__count tabular-nums" data-favorites-count>0</span>
+          </button>
+
           <button
             type="button"
             id="navbar-sound-toggle"

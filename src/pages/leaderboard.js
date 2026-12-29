@@ -1,12 +1,16 @@
 import { getAvatarSvg } from '../components/game-art.js';
+import { showToast } from '../components/toast.js';
 import { ensureGuestProfile } from '../services/guest.js';
+import { getLanguage, t } from '../services/i18n.js';
 import { MOCK_LEADERBOARD_PLAYERS } from '../services/mock-data.js';
 import { getHistory, getStats } from '../services/storage.js';
 import { GAMES_CATALOG } from '../utils/constants.js';
 import { computeGuestLeaderboardXp } from '../utils/date-streak.js';
+import { attachPullToRefresh } from '../utils/gestures.js';
 import { escapeHtml, formatNumber, iconSvg } from '../utils/helpers.js';
 
 export function renderLeaderboardPage() {
+  const isId = getLanguage() === 'id';
   const state = {
     timeframe: 'global', // global | weekly | daily
     gameId: 'all'
@@ -17,19 +21,39 @@ export function renderLeaderboardPage() {
   ).join('');
 
   const html = `
+    <div id="lb-pull-indicator" class="pull-refresh-banner" aria-live="polite" data-pull-state="idle">
+      ${iconSvg('refresh', 16)}
+      <span data-pull-label>${escapeHtml(t('ui.pullToRefresh'))}</span>
+    </div>
+
     <section aria-labelledby="leaderboard-heading">
       <div class="section-header" style="margin-bottom:var(--space-6);flex-wrap:wrap;">
         <div class="section-header__copy">
-          <h1 id="leaderboard-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.45rem);">Leaderboard</h1>
+          <h1 id="leaderboard-heading" class="section-h2 reveal-blur-focus" style="font-size:clamp(1.75rem,3vw,2.45rem);">
+            <span class="text-highlight">${isId ? 'Papan Peringkat' : 'Leaderboard'}</span>
+          </h1>
           <p class="section-subtitle">
-            Compare your personal XP and win rate against MINDORA's Practice League challengers on this device.
+            ${isId
+              ? 'Bandingkan XP dan rasio menangmu melawan penantang Practice League MINDORA di perangkat ini.'
+              : 'Compare your personal XP and win rate against MINDORA\'s Practice League challengers on this device.'}
           </p>
         </div>
-        <span class="badge badge--navy">Local Practice League</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="badge badge--navy">Local Practice League</span>
+          <button
+            type="button"
+            id="lb-refresh-btn"
+            class="btn btn--ghost btn--icon btn--sm"
+            aria-label="${escapeHtml(t('ui.refreshBtn'))}"
+            title="${escapeHtml(t('ui.refreshBtn'))}"
+          >
+            ${iconSvg('refresh', 16)}
+          </button>
+        </div>
       </div>
 
       <div class="library-toolbar" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;">
-        <div class="filter-pills" role="tablist" aria-label="Leaderboard timeframe">
+        <div class="filter-pills snap-rail" role="tablist" aria-label="Leaderboard timeframe">
           <button type="button" role="tab" id="lb-tab-global" class="filter-pill is-active" data-lb-tab="global" aria-selected="true" tabindex="0">Global</button>
           <button type="button" role="tab" id="lb-tab-weekly" class="filter-pill" data-lb-tab="weekly" aria-selected="false" tabindex="-1">Weekly</button>
           <button type="button" role="tab" id="lb-tab-daily" class="filter-pill" data-lb-tab="daily" aria-selected="false" tabindex="-1">Daily</button>
@@ -157,7 +181,7 @@ export function renderLeaderboardPage() {
             <span style="font-size:0.8rem;color:var(--ink-muted);">Play any game to climb the local league</span>
           </div>
 
-          <div class="leaderboard-list">
+          <div class="leaderboard-list stagger-list">
             ${rowsHtml}
           </div>
         `;
@@ -196,7 +220,23 @@ export function renderLeaderboardPage() {
         buildStandings();
       });
 
+      const pullCleanup = attachPullToRefresh(container, {
+        indicatorEl: container.querySelector('#lb-pull-indicator'),
+        triggerBtn: container.querySelector('#lb-refresh-btn'),
+        onRefresh: () => new Promise((resolve) => {
+          if (contentEl) {
+            contentEl.innerHTML = `<div class="leaderboard-list">${Array.from({ length: 5 }, () => '<div class="skeleton" style="height:56px;width:100%;"></div>').join('')}</div>`;
+          }
+          window.setTimeout(() => {
+            buildStandings();
+            showToast({ message: isId ? 'Peringkat diperbarui.' : 'Leaderboard refreshed.', type: 'info', duration: 1600 });
+            resolve();
+          }, 260);
+        })
+      });
+
       buildStandings();
+      return () => pullCleanup?.();
     }
   };
 }

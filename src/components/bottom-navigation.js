@@ -23,14 +23,14 @@ export function renderBottomNavigation(activeRoute = '/') {
         class="bottom-nav__item ${active ? 'is-active' : ''}"
         ${active ? 'aria-current="page"' : ''}
       >
-        ${iconSvg(item.icon, 20)}
-        <span>${escapeHtml(t(item.key))}</span>
+        <span class="bottom-nav__icon">${iconSvg(item.icon, 19)}</span>
+        <span class="bottom-nav__label">${escapeHtml(t(item.key))}</span>
       </a>
     `;
   }).join('');
 
   return `
-    <nav class="bottom-nav" aria-label="Mobile">
+    <nav class="bottom-nav liquid-glass" aria-label="Mobile">
       ${itemsHtml}
     </nav>
   `;

@@ -5,9 +5,13 @@ import './styles/components.css';
 import './styles/pages.css';
 import './styles/games.css';
 import './styles/responsive.css';
+import './styles/motion-shell.css';
 
 import { renderBottomNavigation } from './components/bottom-navigation.js';
-import { closeModal, openGameRulesModal } from './components/modal.js';
+import { bindCommandPaletteGlobalShortcuts, openCommandPalette } from './components/command-palette.js';
+import { mountFloatingShell, renderFloatingShell, updateFavoritesDockCount } from './components/floating-shell.js';
+import { getGameArtSvg } from './components/game-art.js';
+import { closeModal, openFavoritesSheet, openGameRulesModal } from './components/modal.js';
 import { renderFooter, renderNavbar } from './components/navbar.js';
 import { showToast } from './components/toast.js';
 import { renderBrainTrainingPage } from './pages/brain-training.js';
@@ -32,12 +36,23 @@ import {
   renderPrivacyPage,
   renderTermsPage
 } from './pages/static-pages.js';
+import { toggleFavorite } from './services/favorites.js';
 import { ensureGuestProfile } from './services/guest.js';
 import { getLanguage, t, toggleLanguage } from './services/i18n.js';
+import { initPwaSupport } from './services/pwa.js';
 import { applySettingsToDocument, getSettings, saveSettings, shouldWarnStorage, toggleTheme } from './services/storage.js';
 import { getGameById } from './utils/constants.js';
-import { iconSvg } from './utils/helpers.js';
+import { flyToTarget } from './utils/fx.js';
+import { escapeHtml, iconSvg } from './utils/helpers.js';
+import {
+  animateCounters,
+  bindFlipCards,
+  initGlobalScrollTracker,
+  initScrollRevealAndParallax,
+  syncGlobalScrollState
+} from './utils/motion.js';
 import { matchRoute, navigateTo, parseHash } from './utils/router.js';
+import { highlightQueryMatch, searchCatalogAndActions } from './utils/search.js';
 import { didToneFireInCurrentClick, initGlobalAudioUnlock, playTone, unlockAudio } from './utils/sound.js';
 
 let cleanupActivePage = null;
@@ -91,6 +106,78 @@ function refreshHeaderAndNav(activePath) {
   const bottomMount = document.getElementById('shell-bottom-mount');
   if (headerMount) headerMount.innerHTML = renderNavbar({ activeRoute: activePath, profile });
   if (bottomMount) bottomMount.innerHTML = renderBottomNavigation(activePath);
+  updateFavoritesDockCount();
+}
+
+function bindElasticNavbarSearch(container) {
+  const form = container.querySelector('#navbar-search-form');
+  const input = container.querySelector('#navbar-search-input');
+  const dropdown = container.querySelector('#navbar-elastic-dropdown');
+  if (!form || !input || !dropdown) return () => {};
+
+  const renderHits = (q) => {
+    const query = q.trim();
+    if (!query) {
+      dropdown.hidden = true;
+      dropdown.innerHTML = '';
+      return;
+    }
+    const { games } = searchCatalogAndActions(query);
+    const hits = games.slice(0, 6);
+    if (!hits.length) {
+      dropdown.innerHTML = `<div style="padding:10px 12px;font-size:0.82rem;color:var(--ink-secondary);">${escapeHtml(t('ui.commandEmpty'))}</div>`;
+      dropdown.hidden = false;
+      return;
+    }
+    dropdown.innerHTML = hits.map((g) => {
+      const marked = highlightQueryMatch(g.title, query)
+        .map((p) => (p.match ? `<mark class="elastic-mark">${escapeHtml(p.text)}</mark>` : escapeHtml(p.text)))
+        .join('');
+      return `
+        <a href="${escapeHtml(g.route)}" class="elastic-item" role="option" data-elastic-pick="true">
+          <span class="elastic-item__thumb">${getGameArtSvg(g.id, { eager: true })}</span>
+          <span class="elastic-item__meta">
+            <strong>${marked}</strong>
+            <span>${escapeHtml(g.modeBadge)} · +${g.xpBase} XP</span>
+          </span>
+        </a>
+      `;
+    }).join('');
+    dropdown.hidden = false;
+  };
+
+  let timer = null;
+  const onInput = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => renderHits(input.value), 55);
+  };
+  const onFocus = () => {
+    if (input.value.trim()) renderHits(input.value);
+  };
+  const onDocClick = (e) => {
+    if (!form.contains(e.target)) {
+      dropdown.hidden = true;
+    }
+  };
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      dropdown.hidden = true;
+      input.blur();
+    }
+  };
+
+  input.addEventListener('input', onInput);
+  input.addEventListener('focus', onFocus);
+  input.addEventListener('keydown', onKeyDown);
+  document.addEventListener('click', onDocClick);
+
+  return () => {
+    window.clearTimeout(timer);
+    input.removeEventListener('input', onInput);
+    input.removeEventListener('focus', onFocus);
+    input.removeEventListener('keydown', onKeyDown);
+    document.removeEventListener('click', onDocClick);
+  };
 }
 
 const ROUTES = [
@@ -149,7 +236,12 @@ function renderApp() {
   });
 
   if (view.isPlayShell) {
-    appEl.innerHTML = `<div class="app-shell">${view.html}</div>`;
+    appEl.innerHTML = `
+      <div class="app-shell">
+        <div id="floating-shell-mount">${renderFloatingShell({ isPlayShell: true })}</div>
+        ${view.html}
+      </div>
+    `;
   } else {
     appEl.innerHTML = `
       <div class="app-shell">
@@ -159,21 +251,37 @@ function renderApp() {
         </main>
         ${renderFooter()}
         <div id="shell-bottom-mount">${renderBottomNavigation(path)}</div>
+        <div id="floating-shell-mount">${renderFloatingShell({ isPlayShell: false })}</div>
       </div>
     `;
   }
 
+  const cleanups = [];
   if (typeof view.onMount === 'function') {
     const maybeCleanup = view.onMount(appEl);
     if (typeof maybeCleanup === 'function') {
-      cleanupActivePage = maybeCleanup;
+      cleanups.push(maybeCleanup);
     }
   }
 
+  cleanups.push(bindElasticNavbarSearch(appEl));
+  cleanups.push(mountFloatingShell(appEl));
+  cleanups.push(initScrollRevealAndParallax(appEl));
+  cleanups.push(animateCounters(appEl));
+  cleanups.push(bindFlipCards(appEl));
+  updateFavoritesDockCount();
+
+  cleanupActivePage = () => {
+    cleanups.forEach((fn) => {
+      if (typeof fn === 'function') fn();
+    });
+  };
+
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  syncGlobalScrollState();
 }
 
-// Global delegation for Sound, Language (EN/ID), Theme Toggle, Game Card Rules (?) modal, and universal UI SFX
+// Global delegation for Sound, Language (EN/ID), Theme, Command Palette, Favorites Fly-to-Tray, Quick View & UI SFX
 document.addEventListener('click', (event) => {
   const soundBtn = event.target.closest?.('[data-toggle-sound]');
   if (soundBtn) {
@@ -221,6 +329,48 @@ document.addEventListener('click', (event) => {
     return;
   }
 
+  const cmdTrigger = event.target.closest?.('[data-open-command]');
+  if (cmdTrigger) {
+    playTone('uiTap');
+    openCommandPalette();
+    return;
+  }
+
+  const favSheetTrigger = event.target.closest?.('[data-open-favorites]');
+  if (favSheetTrigger) {
+    playTone('uiTap');
+    openFavoritesSheet();
+    return;
+  }
+
+  const favBtn = event.target.closest?.('[data-toggle-fav]');
+  if (favBtn) {
+    const gameId = favBtn.getAttribute('data-toggle-fav');
+    const game = getGameById(gameId);
+    if (game) {
+      const res = toggleFavorite(gameId);
+      document.querySelectorAll(`[data-toggle-fav="${gameId}"]`).forEach((btn) => {
+        btn.classList.toggle('is-saved', res.saved);
+        btn.setAttribute('aria-pressed', res.saved ? 'true' : 'false');
+        btn.setAttribute('title', res.saved ? t('ui.savedFavorite') : t('ui.saveFavorite'));
+        btn.innerHTML = iconSvg(res.saved ? 'bookmarkFilled' : 'bookmark', 14);
+      });
+      if (res.saved) {
+        playTone('success');
+        flyToTarget(favBtn, null, { label: game.title });
+      } else {
+        playTone('uiTap');
+      }
+      updateFavoritesDockCount();
+      showToast({
+        message: t(res.saved ? 'ui.savedToast' : 'ui.removedToast', { title: game.title }),
+        type: res.saved ? 'success' : 'info',
+        duration: 2200
+      });
+    }
+    return;
+  }
+
   const trigger = event.target.closest?.('[data-open-rules]');
   if (trigger) {
     playTone('uiTap');
@@ -253,6 +403,8 @@ document.addEventListener('submit', (event) => {
   playTone('nav');
   const input = searchForm.querySelector('#navbar-search-input');
   const q = (input?.value || '').trim();
+  const dropdown = searchForm.querySelector('#navbar-elastic-dropdown');
+  if (dropdown) dropdown.hidden = true;
   navigateTo(q ? `/games?q=${encodeURIComponent(q)}` : '/games');
 });
 
@@ -260,6 +412,13 @@ document.addEventListener('submit', (event) => {
 initGlobalAudioUnlock();
 applySettingsToDocument();
 ensureGuestProfile();
+initPwaSupport();
+initGlobalScrollTracker();
+bindCommandPaletteGlobalShortcuts((kind) => {
+  if (kind === 'theme') syncThemeToggleControls();
+  if (kind === 'sound') syncSoundToggleControls();
+  if (kind === 'lang') renderApp();
+});
 if (shouldWarnStorage()) {
   showToast({
     message: 'Browser localStorage unavailable; session progress will persist only for this tab.',
