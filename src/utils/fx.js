@@ -103,7 +103,10 @@ export function popCalloutBadge(anchorEl, text, variant = 'gold') {
 export function flyToTarget(sourceEl, targetEl = null, { label = '★', durationMs = 520 } = {}) {
   if (typeof document === 'undefined' || !sourceEl) return false;
 
-  const fallbackTarget = targetEl || document.querySelector('[data-favorites-dock]');
+  const fallbackTarget = targetEl || [...document.querySelectorAll('[data-favorites-dock]')].find((el) => {
+    const r = el.getBoundingClientRect?.();
+    return r && r.width > 0 && r.height > 0;
+  }) || document.querySelector('[data-favorites-dock]');
   const srcRect = sourceEl.getBoundingClientRect?.() || { left: 24, top: 24, width: 32, height: 32 };
   const dstRect = fallbackTarget?.getBoundingClientRect?.() || {
     left: (window.innerWidth || 390) - 84,

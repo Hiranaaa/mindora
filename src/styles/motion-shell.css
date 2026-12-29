@@ -342,18 +342,19 @@
 
 .text-highlight {
   display: inline;
-  padding: 0 4px 1px;
+  padding: 0 3px 1px;
   border-radius: 4px;
-  background-image: linear-gradient(120deg, rgba(250, 204, 21, 0.42), rgba(250, 204, 21, 0.62));
+  background-image: linear-gradient(120deg, rgba(250, 204, 21, 0.36), rgba(250, 204, 21, 0.56));
   background-repeat: no-repeat;
   background-position: 0 96%;
-  background-size: 100% 28%;
+  background-size: 100% 22%;
 }
 
-.home-hero-banner .text-highlight {
-  background-image: linear-gradient(120deg, rgba(250, 204, 21, 0.68), rgba(253, 224, 71, 0.82));
-  background-position: 0 98%;
-  background-size: 100% 22%;
+.home-hero-banner .text-highlight,
+.arena-hero .text-highlight {
+  background-image: linear-gradient(120deg, rgba(250, 204, 21, 0.72), rgba(253, 224, 71, 0.88));
+  background-position: 0 97%;
+  background-size: 100% 18%;
 }
 
 [data-theme="dark"] .text-highlight {
@@ -367,8 +368,8 @@
 }
 
 @keyframes mindora-text-mark {
-  from { background-size: 0% 26%; }
-  to { background-size: 100% 26%; }
+  from { background-size: 0% 22%; }
+  to { background-size: 100% 22%; }
 }
 
 /* 6. INTERACTIVE 3D FLIP CARD (Play Pass / Quick Stats) */
@@ -976,6 +977,7 @@ dialog.mindora-dialog--command {
 }
 
 .floating-fab {
+  position: relative;
   width: 50px;
   height: 50px;
   border-radius: 18px;
@@ -984,6 +986,25 @@ dialog.mindora-dialog--command {
   justify-content: center;
   color: var(--brand-primary);
   transition: transform 220ms var(--ease-spring), background-color 160ms ease;
+}
+
+.floating-fab__count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background-color: var(--accent-gold);
+  color: #121826;
+  border: 1.5px solid var(--bg-surface);
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .floating-fab:hover {
@@ -1032,50 +1053,157 @@ dialog.mindora-dialog--command {
   color: var(--brand-primary);
 }
 
-/* 14. MOBILE RESPONSIVE FLOATING BOTTOM TAB BAR & BOTTOM SHEET */
+/* 14. MOBILE RESPONSIVE FLOATING BOTTOM TAB BAR, UNCLUTTERED SHELL & BOTTOM SHEET */
 @media (max-width: 767px) {
   .main-content {
-    padding-bottom: calc(var(--bottom-nav-height) + 74px);
+    padding-top: var(--space-3);
+    padding-bottom: calc(var(--bottom-nav-height) + 32px);
+  }
+
+  /* Clean mobile header: hide duplicate profile pill (already in Bottom Tab Bar) */
+  .site-header .guest-pill {
+    display: none;
+  }
+
+  .header-actions {
+    gap: 5px;
+  }
+
+  .header-actions .btn--icon,
+  .theme-toggle-btn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 10px;
+  }
+
+  .lang-toggle-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 7px;
+    font-size: 0.72rem;
+    border-radius: 10px;
+  }
+
+  /* Compact Hero above the fold on mobile */
+  .home-hero-banner,
+  .arena-hero__main {
+    padding: 16px;
+    gap: 10px;
+    border-radius: 18px;
+  }
+
+  .home-hero-banner h1 {
+    font-size: clamp(1.42rem, 6vw, 1.72rem);
+    line-height: 1.1;
+  }
+
+  .hero-copy__lead {
+    font-size: 0.84rem;
+    line-height: 1.4;
+  }
+
+  .hero-copy__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+    padding-top: 2px;
+  }
+
+  .hero-copy__actions .btn {
+    min-height: 40px;
+    padding-inline: 10px;
+    font-size: 0.82rem;
+  }
+
+  .home-hero-diorama {
+    aspect-ratio: 16 / 8.2;
+    border-radius: 14px;
+  }
+
+  .hero-showcase {
+    padding: 14px 16px;
+    border-radius: 18px;
+    gap: 8px;
+  }
+
+  /* Compact Section Headers & Library Toolbar */
+  .section-header {
+    align-items: center;
+    gap: 8px;
+    margin-bottom: var(--space-3);
+  }
+
+  .library-toolbar {
+    padding: 14px;
+    gap: 10px;
+    margin-bottom: var(--space-4);
+    border-radius: 18px;
+  }
+
+  .library-toolbar__top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .library-toolbar__top .search-box {
+    grid-column: span 2;
+  }
+
+  .library-toolbar__top #library-surprise-btn {
+    grid-column: span 2;
+    min-height: 40px;
+  }
+
+  .bento-card,
+  .club-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  /* Hide duplicate floating pill on mobile so bottom cards stay 100% unobstructed; FAB + Topbar Search cover ⌘K & Saved */
+  .floating-pill {
+    display: none;
   }
 
   .bottom-nav.liquid-glass {
     left: 10px;
     right: 10px;
-    bottom: max(10px, env(safe-area-inset-bottom, 10px));
-    border-radius: 22px;
+    bottom: max(8px, env(safe-area-inset-bottom, 8px));
+    border-radius: 20px;
     border-top: none;
-    height: calc(var(--bottom-nav-height) - 2px);
+    height: 58px;
     padding-bottom: 0;
+  }
+
+  .bottom-nav__item {
+    min-height: 46px;
+    gap: 2px;
   }
 
   .bottom-nav__item.is-active::before {
     top: 4px;
-    left: 26%;
-    right: 26%;
+    left: 28%;
+    right: 28%;
     height: 3px;
     border-radius: 999px;
   }
 
-  .floating-pill {
-    left: 12px;
-    transform: none;
-    bottom: calc(var(--bottom-nav-height) + max(18px, env(safe-area-inset-bottom, 10px)));
-    max-width: calc(100vw - 84px);
-  }
-
   .floating-fab-wrap {
-    right: 12px;
-    bottom: calc(var(--bottom-nav-height) + max(16px, env(safe-area-inset-bottom, 10px)));
+    right: 14px;
+    bottom: calc(58px + max(18px, env(safe-area-inset-bottom, 8px)));
   }
 
   .floating-fab {
-    width: 46px;
-    height: 46px;
-    border-radius: 16px;
+    width: 44px;
+    height: 44px;
+    border-radius: 15px;
   }
 
   .toast-stack {
-    bottom: calc(var(--bottom-nav-height) + 72px);
+    bottom: calc(58px + 68px);
   }
 
   dialog.mindora-dialog--sheet {
@@ -1116,6 +1244,18 @@ dialog.mindora-dialog--command {
 
   .qv-hero__art {
     max-height: 170px;
+  }
+}
+
+@media (max-width: 359px) {
+  .hero-copy__actions,
+  .library-toolbar__top {
+    grid-template-columns: 1fr;
+  }
+
+  .library-toolbar__top .search-box,
+  .library-toolbar__top #library-surprise-btn {
+    grid-column: span 1;
   }
 }
 
