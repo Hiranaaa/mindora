@@ -16,11 +16,13 @@ import { mountTypingRace } from '../games/typing/typing.js';
 import { mountQuizBattle } from '../games/quiz/quiz.js';
 import { mountSudokuGame } from '../games/sudoku/sudoku.js';
 import { mountUnoGame } from '../games/uno/uno.js';
+import { getLanguage, t } from '../services/i18n.js';
 import { getSettings } from '../services/storage.js';
 import { getRoomByCode } from '../services/supabase.js';
 import { getGameById } from '../utils/constants.js';
 import { escapeHtml, formatTime, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
+import { setSoundProfile } from '../utils/sound.js';
 
 function resolveGameMounter(slug) {
   switch (slug) {
@@ -90,15 +92,18 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
   const roomConfig = roomCode ? getRoomByCode(roomCode) : null;
   const modeLabel = roomCode ? `Table ${roomCode}` : isDaily ? 'Daily Challenge' : game.modeBadge;
-  const isDark = getSettings().theme === 'dark';
+  const settings = getSettings();
+  const isDark = settings.theme === 'dark';
+  const soundOn = settings.soundEnabled !== false;
+  const lang = getLanguage();
 
   const html = `
     <header class="play-topbar">
       <div class="container play-topbar__inner">
         <div class="play-topbar__left">
-          <button type="button" class="btn btn--ghost btn--sm play-topbar__back" id="play-back-btn" aria-label="Back to hub">
+          <button type="button" class="btn btn--ghost btn--sm play-topbar__back" id="play-back-btn" aria-label="${escapeHtml(t('play.back'))}">
             ${iconSvg('arrowLeft', 18)}
-            <span class="play-topbar__back-text">Back</span>
+            <span class="play-topbar__back-text">${escapeHtml(t('play.back'))}</span>
           </button>
           <span class="play-topbar__title">${escapeHtml(game.title)}</span>
           <span class="badge badge--navy badge--tech play-topbar__badge">${escapeHtml(modeLabel)}</span>
@@ -109,6 +114,27 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
           <button
             type="button"
             class="btn btn--ghost btn--icon"
+            id="play-sound-toggle"
+            data-toggle-sound="true"
+            aria-pressed="${soundOn ? 'true' : 'false'}"
+            aria-label="${soundOn ? (lang === 'id' ? 'Matikan Efek Suara' : 'Mute Sound Effects') : (lang === 'id' ? 'Aktifkan Efek Suara' : 'Enable Sound Effects')}"
+            title="${soundOn ? (lang === 'id' ? 'Efek Suara: Aktif' : 'Sound Effects: ON') : (lang === 'id' ? 'Efek Suara: Mati' : 'Sound Effects: OFF')}"
+          >
+            ${iconSvg(soundOn ? 'volumeOn' : 'volumeOff', 18)}
+          </button>
+          <button
+            type="button"
+            class="lang-toggle-btn lang-toggle-btn--sm"
+            id="play-lang-toggle"
+            data-toggle-lang="true"
+            aria-label="${lang === 'id' ? 'Switch language to English' : 'Ganti bahasa ke Bahasa Indonesia'}"
+            title="${lang === 'id' ? 'Bahasa Indonesia (klik untuk English)' : 'English (click for Bahasa Indonesia)'}"
+          >
+            ${lang === 'id' ? 'ID' : 'EN'}
+          </button>
+          <button
+            type="button"
+            class="btn btn--ghost btn--icon"
             data-toggle-theme="true"
             aria-pressed="${isDark ? 'true' : 'false'}"
             aria-label="${isDark ? 'Switch to Playground Pop Light Mode' : 'Switch to Midnight Console Dark Mode'}"
@@ -116,10 +142,10 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
           >
             ${iconSvg(isDark ? 'sun' : 'moon', 18)}
           </button>
-          <button type="button" class="btn btn--ghost btn--icon" id="play-rules-btn" aria-label="How to play ${escapeHtml(game.title)}">
+          <button type="button" class="btn btn--ghost btn--icon" id="play-rules-btn" aria-label="${escapeHtml(t('play.howToPlay'))}: ${escapeHtml(game.title)}">
             ${iconSvg('help', 18)}
           </button>
-          <a href="#/settings" class="btn btn--ghost btn--icon" aria-label="Settings">
+          <a href="#/settings" class="btn btn--ghost btn--icon" aria-label="${escapeHtml(t('nav.settings'))}">
             ${iconSvg('settings', 18)}
           </a>
         </div>
@@ -187,9 +213,10 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
         const settings = getSettings();
         if (settings.confirmExit && !matchFinished && seconds > 4) {
           openConfirmModal({
-            title: `Leave ${game.title}?`,
-            message: 'Return to the hub? Unfinished match progress in this arena will be discarded.',
-            confirmLabel: 'Leave Game',
+            title: t('play.leaveTitle', { title: game.title }),
+            message: t('play.leaveMessage'),
+            confirmLabel: t('play.leaveConfirm'),
+            cancelLabel: t('play.close'),
             danger: true,
             onConfirm: () => navigateTo(exitTarget)
           });
@@ -202,6 +229,7 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
       const mountRoot = container.querySelector('#game-mount-root');
       const mounter = resolveGameMounter(slug);
+      setSoundProfile(game.id);
       let cleanupGame = null;
       if (mountRoot && mounter) {
         cleanupGame = mounter(mountRoot, {
@@ -218,6 +246,7 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
       return () => {
         window.clearInterval(interval);
+        setSoundProfile('global');
         if (typeof cleanupGame === 'function') cleanupGame();
       };
     }

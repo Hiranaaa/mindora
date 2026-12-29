@@ -247,6 +247,38 @@
   transform: translateY(-1px);
 }
 
+@keyframes card-stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion="true"]) .grid-games > .game-card,
+  :root:not([data-reduced-motion="true"]) .grid-cards-3 > .game-card {
+    --stagger-step: 28ms;
+    animation: card-stagger-in 320ms var(--ease-tactile) both;
+  }
+
+  @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+    :root:not([data-reduced-motion="true"]) .grid-games > .game-card,
+    :root:not([data-reduced-motion="true"]) .grid-cards-3 > .game-card {
+      animation-delay: calc(min(sibling-index(), 12) * var(--stagger-step));
+    }
+  }
+
+  @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+    :root:not([data-reduced-motion="true"]) .grid-games > .game-card:nth-child(n+1):nth-child(-n+4) { animation-delay: 40ms; }
+    :root:not([data-reduced-motion="true"]) .grid-games > .game-card:nth-child(n+5):nth-child(-n+8) { animation-delay: 90ms; }
+    :root:not([data-reduced-motion="true"]) .grid-games > .game-card:nth-child(n+9) { animation-delay: 140ms; }
+  }
+}
+
 .game-card:has(.game-card__link:focus-visible) {
   outline: 2.5px solid var(--brand-primary);
   outline-offset: 2px;

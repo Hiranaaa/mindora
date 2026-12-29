@@ -20,6 +20,85 @@ export const CLUES_BY_DIFF = {
   hard: 27
 };
 
+export const CLUES_BY_LEVEL = [44, 41, 38, 35, 33, 31, 29, 27, 25, 23];
+
+export function evaluateCompletedUnits(grid, solution, row, col) {
+  const validUnits = [];
+  const errorUnits = [];
+  const completedCells = new Set();
+  const errorUnitCells = new Set();
+
+  // Check Row
+  let rowFilled = true;
+  let rowValid = true;
+  for (let c = 0; c < 9; c += 1) {
+    if (grid[row][c] === 0) {
+      rowFilled = false;
+      break;
+    }
+    if (grid[row][c] !== solution[row][c]) rowValid = false;
+  }
+  if (rowFilled) {
+    if (rowValid) {
+      validUnits.push('row');
+      for (let c = 0; c < 9; c += 1) completedCells.add(`${row}-${c}`);
+    } else {
+      errorUnits.push('row');
+      for (let c = 0; c < 9; c += 1) errorUnitCells.add(`${row}-${c}`);
+    }
+  }
+
+  // Check Column
+  let colFilled = true;
+  let colValid = true;
+  for (let r = 0; r < 9; r += 1) {
+    if (grid[r][col] === 0) {
+      colFilled = false;
+      break;
+    }
+    if (grid[r][col] !== solution[r][col]) colValid = false;
+  }
+  if (colFilled) {
+    if (colValid) {
+      validUnits.push('col');
+      for (let r = 0; r < 9; r += 1) completedCells.add(`${r}-${col}`);
+    } else {
+      errorUnits.push('col');
+      for (let r = 0; r < 9; r += 1) errorUnitCells.add(`${r}-${col}`);
+    }
+  }
+
+  // Check 3x3 Box
+  const boxR = Math.floor(row / 3) * 3;
+  const boxC = Math.floor(col / 3) * 3;
+  let boxFilled = true;
+  let boxValid = true;
+  for (let r = boxR; r < boxR + 3 && boxFilled; r += 1) {
+    for (let c = boxC; c < boxC + 3; c += 1) {
+      if (grid[r][c] === 0) {
+        boxFilled = false;
+        break;
+      }
+      if (grid[r][c] !== solution[r][c]) boxValid = false;
+    }
+  }
+  if (boxFilled) {
+    if (boxValid) {
+      validUnits.push('box');
+      for (let r = boxR; r < boxR + 3; r += 1) {
+        for (let c = boxC; c < boxC + 3; c += 1) completedCells.add(`${r}-${c}`);
+      }
+    } else {
+      errorUnits.push('box');
+      for (let r = boxR; r < boxR + 3; r += 1) {
+        for (let c = boxC; c < boxC + 3; c += 1) errorUnitCells.add(`${r}-${c}`);
+      }
+    }
+  }
+
+  return { validUnits, errorUnits, completedCells, errorUnitCells };
+}
+
 function shuffleArray(arr) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -127,7 +206,7 @@ export function countSolutions(grid, limit = 2) {
 /**
  * Generates a Sudoku puzzle guaranteed to have strictly ONE unique valid solution.
  */
-export function generateUniqueSudoku(difficulty = 'medium') {
+export function generateUniqueSudoku(difficultyOrLevel = 'medium') {
   const digitsMap = shuffleArray([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const bandOrder = shuffleArray([0, 1, 2]);
   const stackOrder = shuffleArray([0, 1, 2]);
@@ -144,7 +223,14 @@ export function generateUniqueSudoku(difficulty = 'medium') {
     })
   );
 
-  const targetClues = CLUES_BY_DIFF[difficulty] || CLUES_BY_DIFF.medium;
+  let targetClues = CLUES_BY_DIFF.medium;
+  if (typeof difficultyOrLevel === 'number') {
+    const idx = Math.max(0, Math.min(CLUES_BY_LEVEL.length - 1, Math.round(difficultyOrLevel) - 1));
+    targetClues = CLUES_BY_LEVEL[idx];
+  } else {
+    targetClues = CLUES_BY_DIFF[difficultyOrLevel] || CLUES_BY_DIFF.medium;
+  }
+
   const initial = solution.map((row) => [...row]);
   const positions = shuffleArray(Array.from({ length: 81 }, (_, i) => i));
   let currentClues = 81;

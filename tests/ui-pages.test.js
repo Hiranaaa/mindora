@@ -5,6 +5,7 @@ import { renderHomePage } from '../src/pages/home.js';
 import { renderGamesPage } from '../src/pages/games.js';
 import { renderBrainTrainingPage } from '../src/pages/brain-training.js';
 import { renderLeaderboardPage } from '../src/pages/leaderboard.js';
+import { renderMultiplayerHubPage } from '../src/pages/multiplayer.js';
 import { renderSettingsPage } from '../src/pages/settings.js';
 import { showToast } from '../src/components/toast.js';
 import { applySettingsToDocument, getSettings, saveSettings, toggleTheme } from '../src/services/storage.js';
@@ -109,5 +110,26 @@ describe('UI pages, dual-theme toggle & navigation UX', () => {
     showToast({ message: 'Preference saved.', type: 'success' });
     showToast({ message: 'Preference saved.', type: 'success' });
     expect(document.querySelectorAll('#toast-root .toast')).toHaveLength(1);
+  });
+
+  it('renders organized Arena Hub with player pass, live quick-match preview, and visual open-table cards', () => {
+    const view = renderMultiplayerHubPage();
+    const wrap = document.createElement('div');
+    wrap.innerHTML = view.html;
+    view.onMount(wrap);
+
+    expect(wrap.querySelector('.arena-hero__pass')).not.toBeNull();
+    expect(wrap.querySelectorAll('.arena-action-card')).toHaveLength(2);
+    expect(wrap.querySelectorAll('.arena-room-card').length).toBeGreaterThanOrEqual(3);
+
+    const sel = wrap.querySelector('#quick-match-game');
+    sel.value = 'chess';
+    sel.dispatchEvent(new Event('change'));
+    expect(wrap.querySelector('#quick-match-preview-title')?.textContent).toBe('Chess');
+    expect(wrap.querySelector('#quick-match-preview-meta')?.textContent).toContain('2');
+
+    wrap.querySelector('#hub-join-input').value = 'NO';
+    wrap.querySelector('#hub-join-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(wrap.querySelector('#hub-join-error')?.textContent).toContain('6');
   });
 });

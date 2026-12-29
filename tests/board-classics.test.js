@@ -65,12 +65,15 @@ describe('Board classics QA fixes', () => {
     expect(res.cells).toHaveLength(4);
   });
 
-  it('mounts Checkers with Local 2P toggle', () => {
+  it('mounts bespoke wooden Checkers board with captured trays, Local 2P toggle, and no Level 1-10 bar', () => {
     const root = document.createElement('div');
     const cleanup = mountCheckers(root, {
       game: { id: 'checkers', title: 'Checkers', category: 'board', xpBase: 50 }
     });
     expect(root.querySelector('[data-chk-mode="local"]')).not.toBeNull();
+    expect(root.querySelector('.checkers-board')).not.toBeNull();
+    expect(root.querySelector('.checkers-captured')).not.toBeNull();
+    expect(root.querySelector('[data-game-level-select="checkers"]')).toBeNull();
     cleanup();
   });
 });

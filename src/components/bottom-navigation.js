@@ -1,11 +1,12 @@
+import { t } from '../services/i18n.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 
 const BOTTOM_ITEMS = [
-  { route: '/', label: 'Home', icon: 'home' },
-  { route: '/games', label: 'Games', icon: 'gamepad' },
-  { route: '/brain-training', label: 'Brain', icon: 'brain' },
-  { route: '/multiplayer', label: 'Arena', icon: 'users' },
-  { route: '/profile', label: 'Profile', icon: 'user' }
+  { route: '/', key: 'nav.home', icon: 'home' },
+  { route: '/games', key: 'nav.games', icon: 'gamepad' },
+  { route: '/brain-training', key: 'nav.brainShort', icon: 'brain' },
+  { route: '/multiplayer', key: 'nav.arena', icon: 'users' },
+  { route: '/profile', key: 'nav.profile', icon: 'user' }
 ];
 
 function isActive(activeRoute, itemRoute) {
@@ -22,14 +23,14 @@ export function renderBottomNavigation(activeRoute = '/') {
         class="bottom-nav__item ${active ? 'is-active' : ''}"
         ${active ? 'aria-current="page"' : ''}
       >
-        ${iconSvg(item.icon, 20)}
-        <span>${escapeHtml(item.label)}</span>
+        <span class="bottom-nav__icon">${iconSvg(item.icon, 19)}</span>
+        <span class="bottom-nav__label">${escapeHtml(t(item.key))}</span>
       </a>
     `;
   }).join('');
 
   return `
-    <nav class="bottom-nav" aria-label="Mobile">
+    <nav class="bottom-nav liquid-glass" aria-label="Mobile">
       ${itemsHtml}
     </nav>
   `;

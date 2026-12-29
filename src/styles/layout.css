@@ -221,6 +221,129 @@
   transform: translateY(1px);
 }
 
+.lang-toggle-btn {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+  border: 1.5px solid var(--border-crisp);
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  transition: transform var(--duration-fast) var(--ease-tactile),
+              border-color var(--duration-fast) ease,
+              background-color var(--duration-fast) ease,
+              color var(--duration-fast) ease;
+}
+
+.lang-toggle-btn--sm {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  font-size: 0.74rem;
+}
+
+.lang-toggle-btn:hover {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+  transform: translateY(-1px);
+}
+
+.lang-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .site-header__inner {
+    gap: 5px;
+    padding-inline: 10px;
+  }
+
+  .brand-mark {
+    font-size: 1.04rem;
+    gap: 6px;
+  }
+
+  .brand-mark__icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .header-actions {
+    gap: 3px;
+  }
+
+  .header-actions .btn--icon,
+  .theme-toggle-btn,
+  .play-topbar .btn--icon {
+    position: relative;
+    width: 31px;
+    height: 31px;
+    min-width: 31px;
+    min-height: 31px;
+  }
+
+  .header-actions .btn--icon::after,
+  .theme-toggle-btn::after,
+  .play-topbar .btn--icon::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  .lang-toggle-btn {
+    min-width: 30px;
+    height: 31px;
+    padding: 0 6px;
+    font-size: 0.7rem;
+  }
+
+  .guest-pill {
+    padding: 2px 6px 2px 2px;
+    min-height: 32px;
+    gap: 4px;
+  }
+
+  .play-topbar__inner {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+
+  .play-topbar__left {
+    gap: 4px;
+  }
+
+  .play-topbar__right {
+    gap: 3px;
+  }
+
+  .play-topbar__title {
+    font-size: clamp(0.84rem, 3.3vw, 0.96rem);
+    min-width: 0;
+  }
+
+  .play-topbar .lang-toggle-btn--sm {
+    min-width: 28px;
+    height: 31px;
+    padding: 0 5px;
+    font-size: 0.68rem;
+  }
+
+  .play-topbar .timer-badge {
+    padding: 3px 6px;
+    font-size: 0.7rem;
+  }
+}
+
 .mobile-only-nav-action,
 .btn.mobile-only-nav-action {
   display: none;

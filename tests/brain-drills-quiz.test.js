@@ -2,24 +2,34 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   QUESTION_SETS,
   WORD_SCRAMBLE_BANK,
+  WORD_SCRAMBLE_BANK_ID,
   generateSpotDifferenceRound,
   generateVisualSearchRound
 } from '../src/games/memory/brain-drills-engine.js';
-import { mountQuestionSeries, mountReactionTest } from '../src/games/memory/brain-drills.js';
+import {
+  mountAttentionChallenge,
+  mountQuestionSeries,
+  mountReactionTest,
+  mountWordScramble
+} from '../src/games/memory/brain-drills.js';
+import { mountQuizBattle, QUIZ_BANK } from '../src/games/quiz/quiz.js';
+import { mountTypingRace } from '../src/games/typing/typing.js';
+import { setLanguage } from '../src/services/i18n.js';
 import { getHistory } from '../src/services/storage.js';
-import { QUIZ_BANK } from '../src/games/quiz/quiz.js';
 
 describe('Brain Drills & Quiz Battle QA', () => {
   beforeEach(() => {
     localStorage.clear();
+    setLanguage('en');
     document.body.innerHTML = '<div id="toast-root"></div>';
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    setLanguage('en');
   });
 
-  it('has fixed Shape Rotation Q4 answer (UP-RIGHT) and expanded valid banks', () => {
+  it('has fixed Shape Rotation Q4 answer (UP-RIGHT) and expanded valid bilingual banks', () => {
     expect(QUESTION_SETS['shape-rotation'].length).toBeGreaterThanOrEqual(8);
     expect(QUESTION_SETS['number-sequence'].length).toBeGreaterThanOrEqual(10);
     expect(QUESTION_SETS['iq-logic'].length).toBeGreaterThanOrEqual(10);
@@ -31,7 +41,12 @@ describe('Brain Drills & Quiz Battle QA', () => {
       expect(item.ans).toBeLessThan(item.opts.length);
     });
     expect(WORD_SCRAMBLE_BANK.length).toBeGreaterThanOrEqual(25);
-    expect(QUIZ_BANK.length).toBeGreaterThanOrEqual(20);
+    expect(WORD_SCRAMBLE_BANK_ID.length).toBeGreaterThanOrEqual(25);
+    expect(QUIZ_BANK.length).toBeGreaterThanOrEqual(24);
+    QUIZ_BANK.forEach((item) => {
+      expect(item.qId).toBeTruthy();
+      expect(item.optionsId).toHaveLength(4);
+    });
   });
 
   it('generates color-blind safe Spot the Difference changing both shape and color', () => {
@@ -87,18 +102,58 @@ describe('Brain Drills & Quiz Battle QA', () => {
     const cleanup = mountReactionTest(root, {
       game: { id: 'reaction-test', title: 'Reaction Test', category: 'brain', xpBase: 45 }
     });
-    // Start trial 1 -> enters waiting state
     root.querySelector('#reflex-pad').click();
     expect(root.querySelector('#reflex-pad').textContent).toContain('Gold');
-    // Trigger 3 false starts to inspect loss copy
-    root.querySelector('#reflex-pad').click(); // false start 1 -> early
-    root.querySelector('#reflex-pad').click(); // retry -> waiting
-    root.querySelector('#reflex-pad').click(); // false start 2 -> early
-    root.querySelector('#reflex-pad').click(); // retry -> waiting
-    root.querySelector('#reflex-pad').click(); // false start 3 -> lost
+    root.querySelector('#reflex-pad').click();
+    root.querySelector('#reflex-pad').click();
+    root.querySelector('#reflex-pad').click();
+    root.querySelector('#reflex-pad').click();
+    root.querySelector('#reflex-pad').click();
     expect(root.textContent).toContain('Wait for Gold');
     expect(root.textContent).not.toContain('Wait for Green');
     expect(root.textContent).not.toContain('Wait for Teal');
     cleanup();
+  });
+
+  it('renders Indonesian trivia, Stroop colors, Word Scramble hints, and Typing Race SFX toggle in ID mode', () => {
+    setLanguage('id');
+
+    const quizRoot = document.createElement('div');
+    const cleanQuiz = mountQuizBattle(quizRoot, {
+      game: { id: 'quiz-battle', title: 'Quiz Battle', category: 'multiplayer', xpBase: 80 }
+    });
+    expect(quizRoot.textContent).toContain('Ronde 1');
+    const qText = quizRoot.querySelector('h1.section-h2').textContent.trim();
+    expect(QUIZ_BANK.some((item) => item.qId === qText)).toBe(true);
+    cleanQuiz();
+
+    const stroopRoot = document.createElement('div');
+    const cleanStroop = mountAttentionChallenge(stroopRoot, {
+      game: { id: 'attention-challenge', title: 'Attention Challenge', category: 'brain', xpBase: 55 }
+    });
+    expect(stroopRoot.textContent).toContain('HIJAU');
+    expect(stroopRoot.textContent).toContain('MERAH');
+    cleanStroop();
+
+    const wsRoot = document.createElement('div');
+    const cleanWs = mountWordScramble(wsRoot, {
+      game: { id: 'word-scramble', title: 'Word Scramble', category: 'logic', xpBase: 55 }
+    });
+    expect(wsRoot.textContent).toContain('Petunjuk:');
+    expect(WORD_SCRAMBLE_BANK_ID.some((w) => wsRoot.textContent.includes(w.hint))).toBe(true);
+    cleanWs();
+
+    const trRoot = document.createElement('div');
+    const cleanTr = mountTypingRace(trRoot, {
+      game: { id: 'typing-race', title: 'Typing Race', category: 'brain', xpBase: 65 }
+    });
+    const sfxBtn = trRoot.querySelector('#tr-sfx-toggle');
+    expect(sfxBtn).not.toBeNull();
+    expect(sfxBtn.textContent).toContain('SFX Keyboard');
+    const input = trRoot.querySelector('#tr-input');
+    input.value = 'a';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(trRoot.querySelector('#tr-passage')).not.toBeNull();
+    cleanTr();
   });
 });
