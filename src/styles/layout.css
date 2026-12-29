@@ -264,12 +264,12 @@
 
 @media (max-width: 640px) {
   .site-header__inner {
-    gap: 6px;
-    padding-inline: 12px;
+    gap: 5px;
+    padding-inline: 10px;
   }
 
   .brand-mark {
-    font-size: 1.06rem;
+    font-size: 1.04rem;
     gap: 6px;
   }
 
@@ -279,71 +279,68 @@
   }
 
   .header-actions {
-    gap: 4px;
+    gap: 3px;
   }
 
-  .header-actions .btn--icon {
-    width: 34px;
-    height: 34px;
-    min-width: 34px;
-    min-height: 34px;
+  .header-actions .btn--icon,
+  .theme-toggle-btn,
+  .play-topbar .btn--icon {
+    position: relative;
+    width: 31px;
+    height: 31px;
+    min-width: 31px;
+    min-height: 31px;
+  }
+
+  .header-actions .btn--icon::after,
+  .theme-toggle-btn::after,
+  .play-topbar .btn--icon::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
   }
 
   .lang-toggle-btn {
-    min-width: 32px;
-    height: 34px;
-    padding: 0 7px;
-    font-size: 0.72rem;
-  }
-
-  .theme-toggle-btn {
-    width: 34px;
-    height: 34px;
-    min-width: 34px;
-    min-height: 34px;
-  }
-
-  .guest-pill {
-    padding: 2px 7px 2px 2px;
-    min-height: 34px;
-    gap: 5px;
-  }
-
-  .play-topbar__inner {
-    gap: 6px;
-    padding-inline: 12px;
-  }
-
-  .play-topbar__left {
-    gap: 6px;
-  }
-
-  .play-topbar__right {
-    gap: 4px;
-  }
-
-  .play-topbar__title {
-    font-size: 0.96rem;
-    min-width: 44px;
-  }
-
-  .play-topbar .btn--icon {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
-  }
-
-  .play-topbar .lang-toggle-btn--sm {
     min-width: 30px;
-    height: 32px;
+    height: 31px;
     padding: 0 6px;
     font-size: 0.7rem;
   }
 
+  .guest-pill {
+    padding: 2px 6px 2px 2px;
+    min-height: 32px;
+    gap: 4px;
+  }
+
+  .play-topbar__inner {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+
+  .play-topbar__left {
+    gap: 4px;
+  }
+
+  .play-topbar__right {
+    gap: 3px;
+  }
+
+  .play-topbar__title {
+    font-size: clamp(0.84rem, 3.3vw, 0.96rem);
+    min-width: 0;
+  }
+
+  .play-topbar .lang-toggle-btn--sm {
+    min-width: 28px;
+    height: 31px;
+    padding: 0 5px;
+    font-size: 0.68rem;
+  }
+
   .play-topbar .timer-badge {
     padding: 3px 6px;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
   }
 }
 

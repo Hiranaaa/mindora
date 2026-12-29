@@ -48,12 +48,22 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
   let state = null;
   let lockTimeout = null;
   let botTimeout = null;
+  let glimpseTimeout = null;
 
   const clearTimers = () => {
     if (lockTimeout) window.clearTimeout(lockTimeout);
     if (botTimeout) window.clearTimeout(botTimeout);
+    if (glimpseTimeout) window.clearTimeout(glimpseTimeout);
     lockTimeout = null;
     botTimeout = null;
+    glimpseTimeout = null;
+  };
+
+  const missBudgetForLevel = (level) => {
+    if (level <= 3) return 12;
+    if (level <= 6) return 11;
+    if (level <= 8) return 9;
+    return 8;
   };
 
   const initMatch = (nextMode = opponentMode) => {
@@ -63,24 +73,58 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     const pairCount = pairsForLevel(activeLevel);
     const chosenGlyphs = GLYPH_SHAPES.slice(0, pairCount);
     const deck = [...chosenGlyphs, ...chosenGlyphs]
-      .map((item, idx) => ({ ...item, uid: idx, revealed: false, matched: false }))
+      .map((item, idx) => ({ ...item, uid: idx, revealed: true, matched: false }))
       .sort(() => Math.random() - 0.5);
 
     state = {
       pairCount,
+      missBudget: missBudgetForLevel(activeLevel),
+      mistakes: 0,
+      streak: 0,
+      bestStreak: 0,
+      bonusScore: 0,
       cards: deck,
       seenMemory: new Map(),
       flipped: [],
       moves: 0,
       turn: 0,
       scores: [0, 0],
-      locked: false,
+      locked: true,
+      isMemorizing: true,
       done: false,
+      wonSolo: false,
       isFreshDeal: true,
       lastAdvance: null,
       startedAt: Date.now()
     };
     playTone('cardDeal');
+    render();
+
+    const glimpseMs = Math.max(950, 1450 - activeLevel * 45);
+    glimpseTimeout = window.setTimeout(() => {
+      if (!state || state.done) return;
+      state.cards.forEach((c) => {
+        if (!c.matched) c.revealed = false;
+      });
+      state.isMemorizing = false;
+      state.locked = false;
+      playTone('cardFlip');
+      render();
+    }, glimpseMs);
+  };
+
+  const endMemorizeEarly = () => {
+    if (!state || !state.isMemorizing || state.done) return;
+    if (glimpseTimeout) {
+      window.clearTimeout(glimpseTimeout);
+      glimpseTimeout = null;
+    }
+    state.cards.forEach((c) => {
+      if (!c.matched) c.revealed = false;
+    });
+    state.isMemorizing = false;
+    state.locked = false;
+    playTone('cardFlip');
     render();
   };
 
@@ -91,13 +135,14 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     state.seenMemory.get(card.id).add(idx);
   };
 
-  const finishGame = () => {
+  const finishGame = (soloWon = true) => {
     clearTimers();
     state.done = true;
+    state.wonSolo = soloWon;
     shellControl?.markFinished?.(true);
     const spec = getLevelSpec(activeLevel);
     const isTie = isBattle && state.scores[0] === state.scores[1];
-    const won = isBattle ? state.scores[0] > state.scores[1] : true;
+    const won = isBattle ? state.scores[0] > state.scores[1] : soloWon;
     playTone(won ? 'win' : isTie ? 'success' : 'lose');
 
     if (won && (!isBattle || opponentMode === 'bot')) {
@@ -109,8 +154,10 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
 
     const durationSec = Math.max(5, Math.round((Date.now() - state.startedAt) / 1000));
     const score = isBattle
-      ? Math.round(state.scores[0] * 120 * spec.xpMult)
-      : Math.max(150, Math.round((950 - state.moves * 20) * spec.xpMult));
+      ? Math.round((state.scores[0] * 120 + state.bonusScore) * spec.xpMult)
+      : won
+        ? Math.max(150, Math.round((950 - state.mistakes * 35 + state.bonusScore) * spec.xpMult))
+        : Math.max(40, Math.round(state.scores[0] * 55));
 
     const summary = recordCompletedGame({
       gameId: game.id,
@@ -129,7 +176,7 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
   };
 
   const flipCard = (idx) => {
-    if (state.locked || state.done) return;
+    if (state.locked || state.done || state.isMemorizing) return;
     const card = state.cards[idx];
     if (!card || card.revealed || card.matched) return;
 
@@ -152,23 +199,44 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
       cardA.matched = true;
       cardB.matched = true;
       state.scores[state.turn] += 1;
+      if (!isBattle || state.turn === 0) {
+        state.streak += 1;
+        state.bestStreak = Math.max(state.bestStreak, state.streak);
+        if (state.streak >= 2) {
+          state.bonusScore += state.streak * 45;
+          playTone('combo');
+        } else {
+          playTone('success');
+        }
+      } else {
+        playTone('success');
+      }
       state.flipped = [];
       state.locked = false;
-      playTone('success');
 
       if (state.cards.every((c) => c.matched)) {
-        finishGame();
+        finishGame(true);
         return;
       }
       render();
       if (isBattle && opponentMode === 'bot' && state.turn === 1) scheduleBotMove();
     } else {
+      state.mistakes += 1;
+      if (!isBattle || state.turn === 0) state.streak = 0;
+
+      if (!isBattle && state.mistakes > state.missBudget) {
+        lockTimeout = window.setTimeout(() => {
+          finishGame(false);
+        }, 420);
+        return;
+      }
+
       lockTimeout = window.setTimeout(() => {
         cardA.revealed = false;
         cardB.revealed = false;
         state.flipped = [];
         state.locked = false;
-        playTone('tap');
+        playTone('error');
         if (isBattle) state.turn = state.turn === 0 ? 1 : 0;
         render();
         if (isBattle && opponentMode === 'bot' && state.turn === 1) scheduleBotMove();
@@ -222,10 +290,12 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     const isId = getLanguage() === 'id';
     if (state.done) {
       const isTie = isBattle && state.scores[0] === state.scores[1];
-      const won = isBattle ? state.scores[0] >= state.scores[1] : true;
+      const won = isBattle ? state.scores[0] >= state.scores[1] : state.wonSolo;
       const nextLv = won ? state.lastAdvance?.nextLevel : null;
       const heading = !isBattle
-        ? (isId ? `Level ${activeLevel} Selesai!` : `Level ${activeLevel} Cleared!`)
+        ? (won
+          ? (isId ? `Level ${activeLevel} Selesai!` : `Level ${activeLevel} Cleared!`)
+          : (isId ? 'Kesempatan Salah Habis!' : 'Mistake Budget Exhausted!'))
         : isTie
           ? (isId ? 'Hasil Seri!' : 'It’s a Tie!')
           : opponentMode === 'local'
@@ -235,8 +305,9 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
       container.innerHTML = `
         <div class="bento-card memory-result-card animate-pop" style="max-width:520px;margin-inline:auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px;">
           ${getTrophyIllustrationSvg()}
-          <span class="badge ${won ? 'badge--teal' : 'badge--neutral'}">${isBattle ? `${state.scores[0]} — ${state.scores[1]} ${isId ? 'PASANG' : 'PAIRS'}` : `${state.moves} ${isId ? 'LANGKAH' : 'MOVES'}`}</span>
+          <span class="badge ${won ? 'badge--teal' : 'badge--pink'}">${isBattle ? `${state.scores[0]} — ${state.scores[1]} ${isId ? 'PASANG' : 'PAIRS'}` : `${state.scores[0]}/${state.pairCount} ${isId ? 'PASANG' : 'PAIRS'} · STREAK x${state.bestStreak}`}</span>
           <h1 class="section-h2">${heading}</h1>
+          ${!isBattle && !won ? `<p style="color:var(--ink-secondary);max-width:36ch;">${isId ? 'Jangan asal tebak — manfaatkan pratinjau kartu di awal ronde untuk mengunci pasangan!' : 'Don’t blind-tap — lock card positions during the opening glimpse to beat this level.'}</p>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
             ${nextLv ? renderNextLevelButton(nextLv, 'mem-next-level') : ''}
             <button type="button" class="btn btn--primary" id="mem-replay">${iconSvg('refresh', 16)}<span>${escapeHtml(t('play.playAgain'))}</span></button>
@@ -259,6 +330,7 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
     const isFiveCol = state.pairCount >= 10;
     const freshDeal = state.isFreshDeal;
     state.isFreshDeal = false;
+    const mistakesLeft = Math.max(0, state.missBudget - state.mistakes);
 
     container.innerHTML = `
       <div class="animate-fade-up" style="max-width:540px;margin-inline:auto;display:flex;flex-direction:column;gap:14px;">
@@ -272,27 +344,30 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
         ${renderLevelBar(game.id, { activeLevel, compact: true })}
 
         <div class="arena-hud-bar">
-          ${isBattle ? `
+          ${state.isMemorizing ? `
+            <button type="button" class="badge badge--yellow animate-pop" id="mem-skip-glimpse" style="cursor:pointer;border:none;font-weight:800;">👀 ${isId ? 'Hafalkan posisi kartu...' : 'Memorize card positions!'}</button>
+          ` : isBattle ? `
             <span class="badge ${state.turn === 0 ? 'badge--navy' : 'badge--neutral'} tabular-nums">${escapeHtml(profile.username)}: ${state.scores[0]}</span>
             <span class="badge ${state.turn === 1 ? 'badge--teal' : 'badge--neutral'} tabular-nums">${escapeHtml(p2Label)}: ${state.scores[1]}</span>
           ` : `
-            <span class="badge badge--purple tabular-nums">${isId ? 'Pasang' : 'Pairs'}: ${state.scores[0]} / ${state.pairCount}</span>
-            <span class="badge badge--neutral tabular-nums">${isId ? 'Langkah' : 'Moves'}: ${state.moves}</span>
+            <span class="badge badge--purple tabular-nums">${isId ? 'Pasang' : 'Pairs'}: ${state.scores[0]}/${state.pairCount}</span>
+            <span class="badge ${mistakesLeft <= 3 ? 'badge--pink' : 'badge--neutral'} tabular-nums">${isId ? 'Sisa Salah' : 'Miss Left'}: ${mistakesLeft}/${state.missBudget}</span>
           `}
+          ${!state.isMemorizing && state.streak >= 2 ? `<span class="badge badge--yellow animate-pop tabular-nums">🔥 x${state.streak}</span>` : ''}
           <button type="button" class="btn btn--secondary btn--sm" id="mem-reset">${iconSvg('refresh', 14)}<span>${isId ? 'Ulangi' : 'Reset'}</span></button>
         </div>
 
         <div class="memory-grid-4x4 ${isFiveCol ? 'memory-grid--5col' : ''}">
           ${state.cards.map((c, idx) => {
             const open = c.revealed || c.matched;
-            const locked = open || (isBattle && opponentMode === 'bot' && state.turn === 1);
+            const disabled = (!state.isMemorizing && open) || (isBattle && opponentMode === 'bot' && state.turn === 1);
             return `
               <button
                 type="button"
                 class="memory-tile ${c.matched ? 'is-matched' : open ? 'is-revealed' : ''} ${freshDeal ? 'is-deal-in' : ''}"
                 style="--di:${idx};"
                 data-mem-idx="${idx}"
-                ${locked ? 'disabled' : ''}
+                ${disabled ? 'disabled' : ''}
                 aria-label="${open ? c.id : `Card ${idx + 1}`}"
               >
                 <span class="memory-tile__inner">
@@ -310,6 +385,8 @@ export function mountMemoryGame(container, { game, isBattle = false, roomConfig 
       activeLevel = picked;
       initMatch(opponentMode);
     });
+
+    container.querySelector('#mem-skip-glimpse')?.addEventListener('click', endMemorizeEarly);
 
     container.querySelectorAll('[data-mem-mode]').forEach((btn) => {
       btn.addEventListener('click', () => initMatch(btn.getAttribute('data-mem-mode')));

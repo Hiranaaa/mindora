@@ -142,6 +142,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
   const baseBotDelay = UNO_PACE_MS[roomConfig?.aiPace] || UNO_PACE_MS.standard;
   const lobbyBots = (roomConfig?.players || []).filter((p) => p.isBot);
 
+  let stackRule = true;
   let state = null;
   let botTimeout = null;
   let unoGraceTimeout = null;
@@ -248,6 +249,8 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       activeColor: firstCard.color,
       turnIndex: 0,
       direction: 1, // 1 = CW, -1 = CCW
+      pendingDraw: 0,
+      pendingDrawType: null,
       statusText: t('uno.yourTurnMatch', { color: colorLabel(firstCard.color), value: firstCard.value }),
       winnerSeat: null,
       isDealing: true,
@@ -282,6 +285,9 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
 
   const isPlayable = (card) => {
     if (!state) return false;
+    if (state.pendingDraw > 0) {
+      return stackRule && card.value === state.pendingDrawType;
+    }
     const top = state.discard[state.discard.length - 1];
     return card.color === 'wild' || card.color === state.activeColor || card.value === top.value;
   };
@@ -470,32 +476,52 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
     } else if (card.value === '+2') {
       const victimIdx = (seatIndex + state.direction + 4) % 4;
       const victim = state.seats[victimIdx];
-      victim.hand.push(...drawCards(2));
-      victim.unoCalled = false;
-      victim.catchable = false;
-      step = 2;
       playTone('capture');
-      actionPop = { seatIdx: victimIdx, text: '+2 KARTU!', variant: 'danger' };
-      actionNote = isId
-        ? `${seat.name} memberi +2 kartu ke ${victim.name}!`
-        : `${seat.name} hit ${victim.name} with +2!`;
-      if (!victim.isHuman) {
-        setSeatBubble(victimIdx, isId ? 'Aduh +2! 😱' : 'Ouch +2! 😱');
+      if (stackRule) {
+        state.pendingDraw += 2;
+        state.pendingDrawType = '+2';
+        step = 1;
+        actionPop = { seatIdx: seatIndex, text: `+${state.pendingDraw} STACK!`, variant: 'danger' };
+        actionNote = isId
+          ? `${seat.name} menumpuk +2! ${victim.name} harus balas +2 atau ambil ${state.pendingDraw} kartu.`
+          : `${seat.name} stacked +2! ${victim.name} must stack +2 or draw ${state.pendingDraw}!`;
+      } else {
+        victim.hand.push(...drawCards(2));
+        victim.unoCalled = false;
+        victim.catchable = false;
+        step = 2;
+        actionPop = { seatIdx: victimIdx, text: '+2 KARTU!', variant: 'danger' };
+        actionNote = isId
+          ? `${seat.name} memberi +2 kartu ke ${victim.name}!`
+          : `${seat.name} hit ${victim.name} with +2!`;
+        if (!victim.isHuman) {
+          setSeatBubble(victimIdx, isId ? 'Aduh +2! 😱' : 'Ouch +2! 😱');
+        }
       }
     } else if (card.value === '+4') {
       const victimIdx = (seatIndex + state.direction + 4) % 4;
       const victim = state.seats[victimIdx];
-      victim.hand.push(...drawCards(4));
-      victim.unoCalled = false;
-      victim.catchable = false;
-      step = 2;
       playTone('capture');
-      actionPop = { seatIdx: victimIdx, text: '+4 WILD!', variant: 'danger' };
-      actionNote = isId
-        ? `${seat.name} menjatuhkan Wild +4 (${colorText}) ke ${victim.name}!`
-        : `${seat.name} dropped Wild +4 (${colorText}) on ${victim.name}!`;
-      if (!victim.isHuman) {
-        setSeatBubble(victimIdx, isId ? 'Ampun +4!! 😭' : 'Nooo +4!! 😭');
+      if (stackRule) {
+        state.pendingDraw += 4;
+        state.pendingDrawType = '+4';
+        step = 1;
+        actionPop = { seatIdx: seatIndex, text: `+${state.pendingDraw} WILD!`, variant: 'danger' };
+        actionNote = isId
+          ? `${seat.name} melempar Wild +4 (${colorText})! Total +${state.pendingDraw} kartu untuk ${victim.name}!`
+          : `${seat.name} dropped Wild +4 (${colorText})! +${state.pendingDraw} incoming on ${victim.name}!`;
+      } else {
+        victim.hand.push(...drawCards(4));
+        victim.unoCalled = false;
+        victim.catchable = false;
+        step = 2;
+        actionPop = { seatIdx: victimIdx, text: '+4 WILD!', variant: 'danger' };
+        actionNote = isId
+          ? `${seat.name} menjatuhkan Wild +4 (${colorText}) ke ${victim.name}!`
+          : `${seat.name} dropped Wild +4 (${colorText}) on ${victim.name}!`;
+        if (!victim.isHuman) {
+          setSeatBubble(victimIdx, isId ? 'Ampun +4!! 😭' : 'Nooo +4!! 😭');
+        }
       }
     } else if (card.color === 'wild') {
       playTone('wild');
@@ -552,38 +578,43 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
       .filter((item) => isPlayable(item.card));
     if (!playable.length) return null;
 
-    if (Math.random() > 0.78) {
-      return playable[Math.floor(Math.random() * playable.length)];
-    }
-
     const nextIdx = (seatIndex + state.direction + 4) % 4;
+    const prevIdx = (seatIndex - state.direction + 4) % 4;
     const nextSeat = state.seats[nextIdx];
+    const prevSeat = state.seats[prevIdx];
     const nextIsAlly = teamMode && seat.team && nextSeat.team === seat.team;
+    const prevIsAlly = teamMode && seat.team && prevSeat.team === seat.team;
+
+    const colorCounts = { red: 0, blue: 0, yellow: 0, green: 0 };
+    seat.hand.forEach((c) => {
+      if (colorCounts[c.color] !== undefined) colorCounts[c.color] += 1;
+    });
 
     let best = playable[0];
     let bestScore = -999;
 
     playable.forEach((item) => {
-      let sc = Math.random() * 0.8;
+      let sc = Math.random() * 0.25;
       const { card } = item;
       const isAttack = card.value === '+2' || card.value === '+4' || card.value === 'Skip';
 
       if (card.color === 'wild') {
-        sc += seat.hand.length <= 2 ? 12 : -4;
+        sc += seat.hand.length <= 2 ? 16 : -6;
       } else {
-        sc += 4;
+        sc += 6 + (colorCounts[card.color] || 0) * 1.4;
       }
 
       if (isAttack) {
         if (nextIsAlly) {
-          sc -= 18;
+          sc -= 26;
         } else {
-          sc += nextSeat.hand.length <= 2 ? 22 : 8;
+          sc += nextSeat.hand.length <= 2 ? 32 : nextSeat.hand.length <= 4 ? 14 : 9;
         }
       }
 
-      if (card.value === 'Rev' && !nextIsAlly && nextSeat.hand.length <= 2) {
-        sc += 10;
+      if (card.value === 'Rev') {
+        if (!nextIsAlly && nextSeat.hand.length <= 2) sc += 18;
+        if (nextIsAlly && prevIsAlly === false && prevSeat.hand.length > nextSeat.hand.length) sc -= 8;
       }
 
       if (sc > bestScore) {
@@ -623,14 +654,21 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
         applyPlayedCard(idx, picked.index, wildChoice);
       } else {
         const isId = getLanguage() === 'id';
-        const drawn = drawCards(1);
+        const penalty = state.pendingDraw > 0 ? state.pendingDraw : 1;
+        const drawn = drawCards(penalty);
         seat.hand.push(...drawn);
         seat.unoCalled = false;
         seat.catchable = false;
         state.isDealing = false;
         state.discardAnim = false;
-        playTone('cardDraw');
-        state.statusText = isId ? `${seat.name} mengambil 1 kartu.` : `${seat.name} drew 1 card.`;
+        const absorbed = state.pendingDraw > 0;
+        state.pendingDraw = 0;
+        state.pendingDrawType = null;
+        playTone(absorbed ? 'capture' : 'cardDraw');
+        state.statusText = absorbed
+          ? (isId ? `${seat.name} terkena tumpukan dan mengambil +${penalty} kartu!` : `${seat.name} took the +${penalty} stack!`)
+          : (isId ? `${seat.name} mengambil 1 kartu.` : `${seat.name} drew 1 card.`);
+        if (absorbed) setSeatBubble(idx, isId ? `Aduh +${penalty}! 😱` : `Oof +${penalty}! 😱`);
         advanceTurn(1);
         render();
         scheduleBotIfNeeded();
@@ -762,6 +800,7 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
             ${teamMode
               ? `<span class="badge badge--navy tabular-nums">${isId ? 'Tim A' : 'Team A'}: ${teamScore.A}</span><span class="badge badge--pink tabular-nums">${isId ? 'Tim B' : 'Team B'}: ${teamScore.B}</span>`
               : `<span class="badge badge--pink">${escapeHtml(t('uno.classic'))}</span>`}
+            <button type="button" class="btn btn--secondary btn--sm ${stackRule ? 'is-active' : ''}" id="uno-stack-toggle" aria-pressed="${stackRule ? 'true' : 'false'}">+2/+4 Stack: ${stackRule ? 'ON' : 'OFF'}</button>
           </div>
           <button type="button" class="btn btn--secondary btn--sm" id="uno-restart-btn">${iconSvg('refresh', 14)}<span>${escapeHtml(t('play.newRound'))}</span></button>
         </div>
@@ -780,12 +819,14 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
                 <span>${state.direction === 1 ? escapeHtml(t('uno.clockwise')) : escapeHtml(t('uno.counterClockwise'))}</span>
               </div>
 
+              ${state.pendingDraw > 0 ? `<span class="badge badge--pink animate-pop" id="uno-stack-alert" style="position:relative;z-index:2;font-weight:800;">⚡ ${isId ? `Tumpuk ${state.pendingDrawType} / Ambil +${state.pendingDraw}` : `Stack ${state.pendingDrawType} or Draw +${state.pendingDraw}`}</span>` : ''}
+
               <div class="uno-piles">
                 <div class="uno-pile">
-                  <button type="button" class="uno-card uno-card--back ${humanTurn ? 'is-drawable' : ''} ${humanTurn && !anyHumanPlayable ? 'is-draw-hint' : ''}" id="uno-draw-pile" ${humanTurn ? '' : 'disabled'} aria-label="Draw card from deck">
-                    <span class="uno-card__oval"><b class="uno-card__value is-long">UNO</b></span>
+                  <button type="button" class="uno-card uno-card--back ${humanTurn ? 'is-drawable' : ''} ${humanTurn && !anyHumanPlayable ? 'is-draw-hint' : ''}" id="uno-draw-pile" ${humanTurn ? '' : 'disabled'} aria-label="${state.pendingDraw > 0 ? `Draw ${state.pendingDraw} penalty cards` : 'Draw card from deck'}">
+                    <span class="uno-card__oval"><b class="uno-card__value is-long">${state.pendingDraw > 0 ? `+${state.pendingDraw}` : 'UNO'}</b></span>
                   </button>
-                  <span class="uno-pile__label tabular-nums">${escapeHtml(t('uno.drawPile', { count: state.deck.length }))}</span>
+                  <span class="uno-pile__label tabular-nums">${state.pendingDraw > 0 ? (isId ? `Ambil +${state.pendingDraw}` : `Draw +${state.pendingDraw}`) : escapeHtml(t('uno.drawPile', { count: state.deck.length }))}</span>
                 </div>
 
                 <div class="uno-pile uno-pile--discard">
@@ -855,16 +896,36 @@ export function mountUnoGame(container, { game, teamMode = true, roomConfig = nu
 
     container.querySelector('#uno-draw-pile')?.addEventListener('click', () => {
       if (state.turnIndex !== 0) return;
-      const drawn = drawCards(1);
-      human.hand.push(...drawn);
-      human.unoCalled = false;
-      human.catchable = false;
-      state.isDealing = false;
-      playTone('cardDraw');
-      state.statusText = t('uno.drewCard');
+      const isId = getLanguage() === 'id';
+      if (state.pendingDraw > 0) {
+        const penalty = state.pendingDraw;
+        human.hand.push(...drawCards(penalty));
+        human.unoCalled = false;
+        human.catchable = false;
+        state.pendingDraw = 0;
+        state.pendingDrawType = null;
+        state.isDealing = false;
+        playTone('capture');
+        setSeatBubble(0, isId ? `Kena +${penalty}! 😅` : `Took +${penalty}! 😅`, 2200);
+        state.statusText = isId ? `Kamu mengambil ${penalty} kartu penalti.` : `You drew +${penalty} stacked cards.`;
+      } else {
+        const drawn = drawCards(1);
+        human.hand.push(...drawn);
+        human.unoCalled = false;
+        human.catchable = false;
+        state.isDealing = false;
+        playTone('cardDraw');
+        state.statusText = t('uno.drewCard');
+      }
       advanceTurn(1);
       render();
       scheduleBotIfNeeded();
+    });
+
+    container.querySelector('#uno-stack-toggle')?.addEventListener('click', () => {
+      stackRule = !stackRule;
+      playTone('click');
+      render();
     });
 
     container.querySelector('#uno-callout-btn')?.addEventListener('click', () => {

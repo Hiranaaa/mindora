@@ -63,6 +63,8 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
   const botName = botPeer?.username || 'Tactician Bot';
   const botAvatar = botPeer?.avatarId || 'avatar-07';
 
+  let botDifficulty = 6; // 2 (Casual) | 6 (Tactical) | 10 (Grandmaster)
+  let selectedClockSec = clockSec;
   let state = null;
   let timerInterval = null;
   let botTimeout = null;
@@ -74,12 +76,15 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     botTimeout = null;
   };
 
-  const initMatch = (opponentMode = initialMode) => {
+  const initMatch = (opponentMode = initialMode, nextDiff = botDifficulty, nextClock = selectedClockSec) => {
     clearTimers();
+    botDifficulty = nextDiff;
+    selectedClockSec = nextClock;
     shellControl?.markFinished?.(false);
     const base = createInitialChessState();
     state = {
       opponentMode,
+      difficulty: botDifficulty,
       board: base.board,
       castling: base.castling,
       turn: 'w',
@@ -90,7 +95,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
       capturedByW: [],
       capturedByB: [],
       undoStack: [],
-      clocks: { w: clockSec, b: clockSec },
+      clocks: { w: selectedClockSec, b: selectedClockSec },
       status: 'playing', // playing | won_w | won_b | draw
       resultReason: '',
       startedAt: Date.now()
@@ -238,7 +243,7 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
 
   const runBotMove = () => {
     if (!state || state.status !== 'playing' || state.turn !== 'b') return;
-    const chosen = pickChessBotMove(state, 'b', 5);
+    const chosen = pickChessBotMove(state, 'b', state.difficulty || 6);
     if (!chosen) return;
     executeMove(chosen.fromR, chosen.fromC, chosen.toR, chosen.toC, 'q');
   };
@@ -342,6 +347,26 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
             <button type="button" class="btn btn--sm ${state.opponentMode === 'local' ? 'btn--primary' : 'btn--secondary'}" data-chess-mode="local" style="flex:1;">${escapeHtml(t('play.local2p'))}</button>
           </div>
 
+          ${state.opponentMode === 'bot' ? `
+            <div class="difficulty-bar">
+              <span class="difficulty-bar__label">${isId ? 'Tantangan AI' : 'AI Challenge'}</span>
+              <div class="difficulty-pills">
+                <button type="button" class="difficulty-pill ${botDifficulty === 2 ? 'is-active' : ''}" data-chess-diff="2">${isId ? 'Santai' : 'Casual'}</button>
+                <button type="button" class="difficulty-pill ${botDifficulty === 6 ? 'is-active' : ''}" data-chess-diff="6">${isId ? 'Taktis' : 'Tactical'}</button>
+                <button type="button" class="difficulty-pill ${botDifficulty === 10 ? 'is-active' : ''}" data-chess-diff="10">Master</button>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="difficulty-bar">
+            <span class="difficulty-bar__label">${isId ? 'Waktu' : 'Clock'}</span>
+            <div class="difficulty-pills">
+              <button type="button" class="difficulty-pill ${selectedClockSec === 600 ? 'is-active' : ''}" data-chess-clock="600">10m</button>
+              <button type="button" class="difficulty-pill ${selectedClockSec === 300 ? 'is-active' : ''}" data-chess-clock="300">5m Blitz</button>
+              <button type="button" class="difficulty-pill ${selectedClockSec === 180 ? 'is-active' : ''}" data-chess-clock="180">3m Bullet</button>
+            </div>
+          </div>
+
           ${state.status !== 'playing' ? `
             <div class="bento-card chess-result-card animate-pop" style="padding:16px;text-align:center;background-color:var(--bg-canvas);display:flex;flex-direction:column;gap:10px;">
               <div style="display:flex;justify-content:center;">${getTrophyIllustrationSvg()}</div>
@@ -416,7 +441,13 @@ export function mountChessGame(container, { game, roomConfig = null, shellContro
     });
 
     container.querySelectorAll('[data-chess-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => initMatch(btn.getAttribute('data-chess-mode')));
+      btn.addEventListener('click', () => initMatch(btn.getAttribute('data-chess-mode'), botDifficulty, selectedClockSec));
+    });
+    container.querySelectorAll('[data-chess-diff]').forEach((btn) => {
+      btn.addEventListener('click', () => initMatch(state.opponentMode, Number(btn.getAttribute('data-chess-diff')), selectedClockSec));
+    });
+    container.querySelectorAll('[data-chess-clock]').forEach((btn) => {
+      btn.addEventListener('click', () => initMatch(state.opponentMode, botDifficulty, Number(btn.getAttribute('data-chess-clock'))));
     });
 
     container.querySelector('#chess-undo')?.addEventListener('click', () => {

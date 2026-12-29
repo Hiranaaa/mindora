@@ -11,7 +11,7 @@ import {
   renderNextLevelButton,
   setGameLevel
 } from '../../services/levels.js';
-import { launchConfetti } from '../../utils/fx.js';
+import { launchConfetti, popCalloutBadge } from '../../utils/fx.js';
 import { escapeHtml, formatNumber, formatTime, iconSvg } from '../../utils/helpers.js';
 import { playTone } from '../../utils/sound.js';
 
@@ -100,8 +100,17 @@ function createEquation(level = 1) {
   }
 
   const optionsSet = new Set([answer]);
+  const decoyDeltas = level <= 2
+    ? [-10, 10, -2, 2, -1, 1, 3, -3]
+    : [-10, 10, 20, -20, -2, 2, -1, 1, 4, -4];
+  const shuffledDeltas = decoyDeltas.slice().sort(() => Math.random() - 0.5);
+  for (const delta of shuffledDeltas) {
+    if (optionsSet.size >= 4) break;
+    const candidate = answer + delta;
+    if (candidate >= 0) optionsSet.add(candidate);
+  }
   while (optionsSet.size < 4) {
-    const spread = level <= 2 ? 8 : 14;
+    const spread = level <= 2 ? 6 : 12;
     const delta = rand(1, spread) * (Math.random() < 0.5 ? -1 : 1);
     const candidate = answer + delta;
     if (candidate >= 0) optionsSet.add(candidate);
@@ -112,6 +121,7 @@ function createEquation(level = 1) {
 
 export function mountMathChallenge(container, { game, isDaily = false, shellControl = null, onFinish } = {}) {
   let activeLevel = getGameLevelState('math-challenge').currentLevel;
+  let inputMode = 'choices'; // 'choices' | 'typed'
   let state = null;
   let interval = null;
   let flashTimeout = null;
@@ -143,6 +153,9 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
       questionIndex: 1,
       current: createEquation(activeLevel),
       lockedChoice: null,
+      typedBuffer: '',
+      typedState: '', // '' | 'correct' | 'wrong'
+      lastPenaltyPop: false,
       lastAdvance: null,
       status: 'playing' // playing | won | lost
     };
@@ -210,44 +223,113 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
     if (!isLoss) launchConfetti(container.querySelector('.math-result-card'));
   };
 
-  const submitAnswer = (pickedIndex) => {
-    if (!state || state.status !== 'playing' || state.lockedChoice !== null) return;
-    const picked = state.current.options[pickedIndex];
-    if (picked === undefined) return;
+  const updateTypedDisplay = () => {
+    const el = container.querySelector('#math-typed-val');
+    if (el && state) {
+      el.textContent = state.typedBuffer || '?';
+    }
+  };
 
-    state.lockedChoice = pickedIndex;
+  const evaluateAnswer = (pickedVal, choiceIndex = -1) => {
+    if (!state || state.status !== 'playing' || state.lockedChoice !== null || state.typedState) return;
+    const isCorrect = pickedVal === state.current.answer;
+
+    state.lockedChoice = choiceIndex;
+    if (inputMode === 'typed') {
+      state.typedState = isCorrect ? 'correct' : 'wrong';
+    }
     state.total += 1;
 
-    if (picked === state.current.answer) {
+    if (isCorrect) {
       state.correct += 1;
       state.streak += 1;
       state.bestStreak = Math.max(state.bestStreak, state.streak);
       const mult = Math.min(4, 1 + Math.floor(state.streak / 3));
-      const lvMult = Math.round(70 + state.level * 12);
+      const modeMult = inputMode === 'typed' ? 1.25 : 1;
+      const lvMult = Math.round((70 + state.level * 12) * modeMult);
       state.score += lvMult * mult;
-      playTone('success');
+      playTone(state.streak >= 3 ? 'combo' : 'success');
     } else {
       state.streak = 0;
       state.mistakes += 1;
+      state.timeLeft = Math.max(0, state.timeLeft - 4);
+      state.lastPenaltyPop = true;
       playTone('error');
     }
 
     render();
+    if (state.lastPenaltyPop) {
+      state.lastPenaltyPop = false;
+      popCalloutBadge(container.querySelector('#math-prompt-card'), '-4s!', 'danger');
+    }
+
     flashTimeout = window.setTimeout(() => {
       if (!state || state.status !== 'playing') return;
       state.lockedChoice = null;
+      state.typedState = '';
+      state.typedBuffer = '';
       if (state.mistakes >= state.maxMistakes) {
         finishSprint('lost');
+        return;
+      }
+      if (state.timeLeft <= 0) {
+        finishSprint('won');
         return;
       }
       state.questionIndex += 1;
       state.current = createEquation(state.level);
       render();
-    }, 260);
+    }, 280);
+  };
+
+  const submitAnswer = (pickedIndex) => {
+    if (!state || state.status !== 'playing') return;
+    const picked = state.current.options[pickedIndex];
+    if (picked === undefined) return;
+    evaluateAnswer(picked, pickedIndex);
+  };
+
+  const submitTyped = () => {
+    if (!state || state.status !== 'playing' || !state.typedBuffer.length || state.typedState) return;
+    evaluateAnswer(Number(state.typedBuffer), -1);
+  };
+
+  const handleNumpadAction = (key) => {
+    if (!state || state.status !== 'playing' || state.typedState) return;
+    if (key === 'del') {
+      if (state.typedBuffer.length > 0) {
+        state.typedBuffer = state.typedBuffer.slice(0, -1);
+        playTone('tap');
+        updateTypedDisplay();
+      }
+      return;
+    }
+    if (key === 'submit') {
+      submitTyped();
+      return;
+    }
+    if (/^\d$/.test(key) && state.typedBuffer.length < 5) {
+      state.typedBuffer = state.typedBuffer === '0' ? key : `${state.typedBuffer}${key}`;
+      playTone('tap');
+      updateTypedDisplay();
+    }
   };
 
   const handleKeydown = (e) => {
     if (!state || state.status !== 'playing') return;
+    if (inputMode === 'typed') {
+      if (/^\d$/.test(e.key)) {
+        e.preventDefault();
+        handleNumpadAction(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleNumpadAction('del');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        handleNumpadAction('submit');
+      }
+      return;
+    }
     if (['1', '2', '3', '4'].includes(e.key)) {
       e.preventDefault();
       submitAnswer(Number(e.key) - 1);
@@ -291,16 +373,25 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
 
     const barPct = Math.round((state.timeLeft / state.duration) * 100);
     const barColor = state.timeLeft <= 10 ? 'var(--status-danger)' : state.timeLeft <= 20 ? 'var(--accent-yellow)' : 'var(--accent-teal)';
+    const numpadKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'submit'];
 
     container.innerHTML = `
       <div class="math-arena">
         ${renderLevelBar('math-challenge', { activeLevel: state.level, compact: true })}
 
+        <div class="difficulty-bar">
+          <span class="difficulty-bar__label">${isId ? 'Mode Jawab' : 'Input Mode'}</span>
+          <div class="difficulty-pills">
+            <button type="button" class="difficulty-pill ${inputMode === 'choices' ? 'is-active' : ''}" data-math-mode="choices">${isId ? '4 Pilihan' : '4 Choices'}</button>
+            <button type="button" class="difficulty-pill ${inputMode === 'typed' ? 'is-active' : ''}" data-math-mode="typed">${isId ? 'Ketik Angka (+25%)' : 'Keypad (+25%)'}</button>
+          </div>
+        </div>
+
         <div class="arena-hud-bar">
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <span class="badge badge--navy tabular-nums">${isId ? 'Skor' : 'Score'}: ${formatNumber(state.score)}</span>
             <span class="badge badge--yellow tabular-nums">${isId ? 'Beruntun' : 'Streak'}: x${state.streak}</span>
-            <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums">${isId ? 'Salah' : 'Mistakes'}: ${state.mistakes}/${state.maxMistakes}</span>
+            <span class="badge ${state.mistakes >= 2 ? 'badge--danger' : 'badge--neutral'} tabular-nums">${isId ? 'Salah (-4d)' : 'Miss (-4s)'}: ${state.mistakes}/${state.maxMistakes}</span>
           </div>
           <span class="timer-badge" id="math-time-val">${formatTime(state.timeLeft)}</span>
         </div>
@@ -309,33 +400,67 @@ export function mountMathChallenge(container, { game, isDaily = false, shellCont
           <div id="math-bar-fill" style="height:100%;width:${barPct}%;background-color:${barColor};transition:width 300ms linear;border-radius:999px;"></div>
         </div>
 
-        <div class="math-prompt-box">
+        <div class="math-prompt-box" id="math-prompt-card" style="position:relative;">
           <span class="eyebrow">${isId ? 'Soal' : 'Question'} ${state.questionIndex}</span>
           <div class="math-equation" style="margin-top:12px;">${escapeHtml(state.current.prompt)}</div>
         </div>
 
-        <div class="answer-grid-2x2">
-          ${state.current.options.map((opt, idx) => {
-            let stateCls = '';
-            if (state.lockedChoice !== null) {
-              if (opt === state.current.answer) stateCls = 'is-correct';
-              else if (idx === state.lockedChoice) stateCls = 'is-wrong';
-            }
-            return `
-              <button type="button" class="answer-tile ${stateCls}" data-math-opt="${idx}" ${state.lockedChoice !== null ? 'disabled' : ''}>
-                <span class="keycap-hint">${idx + 1}</span>
-                <span class="tabular-nums" style="flex:1;text-align:center;font-size:1.5rem;">${opt}</span>
-              </button>
-            `;
-          }).join('')}
-        </div>
+        ${inputMode === 'typed' ? `
+          <div class="math-typed-box">
+            <div class="math-typed-display ${state.typedState ? `is-${state.typedState}` : ''}" id="math-typed-val" aria-live="polite">
+              ${state.typedState === 'wrong' ? `${state.typedBuffer || '0'} → ${state.current.answer}` : (state.typedBuffer || '?')}
+            </div>
+            <div class="math-numpad">
+              ${numpadKeys.map((k) => `
+                <button
+                  type="button"
+                  class="math-numpad-btn ${k === 'submit' ? 'math-numpad-btn--submit' : ''}"
+                  data-math-key="${k}"
+                  ${state.typedState ? 'disabled' : ''}
+                  aria-label="${k === 'del' ? 'Delete' : k === 'submit' ? 'Submit' : k}"
+                >${k === 'del' ? '⌫' : k === 'submit' ? '✓' : k}</button>
+              `).join('')}
+            </div>
+          </div>
+        ` : `
+          <div class="answer-grid-2x2 answer-grid-2x2--compact">
+            ${state.current.options.map((opt, idx) => {
+              let stateCls = '';
+              if (state.lockedChoice !== null) {
+                if (opt === state.current.answer) stateCls = 'is-correct';
+                else if (idx === state.lockedChoice) stateCls = 'is-wrong';
+              }
+              return `
+                <button type="button" class="answer-tile ${stateCls}" data-math-opt="${idx}" ${state.lockedChoice !== null ? 'disabled' : ''}>
+                  <span class="keycap-hint">${idx + 1}</span>
+                  <span class="tabular-nums" style="flex:1;text-align:center;font-size:1.4rem;">${opt}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `}
       </div>
     `;
 
     bindLevelBar(container, 'math-challenge', (picked) => startSprint(picked));
 
+    container.querySelectorAll('[data-math-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.getAttribute('data-math-mode');
+        if (!nextMode || nextMode === inputMode || state.lockedChoice !== null || state.typedState) return;
+        inputMode = nextMode;
+        state.typedBuffer = '';
+        playTone('click');
+        render();
+      });
+    });
+
     container.querySelectorAll('[data-math-opt]').forEach((btn) => {
       btn.addEventListener('click', () => submitAnswer(Number(btn.getAttribute('data-math-opt'))));
+    });
+
+    container.querySelectorAll('[data-math-key]').forEach((btn) => {
+      btn.addEventListener('click', () => handleNumpadAction(btn.getAttribute('data-math-key')));
     });
   };
 

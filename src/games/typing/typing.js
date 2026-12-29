@@ -108,10 +108,17 @@ function shuffle(arr) {
   return copy;
 }
 
-function buildText(style, lengthKey, lang = 'en', previous = '') {
+function buildText(style, lengthKey, lang = 'en', previous = '', level = 1) {
   const len = LENGTHS[lengthKey] || LENGTHS.short;
-  const wordPool = lang === 'id' ? WORD_POOL_ID : WORD_POOL_EN;
-  const sentencePool = lang === 'id' ? SENTENCES_ID : SENTENCES_EN;
+  const baseWords = lang === 'id' ? WORD_POOL_ID : WORD_POOL_EN;
+  const baseSentences = lang === 'id' ? SENTENCES_ID : SENTENCES_EN;
+  const wordPool = level >= 6
+    ? [...baseWords.filter((w) => w.length >= 6), ...baseWords]
+    : baseWords;
+  const sentencePool = level >= 5
+    ? [...baseSentences.filter((s) => s.length >= 82), ...baseSentences]
+    : baseSentences;
+
   for (let attempt = 0; attempt < 6; attempt += 1) {
     let text = '';
     if (style === 'words') {
@@ -152,7 +159,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
     stopTimer();
     shellControl?.markFinished?.(false);
     const lang = getLanguage();
-    const raceText = text || buildText(settings.style, settings.length, lang, state?.text || '');
+    const raceText = text || buildText(settings.style, settings.length, lang, state?.text || '', activeLevel);
     const baseWpm = levelBaseWpm(activeLevel);
 
     state = {
@@ -373,12 +380,17 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
     if (rank === 1) launchConfetti(container.querySelector('.tr-result'));
   };
 
-  const lane = (name, avatarId, barId, pctId, isMe) => {
+  const lane = (name, avatarId, barId, pctId, isMe, rivalWpm = null) => {
     const isId = getLanguage() === 'id';
+    const subLabel = isMe
+      ? ` (${isId ? 'Kamu' : 'You'})`
+      : rivalWpm
+        ? ` · ${rivalWpm} WPM`
+        : '';
     return `
       <div class="tr-lane ${isMe ? 'is-me' : ''}">
         ${getAvatarSvg(avatarId, 'avatar--sm')}
-        <span class="tr-lane__name">${escapeHtml(name)}${isMe ? ` (${isId ? 'Kamu' : 'You'})` : ''}</span>
+        <span class="tr-lane__name">${escapeHtml(name)}${subLabel}</span>
         <div class="xp-bar__track tr-lane__track"><div id="${barId}" class="xp-bar__fill ${isMe ? 'xp-bar__fill--teal' : ''}" style="width:0%;"></div></div>
         <span id="${pctId}" class="tr-lane__pct tabular-nums">0%</span>
       </div>
@@ -399,7 +411,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
 
         <div class="bento-card tr-lanes">
           ${lane(profile.username, profile.avatarId, 'tr-bar-me', 'tr-pct-me', true)}
-          ${state.rivals.map((r, i) => lane(r.name, r.avatarId, `tr-bar-${i}`, `tr-pct-${i}`, false)).join('')}
+          ${state.rivals.map((r, i) => lane(r.name, r.avatarId, `tr-bar-${i}`, `tr-pct-${i}`, false, r.wpm)).join('')}
         </div>
 
         <label class="tr-passage-wrap" for="tr-input">
@@ -416,6 +428,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
     bindSettings();
 
     const input = container.querySelector('#tr-input');
+    const passageWrap = container.querySelector('.tr-passage-wrap');
     let lastKeySfxAt = 0;
 
     const triggerKeySfx = (toneType) => {
@@ -424,8 +437,9 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
     };
 
     input?.focus();
-    ['pointerdown', 'touchstart'].forEach((evt) => {
+    ['pointerdown', 'touchstart', 'touchend', 'focus'].forEach((evt) => {
       input?.addEventListener(evt, () => unlockAudio(), { passive: true });
+      passageWrap?.addEventListener(evt, () => unlockAudio(), { passive: true });
     });
 
     input?.addEventListener('keydown', (e) => {

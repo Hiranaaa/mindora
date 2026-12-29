@@ -91,7 +91,9 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
   const roomConfig = roomCode ? getRoomByCode(roomCode) : null;
   const modeLabel = roomCode ? `Table ${roomCode}` : isDaily ? 'Daily Challenge' : game.modeBadge;
-  const isDark = getSettings().theme === 'dark';
+  const settings = getSettings();
+  const isDark = settings.theme === 'dark';
+  const soundOn = settings.soundEnabled !== false;
   const lang = getLanguage();
 
   const html = `
@@ -108,6 +110,17 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
         <div class="play-topbar__right">
           <span class="timer-badge" id="play-shell-timer">${iconSvg('clock', 15)} <span id="play-timer-text">00:00</span></span>
+          <button
+            type="button"
+            class="btn btn--ghost btn--icon"
+            id="play-sound-toggle"
+            data-toggle-sound="true"
+            aria-pressed="${soundOn ? 'true' : 'false'}"
+            aria-label="${soundOn ? (lang === 'id' ? 'Matikan Efek Suara' : 'Mute Sound Effects') : (lang === 'id' ? 'Aktifkan Efek Suara' : 'Enable Sound Effects')}"
+            title="${soundOn ? (lang === 'id' ? 'Efek Suara: Aktif' : 'Sound Effects: ON') : (lang === 'id' ? 'Efek Suara: Mati' : 'Sound Effects: OFF')}"
+          >
+            ${iconSvg(soundOn ? 'volumeOn' : 'volumeOff', 18)}
+          </button>
           <button
             type="button"
             class="lang-toggle-btn lang-toggle-btn--sm"

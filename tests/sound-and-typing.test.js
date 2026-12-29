@@ -149,4 +149,39 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
 
     cleanup();
   });
+
+  it('sets navigator.audioSession.type="playback" and plays HTML5 WAV fallback when AudioContext cannot synchronously resume', () => {
+    const origAudioSession = navigator.audioSession;
+    const origHtmlAudio = window.Audio;
+    const playedSrcs = [];
+    const sessionObj = { type: 'ambient' };
+    Object.defineProperty(navigator, 'audioSession', { configurable: true, value: sessionObj, writable: true });
+
+    window.Audio = vi.fn(function MockHtmlAudio(src = '') {
+      return {
+        src,
+        volume: 1,
+        currentTime: 0,
+        setAttribute: vi.fn(),
+        pause: vi.fn(),
+        play: vi.fn(function play() {
+          playedSrcs.push(this.src);
+          return Promise.resolve();
+        })
+      };
+    });
+
+    const stuckCtx = createMockAudioContext('suspended');
+    stuckCtx.resume = vi.fn(() => new Promise(() => {}));
+    window.AudioContext = vi.fn(function MockStuckCtx() { return stuckCtx; });
+
+    unlockAudio();
+    expect(navigator.audioSession.type).toBe('playback');
+
+    playTone('key');
+    expect(playedSrcs.some((s) => s.startsWith('data:audio/wav;base64,'))).toBe(true);
+
+    window.Audio = origHtmlAudio;
+    Object.defineProperty(navigator, 'audioSession', { configurable: true, value: origAudioSession, writable: true });
+  });
 });

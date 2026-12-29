@@ -209,9 +209,18 @@
     gap: 2px;
   }
 
+  .play-stage {
+    padding-top: var(--space-3);
+    padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .play-stage > .container {
+    padding-inline: 12px;
+  }
+
   .play-topbar__back {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 36px;
+    min-height: 38px;
     padding: 0;
   }
 
@@ -221,12 +230,12 @@
   }
 
   .play-topbar__title {
-    font-size: 0.9375rem;
+    font-size: clamp(0.84rem, 3.3vw, 0.96rem);
   }
 
   .play-topbar .timer-badge {
-    padding: 4px 8px;
-    font-size: 0.8125rem;
+    padding: 4px 7px;
+    font-size: 0.74rem;
     gap: 4px;
   }
 }

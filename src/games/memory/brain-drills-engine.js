@@ -241,8 +241,72 @@ function shuffle(arr) {
   return copy;
 }
 
-export function drawQuestions(gameId, count = 6, lang = 'en') {
+function buildProceduralSequenceQuestion(level = 4, lang = 'en') {
+  const rand = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+  const kind = level >= 7 ? rand(0, 2) : rand(0, 1);
+  let seq = [];
+  let ans = 0;
+
+  if (kind === 0) {
+    // Second-order arithmetic growth: +d, +(d+step), +(d+2*step)...
+    const start = rand(2, 12);
+    const d0 = rand(2, 6);
+    const step = level >= 7 ? rand(3, 6) : rand(2, 4);
+    let cur = start;
+    seq.push(cur);
+    for (let i = 0; i < 4; i += 1) {
+      cur += d0 + i * step;
+      seq.push(cur);
+    }
+    ans = cur + d0 + 4 * step;
+  } else if (kind === 1) {
+    // Affine recurrence: x_{n+1} = 2 * x_n + k
+    const k = rand(-3, 5) || 2;
+    let cur = rand(2, 5);
+    seq.push(cur);
+    for (let i = 0; i < 3; i += 1) {
+      cur = cur * 2 + k;
+      seq.push(cur);
+    }
+    ans = cur * 2 + k;
+  } else {
+    // Alternating / squared offset: n^2 + offset
+    const offset = rand(1, 9);
+    const baseN = rand(2, 5);
+    for (let i = 0; i < 4; i += 1) {
+      seq.push((baseN + i) ** 2 + offset);
+    }
+    ans = (baseN + 4) ** 2 + offset;
+  }
+
+  const distractors = new Set([String(ans)]);
+  const offsets = [-6, -4, -2, 2, 4, 6, 8, -8];
+  for (const off of shuffle(offsets)) {
+    if (distractors.size >= 4) break;
+    if (ans + off > 0) distractors.add(String(ans + off));
+  }
+  const opts = shuffle(Array.from(distractors));
+  const ansIdx = opts.indexOf(String(ans));
+  const q = lang === 'id'
+    ? `Lanjutkan pola: ${seq.join(', ')}, ?`
+    : `Continue the pattern: ${seq.join(', ')}, ?`;
+  return { q, qId: q, opts, optsId: opts, ans: ansIdx };
+}
+
+export function drawQuestions(gameId, count = 6, lang = 'en', level = 1) {
   const bank = QUESTION_SETS[gameId] || QUESTION_SETS['number-sequence'];
+  if (gameId === 'number-sequence' && level >= 4) {
+    const procCount = level >= 7 ? Math.min(count, 4) : Math.min(count, 3);
+    const procItems = Array.from({ length: procCount }, () => buildProceduralSequenceQuestion(level, lang));
+    const staticItems = shuffle(bank)
+      .slice(0, Math.max(0, count - procItems.length))
+      .map((item) => ({
+        ...item,
+        q: lang === 'id' ? (item.qId || item.q) : item.q,
+        opts: lang === 'id' ? (item.optsId || item.opts) : item.opts
+      }));
+    return shuffle([...procItems, ...staticItems]);
+  }
   return shuffle(bank).slice(0, Math.min(count, bank.length)).map((item) => ({
     ...item,
     q: lang === 'id' ? (item.qId || item.q) : item.q,

@@ -98,6 +98,7 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
   const profile = ensureGuestProfile();
   const baseBotDelay = LUDO_PACE_MS[roomConfig?.aiPace] || LUDO_PACE_MS.standard;
   const lobbyBots = (roomConfig?.players || []).filter((p) => p.isBot);
+  let aiStyle = 'aggressive'; // 'normal' | 'aggressive'
   let state = null;
   let botTimeout = null;
   let stepTimeout = null;
@@ -111,8 +112,9 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     stepTimeout = null;
   };
 
-  const initMatch = () => {
+  const initMatch = (nextStyle = aiStyle) => {
     clearTimers();
+    aiStyle = nextStyle;
     shellControl?.markFinished?.(false);
     const isId = getLanguage() === 'id';
     const b1 = lobbyBots[0] || { username: 'Sora-309', avatarId: 'avatar-04' };
@@ -178,9 +180,9 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
       gameId: 'ludo',
       gameTitle: game.title,
       category: game.category,
-      mode: '4 Players',
+      mode: `4 Players (${aiStyle})`,
       result: won ? 'win' : 'loss',
-      score: won ? 400 : 120,
+      score: won ? 450 : 120,
       xpEarned: won ? game.xpBase : 20,
       durationSec
     });
@@ -272,29 +274,49 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
     stepForward();
   };
 
+  const isTrackSquareThreatened = (trackIdx, ownerIdx) => {
+    if (trackIdx === null || SAFE_INDICES.has(trackIdx)) return false;
+    return state.players.some((o, oi) =>
+      oi !== ownerIdx && o.tokens.some((op) => {
+        const oppTrack = getMainTrackIndex(oi, op);
+        if (oppTrack === null) return false;
+        const dist = (trackIdx - oppTrack + 52) % 52;
+        return dist >= 1 && dist <= 6;
+      })
+    );
+  };
+
   const pickBestBotToken = (player, movable, roll) => {
-    if (Math.random() > 0.72) {
+    if (aiStyle === 'normal' && Math.random() > 0.78) {
       return movable[Math.floor(Math.random() * movable.length)];
     }
 
     let chosen = movable[0];
-    let bestScore = -1;
+    let bestScore = -999;
     movable.forEach((tIdx) => {
       const prog = player.tokens[tIdx];
       const nextP = prog === -1 ? 0 : prog + roll;
       let sc = nextP;
-      if (prog === -1) sc += 32;
-      if (nextP === 56) sc += 120;
+      if (prog === -1) sc += 40;
+      if (nextP === 56) sc += 150;
+      if (nextP >= 51) sc += 55; // Safe home stretch
+
+      const curTrack = getMainTrackIndex(state.turnIndex, prog);
+      if (curTrack !== null && isTrackSquareThreatened(curTrack, state.turnIndex)) {
+        sc += 34; // Escape immediate danger
+      }
 
       const landed = getMainTrackIndex(state.turnIndex, nextP);
       if (landed !== null && SAFE_INDICES.has(landed)) {
-        sc += 24;
-      }
-      if (landed !== null && !SAFE_INDICES.has(landed)) {
+        sc += 32;
+      } else if (landed !== null) {
         const hitsOpp = state.players.some((o, oi) =>
           oi !== state.turnIndex && o.tokens.some((op) => getMainTrackIndex(oi, op) === landed)
         );
-        if (hitsOpp) sc += 90;
+        if (hitsOpp) sc += aiStyle === 'aggressive' ? 130 : 90;
+        if (isTrackSquareThreatened(landed, state.turnIndex)) {
+          sc -= 26; // Avoid stopping right ahead of a pursuer
+        }
       }
 
       if (sc > bestScore) {
@@ -573,6 +595,14 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
         </div>
 
         <aside class="arena-panel">
+          <div class="difficulty-bar">
+            <span class="difficulty-bar__label">${isId ? 'Taktik Lawan' : 'AI Tactics'}</span>
+            <div class="difficulty-pills">
+              <button type="button" class="difficulty-pill ${aiStyle === 'normal' ? 'is-active' : ''}" data-ludo-style="normal">${isId ? 'Santai' : 'Normal'}</button>
+              <button type="button" class="difficulty-pill ${aiStyle === 'aggressive' ? 'is-active' : ''}" data-ludo-style="aggressive">${isId ? 'Agresif' : 'Aggressive'}</button>
+            </div>
+          </div>
+
           <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;">
             <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
               <span class="eyebrow">${isId ? 'Giliran Aktif' : 'Active Turn'}</span>
@@ -617,13 +647,16 @@ export function mountLudoGame(container, { game, roomConfig = null, shellControl
 
     container.querySelector('#ludo-roll-btn')?.addEventListener('click', rollDice);
     container.querySelector('#ludo-dice-face-btn')?.addEventListener('click', rollDice);
-    container.querySelector('#ludo-restart-btn')?.addEventListener('click', initMatch);
+    container.querySelector('#ludo-restart-btn')?.addEventListener('click', () => initMatch(aiStyle));
+    container.querySelectorAll('[data-ludo-style]').forEach((btn) => {
+      btn.addEventListener('click', () => initMatch(btn.getAttribute('data-ludo-style')));
+    });
     container.querySelectorAll('[data-ludo-token]').forEach((btn) => {
       btn.addEventListener('click', () => moveToken(Number(btn.getAttribute('data-ludo-token'))));
     });
   };
 
-  initMatch();
+  initMatch('aggressive');
   document.addEventListener('keydown', handleKeydown);
 
   return () => {

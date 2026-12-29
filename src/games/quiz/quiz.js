@@ -12,7 +12,7 @@ import {
   setGameLevel
 } from '../../services/levels.js';
 import { saveMatchResultRecord } from '../../services/supabase.js';
-import { launchConfetti } from '../../utils/fx.js';
+import { launchConfetti, popCalloutBadge } from '../../utils/fx.js';
 import { escapeHtml, formatNumber, iconSvg } from '../../utils/helpers.js';
 import { navigateTo } from '../../utils/router.js';
 import { playTone } from '../../utils/sound.js';
@@ -288,9 +288,10 @@ export function mountQuizBattle(container, { game, roomConfig = null, shellContr
       selectedIdx: null,
       revealed: false,
       botPicks: [],
+      lastCallout: null,
       players: [
-        { id: profile.id, name: profile.username, avatarId: profile.avatarId, score: 0, isHuman: true },
-        ...resolvedBots.map((b) => ({ ...b, score: 0 }))
+        { id: profile.id, name: profile.username, avatarId: profile.avatarId, score: 0, streak: 0, isHuman: true },
+        ...resolvedBots.map((b) => ({ ...b, score: 0, streak: 0 }))
       ],
       startedAt: Date.now(),
       done: false,
@@ -307,6 +308,7 @@ export function mountQuizBattle(container, { game, roomConfig = null, shellContr
     state.selectedIdx = null;
     state.revealed = false;
     state.botPicks = [];
+    state.lastCallout = null;
 
     timer = window.setInterval(() => {
       if (!state || state.done || state.revealed) return;
@@ -329,12 +331,29 @@ export function mountQuizBattle(container, { game, roomConfig = null, shellContr
     state.revealed = true;
 
     const q = state.questions[state.roundIdx];
+    const isFinale = state.roundIdx === state.questions.length - 1;
+    const blitzMult = isFinale ? 2 : 1;
     const speedBonus = Math.max(0, Math.round((state.timeLeft / state.roundDuration) * 140));
+    const human = state.players[0];
 
     if (playerChoice === q.answer) {
-      state.players[0].score += 100 + speedBonus;
-      playTone('success');
+      human.streak += 1;
+      const streakBonus = human.streak >= 2 ? (human.streak - 1) * 40 : 0;
+      const gained = (100 + speedBonus + streakBonus) * blitzMult;
+      human.score += gained;
+      state.lastCallout = {
+        text: `+${gained}${human.streak >= 2 ? ` (🔥x${human.streak})` : ''}`,
+        variant: 'gold'
+      };
+      playTone(human.streak >= 2 ? 'combo' : 'success');
     } else {
+      human.streak = 0;
+      const penalty = playerChoice === -1 ? 25 : 50;
+      human.score = Math.max(0, human.score - penalty);
+      state.lastCallout = {
+        text: `-${penalty} pts!`,
+        variant: 'danger'
+      };
       playTone(playerChoice === -1 ? 'tap' : 'error');
     }
 
@@ -345,12 +364,20 @@ export function mountQuizBattle(container, { game, roomConfig = null, shellContr
       const correct = Math.random() < smartChance;
       const choice = correct ? q.answer : (q.answer + 1 + Math.floor(Math.random() * 3)) % 4;
       if (choice === q.answer) {
-        bot.score += 100 + Math.floor(Math.random() * (85 + activeLevel * 5));
+        bot.streak += 1;
+        const botStreakBonus = bot.streak >= 2 ? (bot.streak - 1) * 35 : 0;
+        bot.score += (100 + Math.floor(Math.random() * (85 + activeLevel * 5)) + botStreakBonus) * blitzMult;
+      } else {
+        bot.streak = 0;
+        bot.score = Math.max(0, bot.score - 50);
       }
       return { id: bot.id, avatarId: bot.avatarId, choice };
     });
 
     render();
+    if (state.lastCallout) {
+      popCalloutBadge(container.querySelector('#quiz-question-card'), state.lastCallout.text, state.lastCallout.variant);
+    }
 
     nextTimeout = window.setTimeout(() => {
       if (state.roundIdx + 1 >= state.questions.length) {
@@ -479,12 +506,18 @@ export function mountQuizBattle(container, { game, roomConfig = null, shellContr
     const qPrompt = isId ? (q.qId || q.q) : q.q;
     const qOpts = isId ? (q.optionsId || q.options) : q.options;
     const barPct = Math.round((state.timeLeft / state.roundDuration) * 100);
+    const isFinale = state.roundIdx === state.questions.length - 1;
+    const humanStreak = state.players[0]?.streak || 0;
 
     container.innerHTML = `
       <div class="arena-split">
         <div style="display:flex;flex-direction:column;gap:16px;">
           <div class="arena-hud-bar">
-            <span class="badge badge--teal tabular-nums">${isId ? 'Ronde' : 'Round'} ${state.roundIdx + 1} / ${state.questions.length}</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="badge badge--teal tabular-nums">${isId ? 'Ronde' : 'Round'} ${state.roundIdx + 1} / ${state.questions.length}</span>
+              ${isFinale ? '<span class="badge badge--yellow">⚡ 2× BLITZ</span>' : ''}
+              ${humanStreak >= 2 ? `<span class="badge badge--yellow tabular-nums">🔥 x${humanStreak}</span>` : ''}
+            </div>
             <span class="eyebrow" style="color:var(--accent-multi-text);">${escapeHtml(qCat)}</span>
             <span class="timer-badge" id="quiz-timer-val">${String(state.timeLeft).padStart(2, '0')}s</span>
           </div>
@@ -493,7 +526,7 @@ export function mountQuizBattle(container, { game, roomConfig = null, shellContr
             <div id="quiz-bar-fill" style="height:100%;width:${barPct}%;background-color:var(--accent-multi);border-radius:999px;transition:width 300ms linear;"></div>
           </div>
 
-          <div class="bento-card" style="padding:28px;">
+          <div class="bento-card" id="quiz-question-card" style="padding:28px;position:relative;">
             <h1 class="section-h2" style="font-size:clamp(1.25rem,2.5vw,1.65rem);">${escapeHtml(qPrompt)}</h1>
           </div>
 

@@ -234,6 +234,172 @@
   font-size: 0.76rem;
 }
 
+/* Classic Game Tactical Difficulty & Mode Bar (No Lv.1-10) */
+.difficulty-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-crisp);
+  border-radius: var(--radius-md);
+  width: 100%;
+}
+
+.difficulty-bar__label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-secondary);
+}
+
+.difficulty-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.difficulty-pill {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border-crisp);
+  background-color: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.difficulty-pill:hover {
+  border-color: var(--border-hover);
+  color: var(--ink-primary);
+}
+
+.difficulty-pill.is-active {
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+
+/* Per-Round Shot Clock Progress & Math Numeric Pad */
+.shot-clock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.shot-clock__track {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-crisp);
+  overflow: hidden;
+}
+
+.shot-clock__fill {
+  height: 100%;
+  background-color: var(--accent-teal);
+  border-radius: 999px;
+  transition: width 200ms linear, background-color 200ms ease;
+}
+
+.spot-boards-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+.spot-board-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.spot-board-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.math-typed-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 420px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.math-typed-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 2px solid var(--brand-primary);
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--ink-primary);
+}
+
+.math-typed-display.is-correct {
+  border-color: var(--status-success);
+  background-color: var(--status-success-soft);
+  color: var(--status-success);
+}
+
+.math-typed-display.is-wrong {
+  border-color: var(--status-danger);
+  background-color: var(--status-danger-soft);
+  color: var(--status-danger);
+}
+
+.math-numpad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.math-numpad-btn {
+  min-height: 50px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-crisp);
+  border-bottom: 3px solid var(--btn-secondary-lip);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.math-numpad-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.math-numpad-btn--submit {
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+
 /* ==========================================================================
    1. CHESS ARENA (Handcrafted Tournament Wood & Sculpted Pieces)
    ========================================================================== */
@@ -1978,7 +2144,7 @@
   background: radial-gradient(circle at 50% 45%, rgba(6, 40, 28, 0.72) 0%, rgba(3, 20, 14, 0.45) 100%);
   border: 1.5px solid rgba(255, 255, 255, 0.16);
   box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.25);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .uno-center > :not(.uno-orbit-halo) {
@@ -1990,7 +2156,7 @@
   position: absolute;
   left: 50%;
   top: 52%;
-  width: min(84%, 212px);
+  width: min(74%, 174px);
   aspect-ratio: 1 / 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;
@@ -2720,14 +2886,28 @@
 [data-contrast="high"] .sudoku-cell { border-color: var(--border-hover); }
 [data-contrast="high"] .ludo-cell { border-color: var(--border-hover); }
 
-/* Responsive Arena Breakpoints */
+/* Responsive Arena Breakpoints (Desktop >= 1024px, Tablet <= 1023px, Mobile <= 767px) */
+.answer-grid-2x2--compact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
 @media (max-width: 1023px) {
   .arena-split {
     grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .chess-board-wrap,
+  .sudoku-wrap,
+  .ludo-board-grid,
+  .checkers-wrap {
+    max-width: min(100%, 500px);
   }
 
   .uno-felt-mid {
-    grid-template-columns: minmax(112px, auto) minmax(0, 1fr) minmax(112px, auto);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 12px;
   }
 
@@ -2737,18 +2917,133 @@
 }
 
 @media (max-width: 767px) {
+  .arena-panel {
+    padding: var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .arena-hud-bar {
+    padding: 8px 10px;
+    gap: 6px 8px;
+  }
+
+  .math-arena {
+    gap: var(--space-3);
+  }
+
+  .math-prompt-box {
+    padding: var(--space-6) var(--space-4);
+  }
+
   .answer-grid-2x2 {
     grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .answer-grid-2x2--compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .answer-tile {
+    min-height: 54px;
+    padding: 10px 12px;
+    font-size: 0.96rem;
+  }
+
+  .spot-boards-pair {
+    gap: 8px;
+  }
+
+  .spot-board-box {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .spot-board-grid {
+    gap: 4px;
+  }
+
+  .spot-tile {
+    min-height: 0;
+    padding: 3px;
+    border-radius: 8px;
+  }
+
+  .visual-search-grid {
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .visual-search-cell {
+    min-height: 0;
+    padding: 4px;
   }
 
   .mini-board-3x3 {
-    grid-template-columns: repeat(3, 82px);
+    grid-template-columns: repeat(3, minmax(74px, 88px));
+    gap: 9px;
+    padding: 10px;
   }
 
   .mini-board-3x3 button {
-    height: 82px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    font-size: 2.2rem;
   }
 
+  .c4-grid {
+    padding: 10px;
+    gap: 5px;
+    border-radius: 16px;
+  }
+
+  .checkers-frame {
+    padding: 7px;
+    border-radius: 16px;
+  }
+
+  .checkers-hud {
+    padding: 6px 10px;
+  }
+
+  .checkers-hud__name {
+    font-size: 0.78rem;
+  }
+
+  .memory-grid-4x4 {
+    gap: 7px;
+  }
+
+  .memory-grid-4x4.memory-grid--5col {
+    gap: 5px;
+  }
+
+  .sudoku-tools-row {
+    gap: 6px;
+  }
+
+  .sudoku-tool-btn {
+    min-height: 48px;
+    font-size: 0.68rem;
+  }
+
+  .sudoku-pad-btn {
+    min-height: 48px;
+    font-size: 1.15rem;
+  }
+
+  .ludo-board-grid {
+    border-width: 3px;
+    border-radius: 14px;
+  }
+
+  .ludo-yard__inner {
+    padding: 12%;
+    gap: 12%;
+  }
+
+  /* UNO Mobile — Never Clip Center Piles or Side Opponent Fans */
   .uno-top-hud {
     padding: 8px 10px;
     gap: 6px 10px;
@@ -2756,10 +3051,10 @@
   }
 
   .uno-felt {
-    padding: 12px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 8px calc(12px + env(safe-area-inset-bottom, 0px));
     border-width: 4px;
     border-radius: 22px;
-    gap: 10px;
+    gap: 8px;
   }
 
   .uno-felt::before {
@@ -2767,38 +3062,40 @@
     border-radius: 16px;
   }
 
-  /* Preserve 4-seat North / West / Center / East / South layout on mobile */
   .uno-felt-mid {
-    grid-template-columns: minmax(66px, 0.72fr) minmax(0, 1.36fr) minmax(66px, 0.72fr);
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: clamp(4px, 1.4vw, 8px);
     align-items: center;
   }
 
   .uno-felt-side--left,
   .uno-felt-side--right {
     justify-content: center;
+    min-width: 0;
   }
 
   .uno-opp {
-    padding: 7px 6px 6px;
-    border-radius: 14px;
+    padding: 6px 4px 6px;
+    border-radius: 13px;
     gap: 4px;
     min-width: 0;
     width: 100%;
+    max-width: 100%;
   }
 
   .uno-opp--top {
     width: auto;
-    min-width: 176px;
+    min-width: 170px;
     max-width: 100%;
-    padding: 8px 14px 8px;
+    padding: 7px 14px 8px;
   }
 
   .uno-opp--left .uno-opp__id,
   .uno-opp--right .uno-opp__id {
     flex-direction: column;
     text-align: center;
-    gap: 3px;
+    gap: 2px;
+    width: 100%;
   }
 
   .uno-opp--top .uno-opp__id {
@@ -2808,13 +3105,18 @@
   }
 
   .uno-opp__meta strong {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
+    max-width: 100%;
+  }
+
+  .uno-team {
+    font-size: 0.58rem;
   }
 
   .uno-seat-count {
     min-width: 17px;
     height: 17px;
-    font-size: 0.62rem;
+    font-size: 0.6rem;
     border-width: 1.5px;
     right: -4px;
     bottom: -3px;
@@ -2832,13 +3134,15 @@
   }
 
   .uno-fan {
-    min-height: 24px;
+    min-height: 22px;
+    max-width: 100%;
     padding: 2px 0 0;
+    justify-content: center;
   }
 
   .uno-fan__card {
-    width: 16px;
-    height: 23px;
+    width: 15px;
+    height: 22px;
     margin-left: -9px;
     border-width: 1px;
     border-radius: 3.5px;
@@ -2846,55 +3150,65 @@
 
   .uno-fan--left .uno-fan__card,
   .uno-fan--right .uno-fan__card {
-    width: 15px;
-    height: 21px;
-    margin-left: -11px;
+    width: 14px;
+    height: 20px;
+    margin-left: -10px;
   }
 
   .uno-center {
-    padding: 10px 8px;
-    border-radius: 20px;
+    padding: 8px clamp(6px, 2vw, 10px);
+    border-radius: 18px;
     gap: 6px;
+    min-width: 0;
+    overflow: visible;
   }
 
   .uno-orbit-halo {
-    width: 136px;
-    top: 54%;
+    width: 112px;
+    top: 53%;
   }
 
   .uno-dir-ring {
-    font-size: 0.62rem;
-    padding: 3px 9px;
+    font-size: 0.56rem;
+    padding: 3px 8px;
+    gap: 4px;
+    white-space: nowrap;
   }
 
   .uno-piles {
-    gap: 12px;
+    gap: clamp(8px, 2.4vw, 14px);
+  }
+
+  .uno-discard-under {
+    transform: rotate(6deg) translate(3px, 2px);
   }
 
   .uno-card {
-    width: 56px;
-    height: 82px;
-    border-width: 2.5px;
-    border-radius: 10px;
+    width: clamp(44px, 13.2vw, 56px);
+    height: clamp(64px, 19.2vw, 82px);
+    border-width: 2px;
+    border-radius: 9px;
   }
 
   .uno-hand-card {
-    width: 55px;
-    height: 81px;
-    border-width: 2.5px;
+    width: clamp(45px, 13.4vw, 55px);
+    height: clamp(66px, 19.6vw, 81px);
+    border-width: 2px;
     border-radius: 10px;
   }
 
-  .uno-card__value { font-size: 1.45rem; }
-  .uno-card__value.is-long { font-size: 0.72rem; }
-  .uno-card__svg { width: 26px; height: 26px; }
-  .uno-card__svg--wild { width: 30px; height: 30px; }
-  .uno-card__corner { font-size: 0.58rem; top: 4px; left: 5px; }
-  .uno-card__corner--br { top: auto; left: auto; bottom: 4px; right: 5px; }
+  .uno-card__value { font-size: clamp(1.15rem, 4vw, 1.45rem); }
+  .uno-card__value.is-long { font-size: 0.66rem; }
+  .uno-card__svg { width: 22px; height: 22px; }
+  .uno-card__svg--wild { width: 26px; height: 26px; }
+  .uno-card__corner { font-size: 0.54rem; top: 3px; left: 4px; }
+  .uno-card__corner--br { top: auto; left: auto; bottom: 3px; right: 4px; }
+  .uno-pile__label { font-size: 0.68rem; gap: 4px; }
 
   .uno-status {
-    font-size: 0.76rem;
-    line-height: 1.25;
+    font-size: 0.72rem;
+    line-height: 1.22;
+    max-width: 170px;
   }
 
   .uno-human {
@@ -2914,14 +3228,14 @@
   }
 
   .uno-human__name {
-    font-size: 0.80rem;
+    font-size: 0.78rem;
   }
 
   .uno-callout-orb {
     min-width: 0;
     min-height: 32px;
     padding: 4px 10px;
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     white-space: nowrap;
     flex-shrink: 0;
   }
@@ -2931,24 +3245,26 @@
     justify-content: safe center;
     overflow-x: auto;
     gap: 0;
-    padding: 18px 6px calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: 16px 4px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   .uno-hand-scroll.is-fanned .uno-hand-card + .uno-hand-card {
-    margin-left: -17px;
+    margin-left: -16px;
   }
 
   .uno-hand-scroll.is-crowded .uno-hand-card + .uno-hand-card {
-    margin-left: -25px;
+    margin-left: -24px;
   }
 
   .tr-lane {
-    grid-template-columns: 32px 84px 1fr 38px;
-    gap: 8px;
+    grid-template-columns: 28px 78px 1fr 34px;
+    gap: 6px;
   }
 
   .tr-passage {
     padding: var(--space-4);
+    font-size: 1rem;
+    line-height: 1.75;
   }
 
   .tr-result__stats {

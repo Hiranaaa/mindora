@@ -34,8 +34,10 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
   const level = profile?.level || 1;
   const avatarId = profile?.avatarId || 'avatar-01';
   const profileActive = isRouteActive(activeRoute, '/profile');
-  const activeTheme = theme || getSettings().theme || 'light';
+  const settings = getSettings();
+  const activeTheme = theme || settings.theme || 'light';
   const isDark = activeTheme === 'dark';
+  const soundOn = settings.soundEnabled !== false;
   const lang = getLanguage();
 
   return `
@@ -63,6 +65,18 @@ export function renderNavbar({ activeRoute = '/', profile, theme } = {}) {
         </nav>
 
         <div class="header-actions">
+          <button
+            type="button"
+            id="navbar-sound-toggle"
+            class="theme-toggle-btn"
+            data-toggle-sound="true"
+            aria-pressed="${soundOn ? 'true' : 'false'}"
+            aria-label="${soundOn ? (lang === 'id' ? 'Matikan Efek Suara' : 'Mute Sound Effects') : (lang === 'id' ? 'Aktifkan Efek Suara' : 'Enable Sound Effects')}"
+            title="${soundOn ? (lang === 'id' ? 'Efek Suara: Aktif' : 'Sound Effects: ON') : (lang === 'id' ? 'Efek Suara: Mati' : 'Sound Effects: OFF')}"
+          >
+            ${iconSvg(soundOn ? 'volumeOn' : 'volumeOff', 18)}
+          </button>
+
           <button
             type="button"
             id="navbar-lang-toggle"

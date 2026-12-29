@@ -33,14 +33,37 @@ import {
   renderTermsPage
 } from './pages/static-pages.js';
 import { ensureGuestProfile } from './services/guest.js';
-import { t, toggleLanguage } from './services/i18n.js';
-import { applySettingsToDocument, getSettings, shouldWarnStorage, toggleTheme } from './services/storage.js';
+import { getLanguage, t, toggleLanguage } from './services/i18n.js';
+import { applySettingsToDocument, getSettings, saveSettings, shouldWarnStorage, toggleTheme } from './services/storage.js';
 import { getGameById } from './utils/constants.js';
 import { iconSvg } from './utils/helpers.js';
 import { matchRoute, navigateTo, parseHash } from './utils/router.js';
-import { didToneFireInCurrentClick, initGlobalAudioUnlock, playTone } from './utils/sound.js';
+import { didToneFireInCurrentClick, initGlobalAudioUnlock, playTone, unlockAudio } from './utils/sound.js';
 
 let cleanupActivePage = null;
+
+function syncSoundToggleControls() {
+  const soundOn = getSettings().soundEnabled !== false;
+  const isId = getLanguage() === 'id';
+  document.querySelectorAll('[data-toggle-sound]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    btn.setAttribute(
+      'aria-label',
+      soundOn ? (isId ? 'Matikan Efek Suara' : 'Mute Sound Effects') : (isId ? 'Aktifkan Efek Suara' : 'Enable Sound Effects')
+    );
+    btn.setAttribute(
+      'title',
+      soundOn ? (isId ? 'Efek Suara: Aktif' : 'Sound Effects: ON') : (isId ? 'Efek Suara: Mati' : 'Sound Effects: OFF')
+    );
+    btn.innerHTML = iconSvg(soundOn ? 'volumeOn' : 'volumeOff', 18);
+  });
+  const trBtn = document.getElementById('tr-sfx-toggle');
+  if (trBtn) {
+    trBtn.className = `btn btn--sm ${soundOn ? 'btn--primary' : 'btn--secondary'}`;
+    trBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    trBtn.innerHTML = `<span>⌨ ${isId ? 'SFX Keyboard' : 'Key SFX'}: ${soundOn ? 'ON' : 'OFF'}</span>`;
+  }
+}
 
 function syncThemeToggleControls() {
   const isDark = getSettings().theme === 'dark';
@@ -150,8 +173,28 @@ function renderApp() {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
 
-// Global delegation for Language (EN/ID), Theme Toggle, Game Card Rules (?) modal, and universal UI SFX
+// Global delegation for Sound, Language (EN/ID), Theme Toggle, Game Card Rules (?) modal, and universal UI SFX
 document.addEventListener('click', (event) => {
+  const soundBtn = event.target.closest?.('[data-toggle-sound]');
+  if (soundBtn) {
+    const nextSound = !(getSettings().soundEnabled !== false);
+    saveSettings({ soundEnabled: nextSound });
+    syncSoundToggleControls();
+    if (nextSound) {
+      unlockAudio();
+      playTone('success');
+    }
+    const isId = getLanguage() === 'id';
+    showToast({
+      message: nextSound
+        ? (isId ? 'Efek suara diaktifkan' : 'Sound effects enabled')
+        : (isId ? 'Efek suara dimatikan' : 'Sound effects muted'),
+      type: 'info',
+      duration: 1800
+    });
+    return;
+  }
+
   const langBtn = event.target.closest?.('[data-toggle-lang]');
   if (langBtn) {
     playTone('uiTap');
