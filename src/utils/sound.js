@@ -15,16 +15,179 @@ let activeSoundProfile = 'global';
 let activeTypingStyle = 'mechanical';
 let keyStrokeSeq = 0;
 let noteStepCursor = 0;
+
 const waveUriCache = new Map();
+const rawSampleCache = new Map();
+const rawSampleLoading = new Map();
+const decodedSampleCache = new Map();
+const decodedSampleLoading = new Map();
 
 // 1-sample silent WAV (unlocked cleanly inside iOS user gestures to switch AVAudioSession to playback)
 const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 export const TYPING_SWITCH_STYLES = ['mechanical', 'creamy', 'typewriter'];
 
+export const SAMPLE_FILES = {
+  'tr-mech-1': 'tr-mech-1.wav',
+  'tr-mech-2': 'tr-mech-2.wav',
+  'tr-mech-space': 'tr-mech-space.wav',
+  'tr-mech-del': 'tr-mech-del.wav',
+  'tr-creamy-1': 'tr-creamy-1.wav',
+  'tr-creamy-2': 'tr-creamy-2.wav',
+  'tr-creamy-space': 'tr-creamy-space.wav',
+  'tr-creamy-del': 'tr-creamy-del.wav',
+  'tr-tw-1': 'tr-tw-1.wav',
+  'tr-tw-2': 'tr-tw-2.wav',
+  'tr-tw-space': 'tr-tw-space.wav',
+  'tr-tw-del': 'tr-tw-del.wav',
+  'tr-bell': 'tr-bell.wav',
+  'card-play': 'card-play.wav',
+  'card-slide': 'card-slide.wav',
+  'card-shuffle': 'card-shuffle.wav',
+  swoosh: 'swoosh.wav',
+  pop: 'pop.wav',
+  'chess-move': 'chess-move.wav',
+  'chess-capture': 'chess-capture.wav',
+  'chess-check': 'chess-check.wav',
+  'chess-win': 'chess-win.wav',
+  'chip-lay': 'chip-lay.wav',
+  'chip-clack': 'chip-clack.wav',
+  'chip-stack': 'chip-stack.wav',
+  'dice-roll': 'dice-roll.wav',
+  woodblock: 'woodblock.wav',
+  kalimba: 'kalimba.wav',
+  'glass-chime': 'glass-chime.wav',
+  'bell-ding': 'bell-ding.wav',
+  'ceramic-tap': 'ceramic-tap.wav',
+  'ui-click': 'ui-click.wav',
+  'ui-switch': 'ui-switch.wav',
+  'quiz-correct': 'quiz-correct.wav',
+  'quiz-wrong': 'quiz-wrong.wav',
+  erase: 'erase.wav',
+  'ludo-hop': 'ludo-hop.mp3',
+  'ludo-knock': 'ludo-knock.mp3',
+  'win-fanfare': 'win-fanfare.mp3'
+};
+
+const PROFILE_PRELOADS = {
+  global: ['ui-click'],
+  'typing-race': [
+    'tr-mech-1', 'tr-mech-2', 'tr-mech-space', 'tr-mech-del', 'tr-bell',
+    'tr-creamy-1', 'tr-creamy-2', 'tr-creamy-space', 'tr-creamy-del',
+    'tr-tw-1', 'tr-tw-2', 'tr-tw-space', 'tr-tw-del',
+    'quiz-wrong'
+  ],
+  uno: ['card-play', 'card-slide', 'card-shuffle', 'swoosh', 'pop', 'bell-ding', 'ludo-knock', 'win-fanfare'],
+  'uno-2v2': ['card-play', 'card-slide', 'card-shuffle', 'swoosh', 'pop', 'bell-ding', 'ludo-knock', 'win-fanfare'],
+  chess: ['chess-move', 'chess-capture', 'chess-check', 'chess-win', 'ceramic-tap'],
+  checkers: ['chip-lay', 'chip-clack', 'chip-stack', 'bell-ding', 'win-fanfare'],
+  ludo: ['dice-roll', 'ludo-hop', 'ludo-knock', 'woodblock', 'win-fanfare'],
+  'tic-tac-toe': ['woodblock', 'pop', 'quiz-correct', 'quiz-wrong'],
+  'connect-four': ['chip-clack', 'chip-lay', 'win-fanfare'],
+  sudoku: ['ui-click', 'kalimba', 'glass-chime', 'erase', 'woodblock', 'bell-ding'],
+  'memory-match': ['card-slide', 'card-shuffle', 'pop', 'bell-ding', 'quiz-correct', 'ceramic-tap', 'win-fanfare'],
+  'memory-battle': ['card-slide', 'card-shuffle', 'pop', 'bell-ding', 'quiz-correct', 'ceramic-tap', 'win-fanfare'],
+  'math-challenge': ['ui-switch', 'quiz-correct', 'quiz-wrong', 'bell-ding', 'win-fanfare'],
+  'quiz-battle': ['ui-click', 'quiz-correct', 'quiz-wrong', 'bell-ding', 'win-fanfare'],
+  'spot-difference': ['ceramic-tap', 'bell-ding', 'quiz-wrong', 'win-fanfare'],
+  'visual-search': ['ui-switch', 'quiz-correct', 'quiz-wrong', 'win-fanfare'],
+  'reaction-test': ['ui-click', 'bell-ding', 'quiz-wrong', 'win-fanfare'],
+  'shape-rotation': ['swoosh', 'chip-lay', 'quiz-wrong', 'win-fanfare'],
+  'attention-challenge': ['pop', 'quiz-correct', 'quiz-wrong', 'win-fanfare'],
+  'word-scramble': ['tr-mech-1', 'tr-mech-2', 'tr-mech-del', 'quiz-correct', 'quiz-wrong', 'win-fanfare'],
+  'number-sequence': ['kalimba', 'glass-chime', 'quiz-wrong', 'win-fanfare'],
+  'iq-logic': ['kalimba', 'glass-chime', 'quiz-wrong', 'win-fanfare']
+};
+
+function canFetchAudioInBrowser(force = false) {
+  if (force) return typeof fetch === 'function';
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
+  if (import.meta?.env?.VITEST) return false;
+  return /^https?:$/.test(window.location?.protocol || '');
+}
+
+function getSampleUrl(sampleKey) {
+  const file = SAMPLE_FILES[sampleKey];
+  if (!file) return null;
+  if (typeof document !== 'undefined' && document.baseURI) {
+    try {
+      return new URL(`sfx/${file}`, document.baseURI).href;
+    } catch {
+      // Fallback below
+    }
+  }
+  return `./sfx/${file}`;
+}
+
+function ensureRawSampleLoaded(sampleKey, force = false) {
+  if (rawSampleCache.has(sampleKey)) return Promise.resolve(rawSampleCache.get(sampleKey));
+  if (rawSampleLoading.has(sampleKey)) return rawSampleLoading.get(sampleKey);
+  if (!canFetchAudioInBrowser(force)) return Promise.resolve(null);
+  const url = getSampleUrl(sampleKey);
+  if (!url) return Promise.resolve(null);
+
+  const p = fetch(url)
+    .then((res) => (res && res.ok ? res.arrayBuffer() : null))
+    .then((buf) => {
+      rawSampleLoading.delete(sampleKey);
+      if (buf && buf.byteLength > 0) {
+        rawSampleCache.set(sampleKey, buf);
+        return buf;
+      }
+      return null;
+    })
+    .catch(() => {
+      rawSampleLoading.delete(sampleKey);
+      return null;
+    });
+
+  rawSampleLoading.set(sampleKey, p);
+  return p;
+}
+
+function decodeSampleBuffer(ctx, sampleKey, force = false) {
+  if (!ctx || typeof ctx.decodeAudioData !== 'function') return Promise.resolve(null);
+  const existing = decodedSampleCache.get(sampleKey);
+  if (existing && existing.ctx === ctx) return Promise.resolve(existing.buffer);
+  if (!rawSampleCache.has(sampleKey) && !rawSampleLoading.has(sampleKey) && !canFetchAudioInBrowser(force)) {
+    return Promise.resolve(null);
+  }
+  const loading = decodedSampleLoading.get(sampleKey);
+  if (loading && loading.ctx === ctx) return loading.promise;
+
+  const promise = ensureRawSampleLoaded(sampleKey, force)
+    .then((raw) => {
+      if (!raw || typeof ctx.decodeAudioData !== 'function') return null;
+      return ctx.decodeAudioData(raw.slice(0));
+    })
+    .then((decoded) => {
+      decodedSampleLoading.delete(sampleKey);
+      if (decoded) {
+        decodedSampleCache.set(sampleKey, { ctx, buffer: decoded });
+      }
+      return decoded || null;
+    })
+    .catch(() => {
+      decodedSampleLoading.delete(sampleKey);
+      return null;
+    });
+
+  decodedSampleLoading.set(sampleKey, { ctx, promise });
+  return promise;
+}
+
+export function preloadSoundProfile(profile = activeSoundProfile, { force = false } = {}) {
+  const keys = PROFILE_PRELOADS[profile] || PROFILE_PRELOADS.global;
+  const ctx = getAudioContext();
+  return Promise.all(
+    keys.map((key) => (ctx ? decodeSampleBuffer(ctx, key, force) : ensureRawSampleLoaded(key, force)))
+  );
+}
+
 export function setSoundProfile(profile = 'global') {
   activeSoundProfile = profile || 'global';
   noteStepCursor = 0;
+  preloadSoundProfile(activeSoundProfile);
 }
 
 export function getSoundProfile() {
@@ -33,6 +196,9 @@ export function getSoundProfile() {
 
 export function setTypingSwitchStyle(style = 'mechanical') {
   activeTypingStyle = TYPING_SWITCH_STYLES.includes(style) ? style : 'mechanical';
+  if (activeSoundProfile === 'typing-race') {
+    preloadSoundProfile('typing-race');
+  }
 }
 
 export function getTypingSwitchStyle() {
@@ -56,6 +222,10 @@ export function __resetAudioForTest() {
   keyStrokeSeq = 0;
   noteStepCursor = 0;
   waveUriCache.clear();
+  rawSampleCache.clear();
+  rawSampleLoading.clear();
+  decodedSampleCache.clear();
+  decodedSampleLoading.clear();
 }
 
 export function didToneFireInCurrentClick() {
@@ -262,10 +432,144 @@ function buildFallbackWaveUri(type, profile = 'global') {
   return uri;
 }
 
+function resolveSampleKeyForAction(type, profile) {
+  if (type === 'key' || type === 'keySpace' || type === 'keyBackspace') {
+    const prefix = activeTypingStyle === 'creamy'
+      ? 'tr-creamy'
+      : activeTypingStyle === 'typewriter'
+        ? 'tr-tw'
+        : 'tr-mech';
+    if (type === 'keySpace') return `${prefix}-space`;
+    if (type === 'keyBackspace') return `${prefix}-del`;
+    keyStrokeSeq = (keyStrokeSeq + 1) % 64;
+    return `${prefix}-${(keyStrokeSeq % 2) + 1}`;
+  }
+
+  if (type === 'keyError') return 'quiz-wrong';
+
+  if (profile === 'typing-race') {
+    if (type === 'win' || type === 'success') return 'tr-bell';
+    if (type === 'tap' || type === 'click' || type === 'uiTap') return resolveSampleKeyForAction('key', profile);
+  }
+  if (profile === 'word-scramble') {
+    if (type === 'tap' || type === 'click') return resolveSampleKeyForAction('key', profile);
+    if (type === 'success') return 'quiz-correct';
+    if (type === 'error') return 'quiz-wrong';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'uno' || profile === 'uno-2v2') {
+    if (type === 'cardPlay') return 'card-play';
+    if (type === 'cardDraw' || type === 'cardDeal') return 'card-slide';
+    if (type === 'shuffle') return 'card-shuffle';
+    if (type === 'skip') return 'swoosh';
+    if (type === 'wild') return 'bell-ding';
+    if (type === 'uno') return 'win-fanfare';
+    if (type === 'emote') return 'pop';
+    if (type === 'capture' || type === 'catch') return 'ludo-knock';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'chess') {
+    if (type === 'uiTap' || type === 'tap') return 'ceramic-tap';
+    if (type === 'pieceMove') return 'chess-move';
+    if (type === 'capture') return 'chess-capture';
+    if (type === 'king') return 'chess-check';
+    if (type === 'win') return 'chess-win';
+  }
+  if (profile === 'checkers') {
+    if (type === 'uiTap' || type === 'tap') return 'chip-lay';
+    if (type === 'pieceMove') return 'chip-lay';
+    if (type === 'capture') return 'chip-clack';
+    if (type === 'king') return 'chip-stack';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'ludo') {
+    if (type === 'diceRoll') return 'dice-roll';
+    if (type === 'tokenHop') return 'ludo-hop';
+    if (type === 'capture') return 'ludo-knock';
+    if (type === 'success') return 'woodblock';
+    if (type === 'king' || type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'tic-tac-toe') {
+    if (type === 'pieceMove') {
+      noteStepCursor = (noteStepCursor + 1) % 2;
+      return noteStepCursor === 0 ? 'woodblock' : 'pop';
+    }
+    if (type === 'win' || type === 'success') return 'quiz-correct';
+  }
+  if (profile === 'connect-four') {
+    if (type === 'discDrop') return 'chip-clack';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'sudoku') {
+    if (type === 'tap') return 'ui-click';
+    if (type === 'erase') return 'erase';
+    if (type === 'success') return 'kalimba';
+    if (type === 'rowComplete') return 'glass-chime';
+    if (type === 'error') return 'woodblock';
+    if (type === 'win') return 'bell-ding';
+  }
+  if (profile === 'memory-match' || profile === 'memory-battle') {
+    if (type === 'cardDeal') return 'card-shuffle';
+    if (type === 'cardFlip') return 'card-slide';
+    if (type === 'success') return 'pop';
+    if (type === 'combo') return 'quiz-correct';
+    if (type === 'error') return 'ceramic-tap';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'math-challenge') {
+    if (type === 'tap' || type === 'click') return 'ui-switch';
+    if (type === 'success') return 'quiz-correct';
+    if (type === 'combo') return 'bell-ding';
+    if (type === 'error') return 'quiz-wrong';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'quiz-battle') {
+    if (type === 'tap' || type === 'click') return 'ui-click';
+    if (type === 'success' || type === 'combo') return 'quiz-correct';
+    if (type === 'error') return 'quiz-wrong';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'spot-difference') {
+    if (type === 'success') return 'bell-ding';
+    if (type === 'error') return 'quiz-wrong';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'visual-search') {
+    if (type === 'success') return 'quiz-correct';
+    if (type === 'error') return 'quiz-wrong';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'shape-rotation') {
+    if (type === 'success') return 'chip-lay';
+    if (type === 'error') return 'quiz-wrong';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'attention-challenge') {
+    if (type === 'success') return 'pop';
+    if (type === 'error') return 'quiz-wrong';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'number-sequence' || profile === 'iq-logic') {
+    if (type === 'success') return 'kalimba';
+    if (type === 'error') return 'quiz-wrong';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (profile === 'reaction-test') {
+    if (type === 'tap') return 'ui-click';
+    if (type === 'error') return 'quiz-wrong';
+    if (type === 'win') return 'win-fanfare';
+  }
+  if (type === 'erase') return 'erase';
+  if (type === 'uiTap' || type === 'nav') return 'ui-click';
+  return null;
+}
+
 function playHtmlWaveFallback(type, profile) {
   if (typeof Audio === 'undefined') return false;
   try {
-    const uri = buildFallbackWaveUri(type, profile);
+    const sampleKey = canFetchAudioInBrowser(false) ? resolveSampleKeyForAction(type, profile) : null;
+    const sampleUri = sampleKey ? getSampleUrl(sampleKey) : null;
+    const uri = sampleUri || buildFallbackWaveUri(type, profile);
     if (!uri || uri === SILENT_WAV_URI) return false;
     let el = htmlAudioPool[htmlPoolCursor];
     if (!el) {
@@ -340,12 +644,16 @@ export function unlockAudio() {
   if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
     webAudioUnlocked = false;
     ctx.resume?.().then(() => {
-      if (ctx.state === 'running') webAudioUnlocked = true;
+      if (ctx.state === 'running') {
+        webAudioUnlocked = true;
+        preloadSoundProfile(activeSoundProfile);
+      }
     }).catch(() => {});
   } else if (ctx.state === 'running') {
     webAudioUnlocked = true;
   }
   playSilentUnlockBuffer(ctx);
+  preloadSoundProfile(activeSoundProfile);
   return ctx;
 }
 
@@ -359,6 +667,29 @@ export function initGlobalAudioUnlock() {
   ['touchend', 'pointerdown', 'touchstart', 'keydown', 'click'].forEach((evt) => {
     document.addEventListener(evt, handleGesture, { capture: true, passive: true });
   });
+}
+
+function playSample(ctx, dest, sampleKey, { gain = 0.88, rate = 1.0, delay = 0 } = {}) {
+  const entry = decodedSampleCache.get(sampleKey);
+  if (!entry || entry.ctx !== ctx || !entry.buffer || typeof ctx.createBufferSource !== 'function') {
+    decodeSampleBuffer(ctx, sampleKey);
+    return false;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = entry.buffer;
+  if (src.playbackRate && typeof rate === 'number' && Number.isFinite(rate)) {
+    src.playbackRate.value = rate;
+  }
+  if (typeof ctx.createGain === 'function') {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, ctx.currentTime + delay);
+    src.connect(g);
+    g.connect(dest);
+  } else {
+    src.connect(dest);
+  }
+  src.start(ctx.currentTime + delay);
+  return true;
 }
 
 function getNoiseBuffer(ctx) {
@@ -380,7 +711,6 @@ function getKeyImpulseBuffer(ctx) {
   if (keyImpulseCache && keyImpulseCache.sampleRate === sr) {
     return keyImpulseCache;
   }
-  // 28ms crisp switch contact impulse + short keycap bottom-out housing scatter
   const length = Math.max(1, Math.floor(sr * 0.028));
   const buffer = ctx.createBuffer(1, length, sr);
   const data = buffer.getChannelData(0);
@@ -443,21 +773,28 @@ function spawnNoise(
 
 function playMechanicalKey(ctx, dest, variant = 'key') {
   keyStrokeSeq = (keyStrokeSeq + 1) % 64;
-  const style = activeTypingStyle;
-  // Subtle organic switch-to-switch variance (left/right hand fingers hit slightly different pitch)
-  const organicCurve = [0.94, 1.02, 0.97, 1.06, 0.92, 1.04, 0.99, 1.08];
-  const pitch = organicCurve[keyStrokeSeq % organicCurve.length] * (0.97 + Math.random() * 0.06);
+  const organicCurve = [0.95, 1.02, 0.98, 1.05, 0.94, 1.03, 0.99, 1.06];
+  const pitch = organicCurve[keyStrokeSeq % organicCurve.length] * (0.98 + Math.random() * 0.04);
 
   if (variant === 'keyError') {
-    // Muted rubberized dull double-knock + subtle low warning dip (zero shrill beep)
+    const sampleKey = resolveSampleKeyForAction('key', activeSoundProfile);
+    const playedSample = playSample(ctx, dest, sampleKey, { gain: 0.42, rate: 0.85 });
+    const playedErr = playSample(ctx, dest, 'quiz-wrong', { gain: 0.36, rate: 0.78 });
+    if (playedSample || playedErr) return;
+
     spawnNoise(ctx, dest, { filterType: 'lowpass', freq: 1350, q: 0.9, gain: 0.34, duration: 0.026, impulse: true });
     spawnOsc(ctx, dest, { type: 'triangle', startFreq: 195, endFreq: 112, gain: 0.34, duration: 0.065 });
     spawnOsc(ctx, dest, { type: 'sawtooth', startFreq: 162, endFreq: 108, gain: 0.14, delay: 0.022, duration: 0.085 });
     return;
   }
 
+  const sampleKey = resolveSampleKeyForAction(variant, activeSoundProfile);
+  if (playSample(ctx, dest, sampleKey, { gain: variant === 'keySpace' ? 0.96 : 0.9, rate: pitch })) {
+    return;
+  }
+
+  const style = activeTypingStyle;
   if (variant === 'keyBackspace') {
-    // Crisper stabilized Backspace/Delete metallic snap
     spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 3150 * pitch, q: 1.7, gain: 0.52, duration: 0.024, impulse: true });
     spawnOsc(ctx, dest, { type: 'triangle', startFreq: 235 * pitch, endFreq: 98, gain: 0.42, duration: 0.026 });
     spawnOsc(ctx, dest, { type: 'sine', startFreq: 520 * pitch, endFreq: 280, gain: 0.16, delay: 0.008, duration: 0.016 });
@@ -465,7 +802,6 @@ function playMechanicalKey(ctx, dest, variant = 'key') {
   }
 
   if (variant === 'keySpace') {
-    // Deep stabilized Spacebar thock + subtle stabilizer bounce click
     const spaceBody = style === 'creamy' ? 142 : style === 'typewriter' ? 215 : 168;
     const spaceClick = style === 'creamy' ? 1480 : style === 'typewriter' ? 3100 : 1950;
     spawnNoise(ctx, dest, { filterType: 'bandpass', freq: spaceClick * pitch, q: 1.35, gain: 0.58, duration: 0.028, impulse: true });
@@ -474,9 +810,7 @@ function playMechanicalKey(ctx, dest, variant = 'key') {
     return;
   }
 
-  // Standard letter/number key: distinct per switch preset (no melodic synth chirps)
   if (style === 'creamy') {
-    // Lubricated linear/PBT creamy marble thock
     spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 1850 * pitch, q: 1.3, gain: 0.42, duration: 0.022, impulse: true });
     spawnOsc(ctx, dest, { type: 'triangle', startFreq: 215 * pitch, endFreq: 74, gain: 0.52, duration: 0.028 });
     spawnOsc(ctx, dest, { type: 'sine', startFreq: 420 * pitch, endFreq: 180, gain: 0.16, duration: 0.016 });
@@ -484,14 +818,12 @@ function playMechanicalKey(ctx, dest, variant = 'key') {
   }
 
   if (style === 'typewriter') {
-    // Vintage metallic strike + paper roller thump
     spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 4100 * pitch, q: 2.1, gain: 0.68, duration: 0.022, impulse: true });
     spawnNoise(ctx, dest, { filterType: 'highpass', freq: 5200, q: 0.8, gain: 0.34, duration: 0.014, impulse: true });
     spawnOsc(ctx, dest, { type: 'triangle', startFreq: 375 * pitch, endFreq: 118, gain: 0.38, duration: 0.022 });
     return;
   }
 
-  // Default: Crisp Tactile Mechanical Switch (stem snap + woody bottom-out thock)
   spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 3350 * pitch, q: 1.65, gain: 0.6, duration: 0.022, impulse: true });
   spawnNoise(ctx, dest, { filterType: 'highpass', freq: 4500, q: 0.9, gain: 0.28, duration: 0.012, impulse: true });
   spawnOsc(ctx, dest, { type: 'triangle', startFreq: 270 * pitch, endFreq: 92, gain: 0.46, duration: 0.024 });
@@ -503,8 +835,61 @@ function playArpeggio(ctx, dest, freqs, { type = 'triangle', gain = 0.2, step = 
   });
 }
 
+function dispatchSampleFirst(ctx, dest, type, profile) {
+  const sampleKey = resolveSampleKeyForAction(type, profile);
+  if (!sampleKey) return false;
+
+  if (profile === 'sudoku' && type === 'success') {
+    const rates = [1.0, 1.122, 1.26, 1.498, 1.682];
+    const rate = rates[noteStepCursor % rates.length];
+    noteStepCursor = (noteStepCursor + 1) % rates.length;
+    return playSample(ctx, dest, sampleKey, { gain: 0.78, rate });
+  }
+  if (profile === 'sudoku' && type === 'error') {
+    return playSample(ctx, dest, sampleKey, { gain: 0.52, rate: 0.64 });
+  }
+  if (profile === 'ludo' && type === 'tokenHop') {
+    const hopRates = [0.95, 1.03, 1.1, 1.18, 1.25];
+    const rate = hopRates[noteStepCursor % hopRates.length];
+    noteStepCursor = (noteStepCursor + 1) % hopRates.length;
+    return playSample(ctx, dest, sampleKey, { gain: 0.8, rate });
+  }
+  if (profile === 'chess' && (type === 'uiTap' || type === 'tap')) {
+    return playSample(ctx, dest, sampleKey, { gain: 0.42, rate: 0.9 });
+  }
+  if (profile === 'checkers' && type === 'uiTap') {
+    return playSample(ctx, dest, sampleKey, { gain: 0.46, rate: 1.16 });
+  }
+  if (profile === 'uno' || profile === 'uno-2v2') {
+    if (type === 'uno') return playSample(ctx, dest, sampleKey, { gain: 0.82, rate: 1.15 });
+    if (type === 'capture' || type === 'catch') {
+      const a = playSample(ctx, dest, 'card-play', { gain: 0.7, rate: 0.92 });
+      const b = playSample(ctx, dest, sampleKey, { gain: 0.72, rate: 1.0 });
+      return a || b;
+    }
+  }
+  if (profile === 'memory-match' || profile === 'memory-battle') {
+    if (type === 'cardFlip') return playSample(ctx, dest, sampleKey, { gain: 0.76, rate: 1.14 });
+    if (type === 'error') return playSample(ctx, dest, sampleKey, { gain: 0.55, rate: 0.74 });
+  }
+  if (profile === 'math-challenge' && (type === 'tap' || type === 'click')) {
+    return playSample(ctx, dest, sampleKey, { gain: 0.68, rate: 1.18 });
+  }
+  if (profile === 'connect-four' && type === 'discDrop') {
+    return playSample(ctx, dest, sampleKey, { gain: 0.88, rate: 0.92 });
+  }
+  if (type === 'uiTap' || type === 'nav') {
+    return playSample(ctx, dest, sampleKey, { gain: 0.48, rate: type === 'nav' ? 1.08 : 1.0 });
+  }
+
+  return playSample(ctx, dest, sampleKey, { gain: 0.86, rate: 1.0 });
+}
+
 function dispatchGameTone(ctx, dest, type, profile) {
-  // 1. Typing Race: typewriter bell finish & mechanical accents
+  if (dispatchSampleFirst(ctx, dest, type, profile)) {
+    return true;
+  }
+
   if (profile === 'typing-race') {
     if (type === 'wordComplete') {
       spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 2900, q: 1.6, gain: 0.28, duration: 0.016, impulse: true });
@@ -512,7 +897,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
       return true;
     }
     if (type === 'win' || type === 'success') {
-      // Classic metallic Typewriter carriage return "TING!" + victory chime
       spawnOsc(ctx, dest, { type: 'sine', startFreq: 2093, gain: 0.24, duration: 0.28 });
       spawnOsc(ctx, dest, { type: 'triangle', startFreq: 3135.96, gain: 0.1, duration: 0.2 });
       playArpeggio(ctx, dest, [523.25, 659.25, 783.99, 1046.5], { delay: 0, step: 0.07, gain: 0.18, duration: 0.22 });
@@ -524,7 +908,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
     }
   }
 
-  // 2. Chess: Heavy Weighted Tournament Wood & Royal Brass Check
   if (profile === 'chess') {
     if (type === 'uiTap' || type === 'tap' || type === 'click') {
       spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 1200, q: 1.6, gain: 0.16, duration: 0.016, impulse: true });
@@ -544,7 +927,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
       return true;
     }
     if (type === 'king') {
-      // Dramatic Chess Check royal fifth resonance
       spawnOsc(ctx, dest, { type: 'triangle', startFreq: 587.33, gain: 0.22, duration: 0.2 });
       spawnOsc(ctx, dest, { type: 'triangle', startFreq: 880, gain: 0.24, delay: 0.06, duration: 0.24 });
       spawnOsc(ctx, dest, { type: 'sine', startFreq: 1174.66, gain: 0.18, delay: 0.11, duration: 0.28 });
@@ -560,7 +942,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
     }
   }
 
-  // 3. Checkers: Snappy Hardwood Discs & Crown Stack
   if (profile === 'checkers') {
     if (type === 'uiTap' || type === 'tap') {
       spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 2250, q: 1.5, gain: 0.22, duration: 0.016, impulse: true });
@@ -585,7 +966,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
     }
   }
 
-  // 4. Ludo: Wooden Dice Cup & Toy Pawn Bounces
   if (profile === 'ludo') {
     if (type === 'diceRoll') {
       [0, 0.048, 0.095, 0.145, 0.195].forEach((delay, idx) => {
@@ -613,7 +993,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
     }
   }
 
-  // 5. Connect Four: Hollow Plastic Chute & Double-Bounce Clack
   if (profile === 'connect-four' && type === 'discDrop') {
     spawnOsc(ctx, dest, { type: 'sine', startFreq: 760, endFreq: 310, gain: 0.18, duration: 0.055 });
     spawnOsc(ctx, dest, { type: 'triangle', startFreq: 520, endFreq: 215, gain: 0.32, delay: 0.052, duration: 0.058 });
@@ -621,7 +1000,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
     return true;
   }
 
-  // 6. Tic-Tac-Toe: Crisp Dry Chalk/Slate Pop
   if (profile === 'tic-tac-toe' && type === 'pieceMove') {
     noteStepCursor = (noteStepCursor + 1) % 2;
     const base = noteStepCursor === 0 ? 580 : 690;
@@ -630,10 +1008,9 @@ function dispatchGameTone(ctx, dest, type, profile) {
     return true;
   }
 
-  // 7. Sudoku: Calm Zen Kalimba & Glass Harp
   if (profile === 'sudoku') {
-    if (type === 'tap') {
-      spawnOsc(ctx, dest, { type: 'sine', startFreq: 860, endFreq: 560, gain: 0.14, duration: 0.036 });
+    if (type === 'tap' || type === 'erase') {
+      spawnOsc(ctx, dest, { type: 'sine', startFreq: type === 'erase' ? 420 : 860, endFreq: type === 'erase' ? 280 : 560, gain: 0.14, duration: 0.036 });
       return true;
     }
     if (type === 'success') {
@@ -654,7 +1031,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
     }
   }
 
-  // 8. Memory Match / Battle: Matte Card Flip & Celesta Sparkle
   if (profile === 'memory-match' || profile === 'memory-battle') {
     if (type === 'cardFlip') {
       spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 1900, q: 1.3, gain: 0.22, duration: 0.025, impulse: true });
@@ -672,7 +1048,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
     }
   }
 
-  // 9. Math Challenge: Calculator Key Pips & Arcade Speedrun Synth
   if (profile === 'math-challenge') {
     if (type === 'tap' || type === 'click') {
       spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 3400, q: 1.8, gain: 0.22, duration: 0.012, impulse: true });
@@ -689,7 +1064,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
     }
   }
 
-  // 10. Quiz Battle: Game Show Contestant Chimes & Buzzer
   if (profile === 'quiz-battle') {
     if (type === 'success') {
       spawnOsc(ctx, dest, { type: 'triangle', startFreq: 783.99, gain: 0.22, duration: 0.12 });
@@ -706,7 +1080,6 @@ function dispatchGameTone(ctx, dest, type, profile) {
     }
   }
 
-  // 11. Brain Drills Individual Micro-Personalities
   if (profile === 'spot-difference' && type === 'success') {
     spawnNoise(ctx, dest, { filterType: 'highpass', freq: 3800, q: 1.0, gain: 0.2, duration: 0.014, impulse: true });
     spawnOsc(ctx, dest, { type: 'sine', startFreq: 1046.5, endFreq: 1567.98, gain: 0.22, duration: 0.14 });
@@ -866,7 +1239,7 @@ function dispatchTone(ctx, type, profile = activeSoundProfile) {
     return;
   }
 
-  if (type === 'error') {
+  if (type === 'error' || type === 'erase') {
     spawnOsc(ctx, dest, { type: 'sawtooth', startFreq: 250, endFreq: 160, gain: 0.18, duration: 0.16 });
     return;
   }
@@ -897,7 +1270,6 @@ function dispatchTone(ctx, type, profile = activeSoundProfile) {
     return;
   }
 
-  // Default tactile 'tap'
   spawnOsc(ctx, dest, { type: 'triangle', startFreq: 520, endFreq: 690, gain: 0.17, duration: 0.07 });
 }
 

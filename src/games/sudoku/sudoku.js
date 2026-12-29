@@ -312,7 +312,7 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
       errorUnitCells: new Set(),
       animSeq: state.feedback?.animSeq || 0
     };
-    playTone('tap');
+    playTone('erase');
     render();
   };
 

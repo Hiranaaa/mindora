@@ -1,9 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountTypingRace } from '../src/games/typing/typing.js';
 import { renderPlayShellPage } from '../src/pages/play-shell.js';
 import { getSettings, saveSettings } from '../src/services/storage.js';
 import {
   playTone,
+  preloadSoundProfile,
+  SAMPLE_FILES,
   setSoundProfile,
   getSoundProfile,
   setTypingSwitchStyle,
@@ -33,6 +37,7 @@ function createMockAudioContext(initialState = 'running') {
       ctx.state = 'running';
       return Promise.resolve();
     }),
+    decodeAudioData: vi.fn((ab) => Promise.resolve({ duration: 0.05, sampleRate: 32000, _byteLength: ab.byteLength })),
     createOscillator: vi.fn(() => {
       const node = {
         type: 'sine',
@@ -79,6 +84,7 @@ function createMockAudioContext(initialState = 'running') {
     createBufferSource: vi.fn(() => {
       const node = {
         buffer: null,
+        playbackRate: { value: 1 },
         connect: vi.fn(),
         start: vi.fn(),
         stop: vi.fn()
@@ -97,18 +103,38 @@ function createMockAudioContext(initialState = 'running') {
 
 describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
   let origAudioCtx;
+  let origFetch;
 
   beforeEach(() => {
     localStorage.clear();
     saveSettings({ soundEnabled: true });
     origAudioCtx = window.AudioContext;
+    origFetch = globalThis.fetch;
     __resetAudioForTest();
   });
 
   afterEach(() => {
     window.AudioContext = origAudioCtx;
+    globalThis.fetch = origFetch;
     __resetAudioForTest();
     vi.restoreAllMocks();
+  });
+
+  it('ships valid universal 16-bit PCM WAV and MP3 assets on disk for every entry in SAMPLE_FILES', () => {
+    const sfxDir = path.resolve(process.cwd(), 'public/sfx');
+    for (const [key, filename] of Object.entries(SAMPLE_FILES)) {
+      const filePath = path.join(sfxDir, filename);
+      expect(fs.existsSync(filePath), `missing SFX sample ${key}: ${filename}`).toBe(true);
+      const buf = fs.readFileSync(filePath);
+      expect(buf.length).toBeGreaterThan(256);
+      if (filename.endsWith('.wav')) {
+        expect(buf.subarray(0, 4).toString('ascii')).toBe('RIFF');
+        expect(buf.subarray(8, 12).toString('ascii')).toBe('WAVE');
+        // AudioFormat=1 (uncompressed PCM, universal iOS Safari support), 16-bit
+        expect(buf.readUInt16LE(20)).toBe(1);
+        expect(buf.readUInt16LE(34)).toBe(16);
+      }
+    }
   });
 
   it('unlocks suspended AudioContext with a silent buffer and schedules sound once resumed', async () => {
@@ -125,6 +151,26 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(mockCtx._oscNodes.length + mockCtx._bufferSources.length).toBeGreaterThan(1);
+  });
+
+  it('preloads and decodes recorded typing samples and plays AudioBufferSourceNode cleanly', async () => {
+    const mockCtx = createMockAudioContext('running');
+    window.AudioContext = vi.fn(function MockAudioContext() { return mockCtx; });
+    globalThis.fetch = vi.fn(() => Promise.resolve({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(512))
+    }));
+
+    setSoundProfile('typing-race');
+    await preloadSoundProfile('typing-race', { force: true });
+    expect(mockCtx.decodeAudioData).toHaveBeenCalled();
+
+    const bufBefore = mockCtx._bufferSources.length;
+    const oscBefore = mockCtx._oscNodes.length;
+    playTone('key', 'typing-race');
+    expect(mockCtx._bufferSources.length - bufBefore).toBe(1);
+    expect(mockCtx._oscNodes.length - oscBefore).toBe(0);
+    expect(mockCtx._bufferSources[bufBefore].buffer._byteLength).toBe(512);
   });
 
   it('synthesizes audible keystroke and rich game sound effects across categories including combo and click', () => {
