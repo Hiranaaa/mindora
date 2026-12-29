@@ -2,6 +2,7 @@ import { getAvatarSvg, getGameArtSvg, getTrophyIllustrationSvg } from '../compon
 import { openConfirmModal } from '../components/modal.js';
 import { showToast } from '../components/toast.js';
 import { ensureGuestProfile, getLevelProgress } from '../services/guest.js';
+import { getLanguage } from '../services/i18n.js';
 import {
   addSimulatedPeerToRoom,
   createPrivateRoom,
@@ -16,152 +17,276 @@ import {
   saveMatchResultRecord,
   toggleGuestReadyInRoom
 } from '../services/supabase.js';
-import { GAMES_CATALOG, getGameById } from '../utils/constants.js';
+import { getGameById } from '../utils/constants.js';
 import { copyToClipboard, escapeHtml, formatNumber, formatTime, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
 
 const ARENA_GAME_IDS = ['uno-2v2', 'quiz-battle', 'chess', 'ludo', 'memory-battle', 'typing-race'];
 const ARENA_GAMES = ARENA_GAME_IDS.map((id) => getGameById(id)).filter(Boolean);
 
-function formatRoomSettingSummary(room) {
+function formatRoomSettingSummary(room, isId = getLanguage() === 'id') {
   const cfg = getArenaGameConfig(room.gameId);
   if (cfg.controlType === 'chess_clock') {
-    const mode = room.opponentMode === 'local' ? 'Local 2P' : 'vs AI';
-    return `${mode} · ${room.clockMinutes || 10} min clock`;
+    const mode = room.opponentMode === 'local' ? (isId ? '2P Lokal' : 'Local 2P') : 'vs AI';
+    return `${mode} · ${room.clockMinutes || 10} ${isId ? 'mnt' : 'min'}`;
   }
   if (cfg.controlType === 'quiz_timer') {
-    return `${room.turnTimer || 12}s per question`;
+    return `${room.turnTimer || 12}${isId ? 'd / soal' : 's / question'}`;
   }
-  const paceLabel = room.aiPace === 'relaxed' ? 'Relaxed AI' : room.aiPace === 'snappy' ? 'Snappy AI' : 'Standard AI';
-  return `${room.opponentMode === 'local' ? 'Local 2P' : paceLabel}`;
+  const paceLabel = room.aiPace === 'relaxed'
+    ? (isId ? 'AI Santai' : 'Relaxed AI')
+    : room.aiPace === 'snappy'
+      ? (isId ? 'AI Cepat' : 'Snappy AI')
+      : (isId ? 'AI Standar' : 'Standard AI');
+  return room.opponentMode === 'local' ? (isId ? '2P Lokal' : 'Local 2P') : paceLabel;
+}
+
+function renderSeatDots(count, max) {
+  let out = '';
+  for (let i = 0; i < max; i += 1) {
+    out += `<span class="arena-seat-dot ${i < count ? 'is-filled' : ''}" aria-hidden="true"></span>`;
+  }
+  return out;
 }
 
 export function renderMultiplayerHubPage() {
+  const isId = getLanguage() === 'id';
+  const profile = ensureGuestProfile();
+  const levelInfo = getLevelProgress(profile);
   const publicRooms = listPublicRooms();
   const statusLabel = getRealtimeStatusLabel();
+  const defaultGame = ARENA_GAMES[0] || getGameById('uno-2v2');
+  const defaultCfg = getArenaGameConfig(defaultGame.id);
 
   const gameOptionsHtml = ARENA_GAMES
     .map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.title)}</option>`)
     .join('');
 
-  const publicRowsHtml = publicRooms
-    .map((room) => `
-      <div class="room-row">
-        <div style="display:flex;align-items:center;gap:14px;min-width:0;">
-          <span class="badge badge--teal badge--tech tabular-nums">${escapeHtml(room.code)}</span>
-          <div>
-            <strong style="font-family:var(--font-display);">${escapeHtml(room.gameTitle)}</strong>
-            <p style="font-size:0.8125rem;color:var(--ink-secondary);">
-              Host: ${escapeHtml(room.hostName)} • Seats: <span class="tabular-nums">${room.players.length}/${room.maxSeats}</span> • ${escapeHtml(formatRoomSettingSummary(room))}
-            </p>
+  const publicRoomsHtml = publicRooms
+    .map((room) => {
+      const seatsAvatars = (room.players || []).slice(0, 4).map((p) => `
+        <span class="arena-avatar-chip" title="${escapeHtml(p.username)}">
+          ${getAvatarSvg(p.avatarId || 'avatar-01', 'avatar--sm', { eager: true })}
+        </span>
+      `).join('');
+      const openSeats = Math.max(0, room.maxSeats - (room.players?.length || 0));
+
+      return `
+        <article class="arena-room-card">
+          <div class="arena-room-card__art">
+            ${getGameArtSvg(room.gameId)}
+            <span class="arena-room-card__code tabular-nums">${escapeHtml(room.code)}</span>
           </div>
-        </div>
-        <button type="button" class="btn btn--secondary btn--sm" data-quick-seat="${escapeHtml(room.code)}">
-          <span>Take Seat</span>
-          ${iconSvg('arrowRight', 15)}
-        </button>
-      </div>
-    `)
+
+          <div class="arena-room-card__body">
+            <div class="arena-room-card__top">
+              <h3 class="arena-room-card__title">${escapeHtml(room.gameTitle)}</h3>
+              <span class="badge badge--neutral">${escapeHtml(formatRoomSettingSummary(room, isId))}</span>
+            </div>
+
+            <p class="arena-room-card__host">
+              ${isId ? 'Host' : 'Host'}: <strong>${escapeHtml(room.hostName)}</strong>
+            </p>
+
+            <div class="arena-room-card__seats">
+              <div class="arena-avatar-stack" aria-label="${room.players.length} of ${room.maxSeats} seats filled">
+                ${seatsAvatars}
+              </div>
+              <div class="arena-seat-meta">
+                <div class="arena-seat-dots">${renderSeatDots(room.players.length, room.maxSeats)}</div>
+                <span class="tabular-nums">${room.players.length}/${room.maxSeats} ${isId ? 'Kursi' : 'Seats'}</span>
+              </div>
+            </div>
+          </div>
+
+          <footer class="arena-room-card__footer">
+            <span class="arena-room-card__hint">
+              ${openSeats > 0
+                ? (isId ? `${openSeats} kursi kosong (auto-isi AI)` : `${openSeats} open seat${openSeats > 1 ? 's' : ''} (auto AI)`)
+                : (isId ? 'Siap dimulai' : 'Ready to start')}
+            </span>
+            <button type="button" class="btn btn--secondary btn--sm" data-quick-seat="${escapeHtml(room.code)}">
+              <span>${isId ? 'Masuk Meja' : 'Take Seat'}</span>
+              ${iconSvg('arrowRight', 15)}
+            </button>
+          </footer>
+        </article>
+      `;
+    })
     .join('');
 
   const html = `
-    <section aria-labelledby="multi-hub-heading">
-      <div class="section-header" style="margin-bottom:var(--space-5);flex-wrap:wrap;">
-        <div class="section-header__copy">
-          <span class="section-kicker">Arena Hub</span>
-          <h1 id="multi-hub-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.35rem);">Play Against Smart AI &amp; Pass-and-Play</h1>
-          <p class="section-subtitle">
-            Jump straight into an instant AI table, customize match clocks and AI pace, or play 2-player classics side by side on this device.
-          </p>
+    <section class="arena-hero" aria-labelledby="multi-hub-heading">
+      <div class="arena-hero__main">
+        <div class="arena-hero__eyebrow">
+          <span class="hero-kicker">${isId ? 'ARENA TABLETOP' : 'TABLETOP ARENA'}</span>
+          <span class="arena-status-pill">
+            <span class="arena-status-pill__dot" aria-hidden="true"></span>
+            <span>${escapeHtml(isId ? 'Meja AI & 2P Lokal Siap Main' : statusLabel)}</span>
+          </span>
         </div>
-        <span class="badge badge--teal">${escapeHtml(statusLabel)}</span>
-      </div>
-
-      <div class="notice-banner" style="margin-bottom:var(--space-6);">
-        <span class="notice-banner__icon">${iconSvg('info', 18)}</span>
-        <p>
-          <strong>Local Arena Tables:</strong> Tables below pair you instantly with adaptive AI opponents (or Local 2P Pass-and-Play on 1v1 boards) with zero waiting.
+        <h1 id="multi-hub-heading" class="arena-hero__title">
+          ${isId ? 'Main Lawan AI Cerdas &amp; Pass-and-Play' : 'Play Smart AI &amp; Pass-and-Play Tables'}
+        </h1>
+        <p class="arena-hero__desc">
+          ${isId
+            ? 'Buka meja instan tanpa menunggu, atur timer catur atau kecepatan AI sesuai selera, atau main berdua di satu perangkat.'
+            : 'Jump straight into an instant AI table, customize match clocks and pace, or play 2-player classics side by side.'}
         </p>
       </div>
 
-      <div class="multi-pillars">
-        <article class="pillar-card">
-          <div style="display:flex;flex-direction:column;gap:12px;">
-            <span class="section-kicker" style="color:var(--accent-multi-text);">Instant Seat</span>
-            <h2 class="card-h3">Quick AI Table</h2>
-            <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Pick any arena game and open a ready-to-play table with smart AI opponents right away.
-            </p>
-            <div class="field-group">
-              <label for="quick-match-game" class="field-label">Choose Game</label>
-              <select id="quick-match-game" class="select-control">
-                ${gameOptionsHtml}
-              </select>
+      <aside class="arena-hero__pass" aria-label="${isId ? 'Profil Arena Anda' : 'Your Arena Pass'}">
+        <div class="arena-pass__player">
+          ${getAvatarSvg(profile.avatarId, 'avatar--md', { eager: true })}
+          <div style="min-width:0;">
+            <span class="arena-pass__kicker">${isId ? 'KARTU PEMAIN ANDA' : 'YOUR ARENA PASS'}</span>
+            <strong class="arena-pass__name">${escapeHtml(profile.username)}</strong>
+          </div>
+          <span class="badge badge--teal tabular-nums" style="margin-inline-start:auto;">Lv.${levelInfo.level}</span>
+        </div>
+        <div class="arena-pass__stats">
+          <div class="arena-pass__stat">
+            <span>${isId ? 'Game Arena' : 'Arena Games'}</span>
+            <strong class="tabular-nums">${ARENA_GAMES.length}</strong>
+          </div>
+          <div class="arena-pass__stat">
+            <span>${isId ? 'Meja Terbuka' : 'Open Tables'}</span>
+            <strong class="tabular-nums">${publicRooms.length}</strong>
+          </div>
+          <div class="arena-pass__stat">
+            <span>${isId ? 'Mode' : 'Mode'}</span>
+            <strong>AI / 2P</strong>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="arena-deck" aria-label="${isId ? 'Pilih cara mulai bermain' : 'Arena quick actions'}">
+      <article class="arena-action-card arena-action-card--featured">
+        <header class="arena-action-card__header">
+          <span class="section-kicker" style="color:var(--accent-multi-text);">${isId ? 'MULAI INSTAN' : 'INSTANT SEAT'}</span>
+          <h2 class="card-h3">${isId ? 'Meja Cepat AI' : 'Quick AI Table'}</h2>
+        </header>
+
+        <div class="arena-action-card__body">
+          <div class="arena-quick-preview">
+            <div class="arena-quick-preview__art" id="quick-match-preview-art">
+              ${getGameArtSvg(defaultGame.id)}
+            </div>
+            <div class="arena-quick-preview__info">
+              <strong id="quick-match-preview-title">${escapeHtml(defaultGame.title)}</strong>
+              <span class="badge badge--neutral tabular-nums" id="quick-match-preview-meta">
+                ${escapeHtml(defaultGame.modeBadge)} · ${defaultCfg.maxSeats} ${isId ? 'Kursi' : 'Seats'}
+              </span>
             </div>
           </div>
+
+          <div class="field-group">
+            <label for="quick-match-game" class="field-label">${isId ? 'Pilih Game Arena' : 'Choose Arena Game'}</label>
+            <select id="quick-match-game" class="select-control">
+              ${gameOptionsHtml}
+            </select>
+          </div>
+        </div>
+
+        <footer class="arena-action-card__footer">
           <button type="button" class="btn btn--primary btn--full" id="start-quick-match">
             ${iconSvg('play', 16)}
-            <span>Open Table Now</span>
+            <span>${isId ? 'Buka Meja Sekarang' : 'Open Table Now'}</span>
           </button>
-        </article>
+        </footer>
+      </article>
 
-        <article class="pillar-card">
-          <div style="display:flex;flex-direction:column;gap:12px;">
-            <span class="section-kicker">Custom Rules</span>
-            <h2 class="card-h3">Configure a Table</h2>
-            <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Customize game rules, Chess clock or Quiz timer, AI speed, and seat roster before starting.
-            </p>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;">
-              <span class="badge badge--neutral">Chess Clock</span>
-              <span class="badge badge--neutral">Quiz Timer</span>
-              <span class="badge badge--neutral">AI Pace</span>
-              <span class="badge badge--neutral">Local 2P</span>
+      <article class="arena-action-card">
+        <header class="arena-action-card__header">
+          <span class="section-kicker">${isId ? 'ATURAN KUSTOM' : 'CUSTOM MATCH'}</span>
+          <h2 class="card-h3">${isId ? 'Atur Meja Sendiri' : 'Configure a Table'}</h2>
+        </header>
+
+        <div class="arena-action-card__body">
+          <p class="arena-action-card__desc">
+            ${isId
+              ? 'Sesuaikan timer kuis, jam catur blitz/rapid, kecepatan AI, serta pilih mode solo vs AI atau 2P lokal.'
+              : 'Customize quiz timers, chess blitz or rapid clocks, AI speed, and solo vs AI or Local 2P seating.'}
+          </p>
+          <div class="arena-spec-grid">
+            <div class="arena-spec-tile">
+              <strong>${isId ? 'Jam Catur' : 'Chess Clock'}</strong>
+              <span>3 / 5 / 10 ${isId ? 'mnt' : 'min'}</span>
+            </div>
+            <div class="arena-spec-tile">
+              <strong>${isId ? 'Timer Kuis' : 'Quiz Timer'}</strong>
+              <span>10–20 ${isId ? 'detik' : 'sec'}</span>
+            </div>
+            <div class="arena-spec-tile">
+              <strong>${isId ? 'Kecepatan AI' : 'AI Pace'}</strong>
+              <span>${isId ? 'Santai–Cepat' : 'Relaxed–Fast'}</span>
+            </div>
+            <div class="arena-spec-tile">
+              <strong>Pass &amp; Play</strong>
+              <span>${isId ? '2P 1 Perangkat' : 'Local 2P'}</span>
             </div>
           </div>
-          <a href="#/multiplayer/create" class="btn btn--primary btn--full">
-            <span>Configure Table</span>
+        </div>
+
+        <footer class="arena-action-card__footer">
+          <a href="#/multiplayer/create" class="btn btn--secondary btn--full">
+            <span>${isId ? 'Atur Meja Kustom' : 'Configure Table'}</span>
             ${iconSvg('arrowRight', 16)}
           </a>
-        </article>
+        </footer>
+      </article>
 
-        <article class="pillar-card">
-          <div style="display:flex;flex-direction:column;gap:12px;">
-            <span class="section-kicker">Saved Table Code</span>
-            <h2 class="card-h3">Reopen a Local Table</h2>
-            <p style="font-size:0.9rem;color:var(--ink-secondary);">
-              Re-enter a local preset code like <strong>MND482</strong>, <strong>QUIZ99</strong>, or <strong>CHSS10</strong>.
-            </p>
-            <form id="hub-join-form" style="display:flex;flex-direction:column;gap:10px;" novalidate>
-              <label for="hub-join-input" class="sr-only">Table code</label>
-              <input
-                id="hub-join-input"
-                type="text"
-                maxlength="6"
-                placeholder="MND482"
-                class="input-control input-control--code"
-                autocomplete="off"
-              />
-              <p id="hub-join-error" class="field-error" aria-live="polite"></p>
-              <button type="submit" class="btn btn--secondary btn--full">
-                <span>Open Table</span>
-              </button>
-            </form>
+      <article class="arena-code-bar">
+        <div class="arena-code-bar__copy">
+          <span class="section-kicker">${isId ? 'KODE MEJA TERSIMPAN' : 'SAVED TABLE CODE'}</span>
+          <h2 class="card-h3">${isId ? 'Masuk Lewat Kode Meja' : 'Reopen or Join by Code'}</h2>
+          <p class="arena-code-bar__hint">
+            ${isId
+              ? 'Ketik kode 6 karakter meja lokalmu atau coba kode cepat:'
+              : 'Enter a 6-character saved table code or tap a quick preset:'}
+          </p>
+          <div class="arena-preset-chips">
+            <button type="button" class="quick-chip" data-fill-code="MND482">MND482</button>
+            <button type="button" class="quick-chip" data-fill-code="QUIZ99">QUIZ99</button>
+            <button type="button" class="quick-chip" data-fill-code="CHSS10">CHSS10</button>
           </div>
-        </article>
-      </div>
+        </div>
+
+        <form id="hub-join-form" class="arena-code-bar__form" novalidate>
+          <div class="arena-code-bar__controls">
+            <label for="hub-join-input" class="sr-only">${isId ? 'Kode meja' : 'Table code'}</label>
+            <input
+              id="hub-join-input"
+              type="text"
+              maxlength="6"
+              placeholder="MND482"
+              class="input-control input-control--code"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn--secondary">
+              <span>${isId ? 'Buka Meja' : 'Open Table'}</span>
+              ${iconSvg('arrowRight', 15)}
+            </button>
+          </div>
+          <p id="hub-join-error" class="field-error" aria-live="polite"></p>
+        </form>
+      </article>
     </section>
 
     <section class="section-block--compact" aria-labelledby="public-rooms-heading">
       <div class="section-header">
         <div class="section-header__copy">
-          <span class="section-kicker">Ready-to-Play Directory</span>
-          <h2 id="public-rooms-heading">Open Arena Tables</h2>
+          <span class="section-kicker">${isId ? 'DIREKTORI SIAP MAIN' : 'READY-TO-PLAY DIRECTORY'}</span>
+          <h2 id="public-rooms-heading">${isId ? 'Meja Arena Terbuka' : 'Open Arena Tables'}</h2>
         </div>
-        <a href="#/multiplayer/join" class="btn btn--ghost btn--sm">Enter Code</a>
+        <a href="#/multiplayer/join" class="btn btn--ghost btn--sm">
+          <span>${isId ? 'Masukkan Kode' : 'Enter Code'}</span>
+          ${iconSvg('arrowRight', 15)}
+        </a>
       </div>
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        ${publicRowsHtml}
+      <div class="arena-rooms-grid">
+        ${publicRoomsHtml}
       </div>
     </section>
   `;
@@ -170,6 +295,17 @@ export function renderMultiplayerHubPage() {
     html,
     onMount(container) {
       const gameSelect = container.querySelector('#quick-match-game');
+      const previewArt = container.querySelector('#quick-match-preview-art');
+      const previewTitle = container.querySelector('#quick-match-preview-title');
+      const previewMeta = container.querySelector('#quick-match-preview-meta');
+
+      gameSelect?.addEventListener('change', () => {
+        const picked = getGameById(gameSelect.value) || defaultGame;
+        const cfg = getArenaGameConfig(picked.id);
+        if (previewArt) previewArt.innerHTML = getGameArtSvg(picked.id);
+        if (previewTitle) previewTitle.textContent = picked.title;
+        if (previewMeta) previewMeta.textContent = `${picked.modeBadge} · ${cfg.maxSeats} ${isId ? 'Kursi' : 'Seats'}`;
+      });
 
       container.querySelector('#start-quick-match')?.addEventListener('click', () => {
         const gameId = gameSelect?.value || 'quiz-battle';
@@ -179,22 +315,39 @@ export function renderMultiplayerHubPage() {
           autoFillBots: true
         });
         fillRoomWithBots(room.code);
-        showToast({ message: `Table ${room.code} ready!`, type: 'success' });
+        showToast({
+          message: isId ? `Meja ${room.code} siap dimainkan!` : `Table ${room.code} ready!`,
+          type: 'success'
+        });
         navigateTo(`/multiplayer/lobby/${room.code}`);
       });
 
       const form = container.querySelector('#hub-join-form');
       const input = container.querySelector('#hub-join-input');
       const errEl = container.querySelector('#hub-join-error');
-      form?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const res = joinRoomByCode(input?.value);
+      const submitCode = (raw) => {
+        const res = joinRoomByCode(raw);
         if (!res.ok) {
           input?.classList.add('is-error');
           if (errEl) errEl.textContent = res.error;
           return;
         }
+        input?.classList.remove('is-error');
+        if (errEl) errEl.textContent = '';
         navigateTo(`/multiplayer/lobby/${res.room.code}`);
+      };
+
+      form?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitCode(input?.value);
+      });
+
+      container.querySelectorAll('[data-fill-code]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const code = btn.getAttribute('data-fill-code') || '';
+          if (input) input.value = code;
+          submitCode(code);
+        });
       });
 
       container.querySelectorAll('[data-quick-seat]').forEach((btn) => {
