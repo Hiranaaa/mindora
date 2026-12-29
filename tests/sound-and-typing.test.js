@@ -1,12 +1,22 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mountTypingRace } from '../src/games/typing/typing.js';
-import { saveSettings } from '../src/services/storage.js';
-import { playTone, unlockAudio, __resetAudioForTest } from '../src/utils/sound.js';
+import { renderPlayShellPage } from '../src/pages/play-shell.js';
+import { getSettings, saveSettings } from '../src/services/storage.js';
+import {
+  playTone,
+  setSoundProfile,
+  getSoundProfile,
+  setTypingSwitchStyle,
+  getTypingSwitchStyle,
+  unlockAudio,
+  __resetAudioForTest
+} from '../src/utils/sound.js';
 
 function createMockAudioContext(initialState = 'running') {
   const oscNodes = [];
   const bufferSources = [];
   const gainNodes = [];
+  const filterNodes = [];
 
   const mockGainParam = () => ({
     setValueAtTime: vi.fn(),
@@ -42,12 +52,16 @@ function createMockAudioContext(initialState = 'running') {
       gainNodes.push(node);
       return node;
     }),
-    createBiquadFilter: vi.fn(() => ({
-      type: 'bandpass',
-      frequency: mockGainParam(),
-      Q: mockGainParam(),
-      connect: vi.fn()
-    })),
+    createBiquadFilter: vi.fn(() => {
+      const node = {
+        type: 'bandpass',
+        frequency: mockGainParam(),
+        Q: mockGainParam(),
+        connect: vi.fn()
+      };
+      filterNodes.push(node);
+      return node;
+    }),
     createDynamicsCompressor: vi.fn(() => ({
       threshold: { setValueAtTime: vi.fn() },
       knee: { setValueAtTime: vi.fn() },
@@ -74,7 +88,8 @@ function createMockAudioContext(initialState = 'running') {
     }),
     _oscNodes: oscNodes,
     _bufferSources: bufferSources,
-    _gainNodes: gainNodes
+    _gainNodes: gainNodes,
+    _filterNodes: filterNodes
   };
 
   return ctx;
@@ -112,19 +127,44 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
     expect(mockCtx._oscNodes.length + mockCtx._bufferSources.length).toBeGreaterThan(1);
   });
 
-  it('synthesizes audible keystroke and rich game sound effects across categories', () => {
+  it('synthesizes audible keystroke and rich game sound effects across categories including combo and click', () => {
     const mockCtx = createMockAudioContext('running');
     window.AudioContext = vi.fn(function MockAudioContext() { return mockCtx; });
 
-    ['key', 'keySpace', 'keyError', 'cardDeal', 'cardPlay', 'diceRoll', 'pieceMove', 'capture', 'win', 'uiTap'].forEach((tone) => {
+    ['key', 'keySpace', 'keyBackspace', 'keyError', 'cardDeal', 'cardPlay', 'diceRoll', 'pieceMove', 'capture', 'combo', 'click', 'win', 'uiTap'].forEach((tone) => {
       playTone(tone);
     });
 
-    expect(mockCtx._oscNodes.length).toBeGreaterThanOrEqual(8);
-    expect(mockCtx._bufferSources.length).toBeGreaterThanOrEqual(3);
+    expect(mockCtx._oscNodes.length).toBeGreaterThanOrEqual(12);
+    expect(mockCtx._bufferSources.length).toBeGreaterThanOrEqual(5);
   });
 
-  it('plays mechanical keystroke audio on Typing Race keydown/input without muting enabled settings', () => {
+  it('differentiates acoustic frequencies and waveforms per game profile', () => {
+    const mockCtx = createMockAudioContext('running');
+    window.AudioContext = vi.fn(function MockAudioContext() { return mockCtx; });
+
+    const captureFirstFreq = (profile, tone) => {
+      const startLen = mockCtx._oscNodes.length;
+      setSoundProfile(profile);
+      playTone(tone);
+      expect(mockCtx._oscNodes.length).toBeGreaterThan(startLen);
+      return mockCtx._oscNodes[startLen].frequency.setValueAtTime.mock.calls[0][0];
+    };
+
+    const chessMove = captureFirstFreq('chess', 'pieceMove');
+    const checkersMove = captureFirstFreq('checkers', 'pieceMove');
+    const tttMove = captureFirstFreq('tic-tac-toe', 'pieceMove');
+    expect(chessMove).not.toBe(checkersMove);
+    expect(checkersMove).not.toBe(tttMove);
+
+    const sudokuOk = captureFirstFreq('sudoku', 'success');
+    const mathOk = captureFirstFreq('math-challenge', 'success');
+    const quizOk = captureFirstFreq('quiz-battle', 'success');
+    const spotOk = captureFirstFreq('spot-difference', 'success');
+    expect(new Set([sudokuOk, mathOk, quizOk, spotOk]).size).toBe(4);
+  });
+
+  it('plays distinct mechanical, creamy, and typewriter switch profiles and handles keydown/IME fallback 1:1', () => {
     const mockCtx = createMockAudioContext('running');
     window.AudioContext = vi.fn(function MockAudioContext() { return mockCtx; });
 
@@ -134,20 +174,65 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
     });
 
     const input = root.querySelector('#tr-input');
+    const styleBtn = root.querySelector('#tr-key-style');
     expect(input).not.toBeNull();
+    expect(styleBtn).not.toBeNull();
+    expect(getTypingSwitchStyle()).toBe('mechanical');
 
-    // Simulate mobile/desktop typing input on expected first character
+    // 1) Mechanical default keydown + matching input fires exactly one sound set
     const passageText = root.querySelector('#tr-passage')?.textContent || 'T';
     const firstChar = passageText[0];
+    const oscBefore = mockCtx._oscNodes.length;
+    const bufBefore = mockCtx._bufferSources.length;
     input.dispatchEvent(new KeyboardEvent('keydown', { key: firstChar, bubbles: true }));
     input.value = firstChar;
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(mockCtx._oscNodes.length - oscBefore).toBe(1);
+    expect(mockCtx._bufferSources.length - bufBefore).toBeGreaterThanOrEqual(2);
 
-    // Should have scheduled sound nodes cleanly (once per keystroke, not silent)
-    expect(mockCtx._oscNodes.length).toBeGreaterThanOrEqual(1);
-    expect(mockCtx._bufferSources.length).toBeGreaterThanOrEqual(1);
+    // 2) Mobile IME Unidentified keydown triggers input fallback once cleanly (no extra unlock buffer)
+    const secondChar = passageText[1] || 'a';
+    const oscImeBefore = mockCtx._oscNodes.length;
+    const bufImeBefore = mockCtx._bufferSources.length;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Unidentified', bubbles: true }));
+    input.value = `${firstChar}${secondChar}`;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(mockCtx._oscNodes.length - oscImeBefore).toBe(1);
+    expect(mockCtx._bufferSources.length - bufImeBefore).toBe(2);
+
+    // 2b) Typo and Backspace trigger keyError (2 oscs) and keyBackspace (2 oscs)
+    const oscErrBefore = mockCtx._oscNodes.length;
+    const wrongChar = passageText[2] === 'z' ? 'x' : 'z';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: wrongChar, bubbles: true }));
+    input.value = `${firstChar}${secondChar}${wrongChar}`;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(mockCtx._oscNodes.length - oscErrBefore).toBe(2);
+
+    const oscBsBefore = mockCtx._oscNodes.length;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+    input.value = `${firstChar}${secondChar}`;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(mockCtx._oscNodes.length - oscBsBefore).toBe(2);
+
+    // 3) Cycle switch styles: mechanical -> creamy -> typewriter
+    styleBtn.click();
+    expect(getTypingSwitchStyle()).toBe('creamy');
+    expect(getSettings().typingSwitchStyle).toBe('creamy');
+    styleBtn.click();
+    expect(getTypingSwitchStyle()).toBe('typewriter');
+    setTypingSwitchStyle('mechanical');
 
     cleanup();
+  });
+
+  it('activates game sound profile in Play shell and resets back to global on cleanup', () => {
+    const view = renderPlayShellPage({ routeParams: { slug: 'chess' } });
+    const host = document.createElement('div');
+    host.innerHTML = view.html;
+    const cleanup = view.onMount(host);
+    expect(getSoundProfile()).toBe('chess');
+    cleanup();
+    expect(getSoundProfile()).toBe('global');
   });
 
   it('sets navigator.audioSession.type="playback" and plays HTML5 WAV fallback when AudioContext cannot synchronously resume', () => {

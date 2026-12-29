@@ -505,6 +505,7 @@ export function mountSudokuGame(container, { game, isDaily = false, shellControl
           row: Number(cellBtn.getAttribute('data-row')),
           col: Number(cellBtn.getAttribute('data-col'))
         };
+        playTone('tap');
         render();
       });
 

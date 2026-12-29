@@ -14,7 +14,7 @@ import {
 import { getSettings, saveSettings } from '../../services/storage.js';
 import { launchConfetti } from '../../utils/fx.js';
 import { escapeHtml, formatNumber, iconSvg } from '../../utils/helpers.js';
-import { playTone, unlockAudio } from '../../utils/sound.js';
+import { playTone, setSoundProfile, setTypingSwitchStyle, TYPING_SWITCH_STYLES, unlockAudio } from '../../utils/sound.js';
 
 const WORD_POOL_EN = [
   'logic', 'board', 'puzzle', 'sprint', 'focus', 'matrix', 'rhythm', 'signal', 'pattern', 'strategy',
@@ -143,6 +143,11 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
 
   let activeLevel = getGameLevelState(game.id).currentLevel;
   const settings = { style: 'sentences', length: 'short' };
+  let switchStyle = TYPING_SWITCH_STYLES.includes(getSettings().typingSwitchStyle)
+    ? getSettings().typingSwitchStyle
+    : 'mechanical';
+  setSoundProfile(game?.id || 'typing-race');
+  setTypingSwitchStyle(switchStyle);
   let state = null;
   let interval = null;
 
@@ -189,6 +194,12 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
 
   const elapsedSec = () => (state.startedAt ? (Date.now() - state.startedAt) / 1000 : 0);
 
+  const switchStyleLabel = (style, isId) => {
+    if (style === 'creamy') return 'Creamy';
+    if (style === 'typewriter') return isId ? 'Mesin Tik' : 'Typewriter';
+    return isId ? 'Mekanikal' : 'Mechanical';
+  };
+
   const settingsHtml = () => {
     const isId = getLanguage() === 'id';
     const soundOn = getSettings().soundEnabled;
@@ -209,6 +220,9 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
           <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;">
             <button type="button" class="btn btn--sm ${soundOn ? 'btn--primary' : 'btn--secondary'}" id="tr-sfx-toggle" aria-pressed="${soundOn ? 'true' : 'false'}">
               <span>⌨ ${isId ? 'SFX Keyboard' : 'Key SFX'}: ${soundOn ? 'ON' : 'OFF'}</span>
+            </button>
+            <button type="button" class="btn btn--sm btn--secondary" id="tr-key-style" title="${isId ? 'Ganti jenis suara switch keyboard' : 'Cycle keyboard switch sound style'}">
+              <span>🎛 ${escapeHtml(switchStyleLabel(switchStyle, isId))}</span>
             </button>
             <button type="button" class="btn btn--secondary btn--sm" id="tr-new-text">${iconSvg('refresh', 14)}<span>${isId ? 'Teks Baru' : 'New Text'}</span></button>
           </div>
@@ -239,7 +253,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
       saveSettings({ soundEnabled: next });
       if (next) {
         unlockAudio();
-        playTone('key');
+        playTone('key', 'typing-race');
       }
       const btn = container.querySelector('#tr-sfx-toggle');
       const isId = getLanguage() === 'id';
@@ -247,6 +261,23 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
         btn.className = `btn btn--sm ${next ? 'btn--primary' : 'btn--secondary'}`;
         btn.setAttribute('aria-pressed', next ? 'true' : 'false');
         btn.innerHTML = `<span>⌨ ${isId ? 'SFX Keyboard' : 'Key SFX'}: ${next ? 'ON' : 'OFF'}</span>`;
+      }
+    });
+    container.querySelector('#tr-key-style')?.addEventListener('click', () => {
+      const idx = TYPING_SWITCH_STYLES.indexOf(switchStyle);
+      switchStyle = TYPING_SWITCH_STYLES[(idx + 1) % TYPING_SWITCH_STYLES.length];
+      setTypingSwitchStyle(switchStyle);
+      saveSettings({ typingSwitchStyle: switchStyle, soundEnabled: true });
+      unlockAudio();
+      playTone('key', 'typing-race');
+      const isId = getLanguage() === 'id';
+      const styleBtn = container.querySelector('#tr-key-style');
+      if (styleBtn) styleBtn.innerHTML = `<span>🎛 ${escapeHtml(switchStyleLabel(switchStyle, isId))}</span>`;
+      const sfxBtn = container.querySelector('#tr-sfx-toggle');
+      if (sfxBtn) {
+        sfxBtn.className = 'btn btn--sm btn--primary';
+        sfxBtn.setAttribute('aria-pressed', 'true');
+        sfxBtn.innerHTML = `<span>⌨ ${isId ? 'SFX Keyboard' : 'Key SFX'}: ON</span>`;
       }
     });
     container.querySelector('#tr-new-text')?.addEventListener('click', () => newRace());
@@ -310,7 +341,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
     const rank = 1 + state.rivals.filter((r) => r.finishAt < tSec).length;
     const won = rank === 1;
     const spec = getLevelSpec(activeLevel);
-    playTone(won ? 'win' : 'success');
+    playTone(won ? 'win' : 'success', 'typing-race');
 
     if (won) {
       state.lastAdvance = advanceGameLevelOnWin(game.id, activeLevel);
@@ -429,11 +460,20 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
 
     const input = container.querySelector('#tr-input');
     const passageWrap = container.querySelector('.tr-passage-wrap');
-    let lastKeySfxAt = 0;
+    let pendingKey = null;
+    let pendingKeyTimer = null;
+
+    const armPendingKey = (kind, ch = null) => {
+      pendingKey = { kind, ch };
+      if (pendingKeyTimer) window.clearTimeout(pendingKeyTimer);
+      pendingKeyTimer = window.setTimeout(() => {
+        pendingKey = null;
+        pendingKeyTimer = null;
+      }, 40);
+    };
 
     const triggerKeySfx = (toneType) => {
-      lastKeySfxAt = Date.now();
-      playTone(toneType);
+      playTone(toneType, 'typing-race');
     };
 
     input?.focus();
@@ -451,19 +491,44 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
       if (state.done || e.ctrlKey || e.metaKey || e.altKey) return;
       unlockAudio();
       if (e.key === 'Backspace' || e.key === 'Delete') {
-        triggerKeySfx('key');
+        armPendingKey('del');
+        triggerKeySfx('keyBackspace');
         return;
       }
-      if (e.key.length === 1) {
+      if (e.key && e.key !== 'Unidentified' && e.key.length === 1) {
         const expected = state.text[state.typed.length];
+        armPendingKey('char', e.key);
         if (e.key !== expected) triggerKeySfx('keyError');
         else if (e.key === ' ') triggerKeySfx('keySpace');
         else triggerKeySfx('key');
       }
     });
 
+    input?.addEventListener('beforeinput', (e) => {
+      if (state.done || pendingKey) return;
+      unlockAudio();
+      if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteWordBackward') {
+        armPendingKey('del');
+        triggerKeySfx('keyBackspace');
+        return;
+      }
+      if (e.data && e.data.length === 1) {
+        const expected = state.text[state.typed.length];
+        armPendingKey('char', e.data);
+        if (e.data !== expected) triggerKeySfx('keyError');
+        else if (e.data === ' ') triggerKeySfx('keySpace');
+        else triggerKeySfx('key');
+      }
+    });
+
     input?.addEventListener('input', (e) => {
       if (state.done) return;
+      const alreadyPlayed = Boolean(pendingKey);
+      pendingKey = null;
+      if (pendingKeyTimer) {
+        window.clearTimeout(pendingKeyTimer);
+        pendingKeyTimer = null;
+      }
       const prevLen = state.typed.length;
       if (!state.startedAt) {
         state.startedAt = Date.now();
@@ -472,8 +537,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
       state.typed = e.target.value.slice(0, state.text.length);
       if (e.target.value.length > state.text.length) e.target.value = state.typed;
 
-      // Mobile soft-keyboard fallback when keydown fires 'Unidentified' or before IME commit
-      if (Date.now() - lastKeySfxAt > 25) {
+      if (!alreadyPlayed) {
         if (state.typed.length > prevLen) {
           const lastIdx = state.typed.length - 1;
           const ch = state.typed[lastIdx];
@@ -482,7 +546,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
           else if (ch === ' ') triggerKeySfx('keySpace');
           else triggerKeySfx('key');
         } else if (state.typed.length < prevLen) {
-          triggerKeySfx('key');
+          triggerKeySfx('keyBackspace');
         }
       }
 

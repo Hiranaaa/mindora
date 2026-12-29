@@ -1221,6 +1221,34 @@ export function mountWordScramble(container, { game, shellControl = null, onFini
     const input = container.querySelector('#ws-input');
     const err = container.querySelector('#ws-err');
     input?.focus();
+    let wsKeyHandled = false;
+    let wsKeyTimer = null;
+    input?.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Enter' || e.key === 'Escape') return;
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        wsKeyHandled = true;
+        if (wsKeyTimer) window.clearTimeout(wsKeyTimer);
+        wsKeyTimer = window.setTimeout(() => { wsKeyHandled = false; }, 40);
+        playTone('keyBackspace', 'word-scramble');
+      } else if (e.key && e.key !== 'Unidentified' && e.key.length === 1) {
+        wsKeyHandled = true;
+        if (wsKeyTimer) window.clearTimeout(wsKeyTimer);
+        wsKeyTimer = window.setTimeout(() => { wsKeyHandled = false; }, 40);
+        playTone(e.key === ' ' ? 'keySpace' : 'key', 'word-scramble');
+      }
+    });
+    input?.addEventListener('input', (e) => {
+      if (wsKeyHandled) {
+        wsKeyHandled = false;
+        if (wsKeyTimer) {
+          window.clearTimeout(wsKeyTimer);
+          wsKeyTimer = null;
+        }
+        return;
+      }
+      if (e.inputType === 'deleteContentBackward') playTone('keyBackspace', 'word-scramble');
+      else playTone('key', 'word-scramble');
+    });
     container.querySelector('#ws-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const val = (input?.value || '').trim().toUpperCase();

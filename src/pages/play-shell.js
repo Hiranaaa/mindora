@@ -22,6 +22,7 @@ import { getRoomByCode } from '../services/supabase.js';
 import { getGameById } from '../utils/constants.js';
 import { escapeHtml, formatTime, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
+import { setSoundProfile } from '../utils/sound.js';
 
 function resolveGameMounter(slug) {
   switch (slug) {
@@ -228,6 +229,7 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
       const mountRoot = container.querySelector('#game-mount-root');
       const mounter = resolveGameMounter(slug);
+      setSoundProfile(game.id);
       let cleanupGame = null;
       if (mountRoot && mounter) {
         cleanupGame = mounter(mountRoot, {
@@ -244,6 +246,7 @@ export function renderPlayShellPage({ routeParams, queryParams, onProgressUpdate
 
       return () => {
         window.clearInterval(interval);
+        setSoundProfile('global');
         if (typeof cleanupGame === 'function') cleanupGame();
       };
     }
