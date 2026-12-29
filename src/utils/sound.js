@@ -14,6 +14,7 @@ let htmlPoolCursor = 0;
 let activeSoundProfile = 'global';
 let activeTypingStyle = 'mechanical';
 let keyStrokeSeq = 0;
+let pitchStepCursor = 0;
 let noteStepCursor = 0;
 
 const waveUriCache = new Map();
@@ -75,7 +76,7 @@ const PROFILE_PRELOADS = {
     'tr-mech-1', 'tr-mech-2', 'tr-mech-space', 'tr-mech-del', 'tr-bell',
     'tr-creamy-1', 'tr-creamy-2', 'tr-creamy-space', 'tr-creamy-del',
     'tr-tw-1', 'tr-tw-2', 'tr-tw-space', 'tr-tw-del',
-    'quiz-wrong'
+    'ui-click'
   ],
   uno: ['card-play', 'card-slide', 'card-shuffle', 'swoosh', 'pop', 'bell-ding', 'ludo-knock', 'win-fanfare'],
   'uno-2v2': ['card-play', 'card-slide', 'card-shuffle', 'swoosh', 'pop', 'bell-ding', 'ludo-knock', 'win-fanfare'],
@@ -220,6 +221,7 @@ export function __resetAudioForTest() {
   activeSoundProfile = 'global';
   activeTypingStyle = 'mechanical';
   keyStrokeSeq = 0;
+  pitchStepCursor = 0;
   noteStepCursor = 0;
   waveUriCache.clear();
   rawSampleCache.clear();
@@ -346,10 +348,9 @@ function buildFallbackWaveUri(type, profile = 'global') {
       });
     }
   } else if (type === 'keyError') {
-    durationSec = 0.11;
+    durationSec = 0.055;
     notes = [
-      { f0: 210, f1: 120, amp: 0.52, start: 0, len: 0.085, noise: 0.28, sharpNoise: true },
-      { f0: 165, f1: 112, amp: 0.44, start: 0.022, len: 0.075, noise: 0.08 }
+      { f0: 175, f1: 105, amp: 0.42, start: 0, len: 0.048, noise: 0.14, sharpNoise: true }
     ];
   } else if (type === 'error') {
     durationSec = 0.15;
@@ -445,11 +446,18 @@ function resolveSampleKeyForAction(type, profile) {
     return `${prefix}-${(keyStrokeSeq % 2) + 1}`;
   }
 
-  if (type === 'keyError') return 'quiz-wrong';
+  if (type === 'keyError') {
+    const prefix = activeTypingStyle === 'creamy'
+      ? 'tr-creamy'
+      : activeTypingStyle === 'typewriter'
+        ? 'tr-tw'
+        : 'tr-mech';
+    return `${prefix}-del`;
+  }
 
   if (profile === 'typing-race') {
     if (type === 'win' || type === 'success') return 'tr-bell';
-    if (type === 'tap' || type === 'click' || type === 'uiTap') return resolveSampleKeyForAction('key', profile);
+    if (type === 'tap' || type === 'click' || type === 'uiTap') return 'ui-click';
   }
   if (profile === 'word-scramble') {
     if (type === 'tap' || type === 'click') return resolveSampleKeyForAction('key', profile);
@@ -605,14 +613,14 @@ function getMasterOutput(ctx) {
   if (masterBus && masterBus.context === ctx) return masterBus.input;
   if (typeof ctx.createDynamicsCompressor === 'function' && typeof ctx.createGain === 'function') {
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.setValueAtTime(-12, ctx.currentTime);
-    comp.knee.setValueAtTime(12, ctx.currentTime);
-    comp.ratio.setValueAtTime(3.2, ctx.currentTime);
-    comp.attack.setValueAtTime(0.002, ctx.currentTime);
-    comp.release.setValueAtTime(0.11, ctx.currentTime);
+    comp.threshold.setValueAtTime(-6, ctx.currentTime);
+    comp.knee.setValueAtTime(8, ctx.currentTime);
+    comp.ratio.setValueAtTime(2.0, ctx.currentTime);
+    comp.attack.setValueAtTime(0.003, ctx.currentTime);
+    comp.release.setValueAtTime(0.06, ctx.currentTime);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(1.16, ctx.currentTime);
+    gain.gain.setValueAtTime(1.04, ctx.currentTime);
 
     comp.connect(gain);
     gain.connect(ctx.destination);
@@ -669,7 +677,7 @@ export function initGlobalAudioUnlock() {
   });
 }
 
-function playSample(ctx, dest, sampleKey, { gain = 0.88, rate = 1.0, delay = 0 } = {}) {
+function playSample(ctx, dest, sampleKey, { gain = 0.88, rate = 1.0, delay = 0, lowpassHz = 0 } = {}) {
   const entry = decodedSampleCache.get(sampleKey);
   if (!entry || entry.ctx !== ctx || !entry.buffer || typeof ctx.createBufferSource !== 'function') {
     decodeSampleBuffer(ctx, sampleKey);
@@ -680,13 +688,21 @@ function playSample(ctx, dest, sampleKey, { gain = 0.88, rate = 1.0, delay = 0 }
   if (src.playbackRate && typeof rate === 'number' && Number.isFinite(rate)) {
     src.playbackRate.value = rate;
   }
-  if (typeof ctx.createGain === 'function') {
-    const g = ctx.createGain();
+  const g = typeof ctx.createGain === 'function' ? ctx.createGain() : null;
+  if (g) {
     g.gain.setValueAtTime(gain, ctx.currentTime + delay);
-    src.connect(g);
     g.connect(dest);
+  }
+  const target = g || dest;
+  if (lowpassHz > 0 && typeof ctx.createBiquadFilter === 'function') {
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(lowpassHz, ctx.currentTime + delay);
+    lp.Q.setValueAtTime(0.7, ctx.currentTime + delay);
+    src.connect(lp);
+    lp.connect(target);
   } else {
-    src.connect(dest);
+    src.connect(target);
   }
   src.start(ctx.currentTime + delay);
   return true;
@@ -772,24 +788,24 @@ function spawnNoise(
 }
 
 function playMechanicalKey(ctx, dest, variant = 'key') {
-  keyStrokeSeq = (keyStrokeSeq + 1) % 64;
-  const organicCurve = [0.95, 1.02, 0.98, 1.05, 0.94, 1.03, 0.99, 1.06];
-  const pitch = organicCurve[keyStrokeSeq % organicCurve.length] * (0.98 + Math.random() * 0.04);
+  pitchStepCursor = (pitchStepCursor + 1) % 64;
+  const organicCurve = [0.99, 1.008, 0.994, 1.012, 0.988, 1.01, 0.996, 1.006];
+  const pitch = organicCurve[pitchStepCursor % organicCurve.length] * (0.994 + Math.random() * 0.012);
 
   if (variant === 'keyError') {
     const sampleKey = resolveSampleKeyForAction('key', activeSoundProfile);
-    const playedSample = playSample(ctx, dest, sampleKey, { gain: 0.42, rate: 0.85 });
-    const playedErr = playSample(ctx, dest, 'quiz-wrong', { gain: 0.36, rate: 0.78 });
-    if (playedSample || playedErr) return;
+    if (playSample(ctx, dest, sampleKey, { gain: 0.56, rate: 0.84, lowpassHz: 920 })) {
+      return;
+    }
 
-    spawnNoise(ctx, dest, { filterType: 'lowpass', freq: 1350, q: 0.9, gain: 0.34, duration: 0.026, impulse: true });
-    spawnOsc(ctx, dest, { type: 'triangle', startFreq: 195, endFreq: 112, gain: 0.34, duration: 0.065 });
-    spawnOsc(ctx, dest, { type: 'sawtooth', startFreq: 162, endFreq: 108, gain: 0.14, delay: 0.022, duration: 0.085 });
+    spawnNoise(ctx, dest, { filterType: 'lowpass', freq: 1100, q: 0.8, gain: 0.26, duration: 0.022, impulse: true });
+    spawnOsc(ctx, dest, { type: 'triangle', startFreq: 175, endFreq: 96, gain: 0.28, duration: 0.048 });
+    spawnOsc(ctx, dest, { type: 'triangle', startFreq: 138, endFreq: 92, gain: 0.14, delay: 0.014, duration: 0.045 });
     return;
   }
 
   const sampleKey = resolveSampleKeyForAction(variant, activeSoundProfile);
-  if (playSample(ctx, dest, sampleKey, { gain: variant === 'keySpace' ? 0.96 : 0.9, rate: pitch })) {
+  if (playSample(ctx, dest, sampleKey, { gain: variant === 'keySpace' ? 0.76 : 0.72, rate: pitch })) {
     return;
   }
 
@@ -892,8 +908,8 @@ function dispatchGameTone(ctx, dest, type, profile) {
 
   if (profile === 'typing-race') {
     if (type === 'wordComplete') {
-      spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 2900, q: 1.6, gain: 0.28, duration: 0.016, impulse: true });
-      spawnOsc(ctx, dest, { type: 'sine', startFreq: 1567.98, endFreq: 1567.98, gain: 0.09, duration: 0.07 });
+      spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 2400, q: 1.5, gain: 0.14, duration: 0.014, impulse: true });
+      spawnOsc(ctx, dest, { type: 'sine', startFreq: 880, endFreq: 880, gain: 0.04, duration: 0.036 });
       return true;
     }
     if (type === 'win' || type === 'success') {
@@ -903,7 +919,8 @@ function dispatchGameTone(ctx, dest, type, profile) {
       return true;
     }
     if (type === 'tap' || type === 'click' || type === 'uiTap') {
-      playMechanicalKey(ctx, dest, 'key');
+      spawnNoise(ctx, dest, { filterType: 'bandpass', freq: 2600, q: 1.5, gain: 0.18, duration: 0.015, impulse: true });
+      spawnOsc(ctx, dest, { type: 'triangle', startFreq: 640, endFreq: 420, gain: 0.15, duration: 0.038 });
       return true;
     }
   }

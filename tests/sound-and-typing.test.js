@@ -315,4 +315,99 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
     window.Audio = origHtmlAudio;
     Object.defineProperty(navigator, 'audioSession', { configurable: true, value: origAudioSession, writable: true });
   });
+
+  it('plays a damped keycap thock on keyError without quiz-wrong buzzer, tightens pitch jitter, and keeps UI clicks clean', async () => {
+    const mockCtx = createMockAudioContext('running');
+    window.AudioContext = vi.fn(function MockAudioContext() { return mockCtx; });
+    mockCtx.decodeAudioData = vi.fn((ab) => {
+      const url = Buffer.from(ab).toString('utf8');
+      return Promise.resolve({ duration: url.includes('quiz-wrong') ? 0.28 : 0.045, sampleRate: 32000, _srcUrl: url });
+    });
+    globalThis.fetch = vi.fn((url) => Promise.resolve({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(Uint8Array.from(Buffer.from(url, 'utf8')).buffer)
+    }));
+
+    setSoundProfile('typing-race');
+    await preloadSoundProfile('typing-race', { force: true });
+
+    const fetchedUrls = globalThis.fetch.mock.calls.map(([u]) => String(u));
+    expect(fetchedUrls.some((u) => u.includes('quiz-wrong'))).toBe(false);
+    expect(fetchedUrls.some((u) => u.includes('ui-click.wav'))).toBe(true);
+
+    // 1) Typo plays single damped keycap thock, NOT quiz-wrong buzzer
+    const errBufStart = mockCtx._bufferSources.length;
+    const errFiltStart = mockCtx._filterNodes.length;
+    playTone('keyError', 'typing-race');
+    expect(mockCtx._bufferSources.length - errBufStart).toBe(1);
+    const errSrc = mockCtx._bufferSources[errBufStart];
+    expect(errSrc.buffer._srcUrl).toContain('tr-mech-');
+    expect(errSrc.buffer._srcUrl).not.toContain('quiz-wrong');
+    expect(errSrc.playbackRate.value).toBeCloseTo(0.84, 2);
+    const errFilter = mockCtx._filterNodes[errFiltStart];
+    expect(errFilter.type).toBe('lowpass');
+    expect(errFilter.frequency.setValueAtTime.mock.calls[0][0]).toBeLessThanOrEqual(1000);
+
+    // 2) Consecutive normal keystrokes strictly alternate key1/key2 and stay within tight ±2.5% playbackRate range
+    const keyStart = mockCtx._bufferSources.length;
+    for (let i = 0; i < 8; i += 1) {
+      playTone('key', 'typing-race');
+    }
+    const keyNodes = mockCtx._bufferSources.slice(keyStart);
+    const keyRates = keyNodes.map((n) => n.playbackRate.value);
+    const keyUrls = keyNodes.map((n) => n.buffer._srcUrl);
+    expect(keyRates.every((r) => r >= 0.97 && r <= 1.03)).toBe(true);
+    for (let i = 1; i < keyUrls.length; i += 1) {
+      expect(keyUrls[i]).not.toBe(keyUrls[i - 1]);
+    }
+
+    // 3) UI button tap in Typing Race plays ui-click rather than random keyboard keys
+    const tapStart = mockCtx._bufferSources.length;
+    playTone('tap', 'typing-race');
+    expect(mockCtx._bufferSources.length - tapStart).toBe(1);
+    expect(mockCtx._bufferSources[tapStart].buffer._srcUrl).toContain('ui-click.wav');
+  });
+
+  it('keeps all Typing Race WAV samples balanced in active loudness with crisp instant onsets', () => {
+    const sfxDir = path.resolve(process.cwd(), 'public/sfx');
+    const readStats = (filename) => {
+      const buf = fs.readFileSync(path.join(sfxDir, filename));
+      expect(buf.readUInt16LE(20)).toBe(1); // PCM format
+      const sr = buf.readUInt32LE(24);
+      const dataSize = buf.readUInt32LE(40);
+      const numSamples = Math.floor(dataSize / 2);
+      const samples = [];
+      let peak = 0;
+      for (let i = 0; i < numSamples; i += 1) {
+        const s = buf.readInt16LE(44 + i * 2) / 32768;
+        samples.push(s);
+        peak = Math.max(peak, Math.abs(s));
+      }
+      const coreCount = Math.min(numSamples, Math.floor(sr * 0.04));
+      const coreSq = samples.slice(0, coreCount).reduce((acc, x) => acc + x * x, 0);
+      const coreRms = Math.sqrt(coreSq / Math.max(1, coreCount));
+      const onsetIdx = samples.findIndex((x) => Math.abs(x) >= 0.2 * peak);
+      const onsetMs = onsetIdx >= 0 ? (onsetIdx / sr) * 1000 : 0;
+      const durMs = (numSamples / sr) * 1000;
+      return { sr, peak, coreRms, onsetMs, durMs };
+    };
+
+    ['tr-mech', 'tr-creamy', 'tr-tw'].forEach((prefix) => {
+      const k1 = readStats(`${prefix}-1.wav`);
+      const k2 = readStats(`${prefix}-2.wav`);
+      const sp = readStats(`${prefix}-space.wav`);
+      const dl = readStats(`${prefix}-del.wav`);
+
+      [k1, k2, sp, dl].forEach((st) => {
+        expect(st.durMs).toBeLessThanOrEqual(105);
+        expect(st.onsetMs).toBeLessThanOrEqual(10);
+        expect(st.peak).toBeGreaterThanOrEqual(0.5);
+        expect(st.peak).toBeLessThanOrEqual(0.92);
+      });
+
+      const ratio = k1.coreRms / Math.max(1e-6, k2.coreRms);
+      expect(ratio).toBeGreaterThanOrEqual(0.8);
+      expect(ratio).toBeLessThanOrEqual(1.25);
+    });
+  });
 });
