@@ -69,11 +69,13 @@ export function renderFloatingShell({ isPlayShell = false } = {}) {
         type="button"
         id="mindora-fab-btn"
         class="floating-fab liquid-glass"
+        data-favorites-dock="true"
         aria-expanded="false"
         aria-controls="mindora-fab-menu"
         aria-label="${escapeHtml(isId ? 'Menu Aksi Cepat' : 'Quick Actions')}"
       >
         ${iconSvg('plus', 20)}
+        <span class="floating-fab__count tabular-nums" data-favorites-count ${favCount === 0 ? 'hidden' : ''}>${favCount}</span>
       </button>
     </div>
   `;
@@ -83,6 +85,9 @@ export function updateFavoritesDockCount() {
   const count = getFavorites().length;
   document.querySelectorAll('[data-favorites-count]').forEach((el) => {
     el.textContent = String(count);
+    if (el.classList.contains('floating-fab__count')) {
+      el.hidden = count === 0;
+    }
   });
 }
 

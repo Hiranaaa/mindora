@@ -3058,8 +3058,10 @@
   }
 
   .sudoku-tool-btn {
-    min-height: 48px;
-    font-size: 0.68rem;
+    min-height: 46px;
+    padding: 5px 2px;
+    font-size: 0.63rem;
+    white-space: nowrap;
   }
 
   .sudoku-pad-btn {
