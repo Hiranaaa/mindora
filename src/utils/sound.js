@@ -42,6 +42,7 @@ export const SAMPLE_FILES = {
   'tr-tw-space': 'tr-tw-space.wav',
   'tr-tw-del': 'tr-tw-del.wav',
   'tr-bell': 'tr-bell.wav',
+  'tr-error': 'tr-error.wav',
   'card-play': 'card-play.wav',
   'card-slide': 'card-slide.wav',
   'card-shuffle': 'card-shuffle.wav',
@@ -73,7 +74,7 @@ export const SAMPLE_FILES = {
 const PROFILE_PRELOADS = {
   global: ['ui-click'],
   'typing-race': [
-    'tr-mech-1', 'tr-mech-2', 'tr-mech-space', 'tr-mech-del', 'tr-bell',
+    'tr-mech-1', 'tr-mech-2', 'tr-mech-space', 'tr-mech-del', 'tr-bell', 'tr-error',
     'tr-creamy-1', 'tr-creamy-2', 'tr-creamy-space', 'tr-creamy-del',
     'tr-tw-1', 'tr-tw-2', 'tr-tw-space', 'tr-tw-del',
     'ui-click'
@@ -446,14 +447,7 @@ function resolveSampleKeyForAction(type, profile) {
     return `${prefix}-${(keyStrokeSeq % 2) + 1}`;
   }
 
-  if (type === 'keyError') {
-    const prefix = activeTypingStyle === 'creamy'
-      ? 'tr-creamy'
-      : activeTypingStyle === 'typewriter'
-        ? 'tr-tw'
-        : 'tr-mech';
-    return `${prefix}-del`;
-  }
+  if (type === 'keyError') return 'tr-error';
 
   if (profile === 'typing-race') {
     if (type === 'win' || type === 'success') return 'tr-bell';
@@ -793,8 +787,8 @@ function playMechanicalKey(ctx, dest, variant = 'key') {
   const pitch = organicCurve[pitchStepCursor % organicCurve.length] * (0.994 + Math.random() * 0.012);
 
   if (variant === 'keyError') {
-    const sampleKey = resolveSampleKeyForAction('key', activeSoundProfile);
-    if (playSample(ctx, dest, sampleKey, { gain: 0.68, rate: 0.85, lowpassHz: 950 })) {
+    const errRate = 0.98 + (Math.random() - 0.5) * 0.04;
+    if (playSample(ctx, dest, 'tr-error', { gain: 0.78, rate: errRate })) {
       return;
     }
 

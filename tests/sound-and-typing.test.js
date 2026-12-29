@@ -335,18 +335,17 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
     expect(fetchedUrls.some((u) => u.includes('quiz-wrong'))).toBe(false);
     expect(fetchedUrls.some((u) => u.includes('ui-click.wav'))).toBe(true);
 
-    // 1) Typo plays single damped keycap thock, NOT quiz-wrong buzzer
+    // 1) Typo plays dry tactile tr-error.wav without quiz-wrong buzzer or muddy lowpass choke
     const errBufStart = mockCtx._bufferSources.length;
     const errFiltStart = mockCtx._filterNodes.length;
     playTone('keyError', 'typing-race');
     expect(mockCtx._bufferSources.length - errBufStart).toBe(1);
     const errSrc = mockCtx._bufferSources[errBufStart];
-    expect(errSrc.buffer._srcUrl).toContain('tr-mech-');
+    expect(errSrc.buffer._srcUrl).toContain('tr-error.wav');
     expect(errSrc.buffer._srcUrl).not.toContain('quiz-wrong');
-    expect(errSrc.playbackRate.value).toBeCloseTo(0.85, 2);
-    const errFilter = mockCtx._filterNodes[errFiltStart];
-    expect(errFilter.type).toBe('lowpass');
-    expect(errFilter.frequency.setValueAtTime.mock.calls[0][0]).toBeLessThanOrEqual(1000);
+    expect(errSrc.playbackRate.value).toBeGreaterThanOrEqual(0.95);
+    expect(errSrc.playbackRate.value).toBeLessThanOrEqual(1.02);
+    expect(mockCtx._filterNodes.length).toBe(errFiltStart);
 
     // 2) Consecutive normal keystrokes strictly alternate key1/key2 and stay within tight ±2.5% playbackRate range
     const keyStart = mockCtx._bufferSources.length;
@@ -393,6 +392,12 @@ describe('Web Audio sound engine, iOS unlock & Typing Race key SFX', () => {
       const durMs = (numSamples / sr) * 1000;
       return { sr, peak, coreRms, fullRms, onsetMs, durMs };
     };
+
+    const errStat = readStats('tr-error.wav');
+    expect(errStat.durMs).toBeLessThanOrEqual(80);
+    expect(errStat.onsetMs).toBeLessThanOrEqual(5);
+    expect(errStat.peak).toBeGreaterThanOrEqual(0.45);
+    expect(errStat.peak).toBeLessThanOrEqual(0.85);
 
     ['tr-mech', 'tr-creamy', 'tr-tw'].forEach((prefix) => {
       const k1 = readStats(`${prefix}-1.wav`);
