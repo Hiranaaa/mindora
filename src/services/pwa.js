@@ -36,7 +36,7 @@ export async function refreshOfflineCacheCount() {
     const cache = await window.caches.open(activeKey);
     const entries = await cache.keys();
     offlineStatus = {
-      offlineReady: entries.length >= 4,
+      offlineReady: entries.length >= 6 && (offlineStatus.totalCount === 0 || entries.length >= Math.min(offlineStatus.totalCount, 80)),
       cachedCount: entries.length,
       totalCount: Math.max(offlineStatus.totalCount, entries.length)
     };
@@ -152,6 +152,9 @@ export function initPwaSupport() {
     navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
       .then((reg) => {
         swRegistration = reg;
+        if (isOnlineNow()) {
+          reg.update?.().catch(() => {});
+        }
         reg.addEventListener?.('updatefound', () => {
           const worker = reg.installing;
           worker?.addEventListener('statechange', () => {
@@ -166,6 +169,12 @@ export function initPwaSupport() {
       .catch(() => {
         // Silent in restricted/sandbox preview contexts
       });
+
+    document.addEventListener?.('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isOnlineNow() && swRegistration?.update) {
+        swRegistration.update().catch(() => {});
+      }
+    });
   }
 }
 

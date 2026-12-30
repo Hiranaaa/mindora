@@ -438,3 +438,4 @@ if (shouldWarnStorage()) {
 
 window.addEventListener('hashchange', renderApp);
 renderApp();
+if (typeof window !== 'undefined') window.__MINDORA_MOUNTED__ = true;

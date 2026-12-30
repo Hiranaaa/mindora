@@ -19,6 +19,16 @@ function collectDistFiles(dir, baseDir = dir) {
   return results;
 }
 
+function isCriticalDistFile(rel) {
+  return (
+    rel === 'index.html' ||
+    rel === 'favicon.svg' ||
+    rel === 'manifest.webmanifest' ||
+    rel === 'icons/icon-192.png' ||
+    /^assets\/[^/]+\.(?:js|css)$/i.test(rel)
+  );
+}
+
 function mindoraOfflinePrecachePlugin() {
   return {
     name: 'mindora-offline-precache',
@@ -36,7 +46,12 @@ function mindoraOfflinePrecachePlugin() {
       }
       const version = hash.digest('hex').slice(0, 10);
       const cacheName = `mindora-offline-${version}`;
-      const precacheUrls = Array.from(new Set(['./', ...files.map((rel) => `./${rel}`)]));
+
+      const criticalFiles = files.filter(isCriticalDistFile);
+      const mediaFiles = files.filter((rel) => !isCriticalDistFile(rel));
+
+      const criticalUrls = Array.from(new Set(['./', './index.html', ...criticalFiles.map((rel) => `./${rel}`)]));
+      const mediaUrls = mediaFiles.map((rel) => `./${rel}`);
 
       let swCode = fs.readFileSync(swPath, 'utf8');
       swCode = swCode.replace(
@@ -44,8 +59,12 @@ function mindoraOfflinePrecachePlugin() {
         `/* __MINDORA_CACHE_NAME__ */ '${cacheName}'`
       );
       swCode = swCode.replace(
+        /\/\* __MINDORA_CRITICAL_START__ \*\/[\s\S]*?\/\* __MINDORA_CRITICAL_END__ \*\//,
+        `/* __MINDORA_CRITICAL_START__ */\n${JSON.stringify(criticalUrls, null, 2)}\n/* __MINDORA_CRITICAL_END__ */`
+      );
+      swCode = swCode.replace(
         /\/\* __MINDORA_PRECACHE_START__ \*\/[\s\S]*?\/\* __MINDORA_PRECACHE_END__ \*\//,
-        `/* __MINDORA_PRECACHE_START__ */\n${JSON.stringify(precacheUrls, null, 2)}\n/* __MINDORA_PRECACHE_END__ */`
+        `/* __MINDORA_PRECACHE_START__ */\n${JSON.stringify(mediaUrls, null, 2)}\n/* __MINDORA_PRECACHE_END__ */`
       );
       fs.writeFileSync(swPath, swCode, 'utf8');
     }

@@ -1,43 +1,62 @@
 const CACHE_NAME = /* __MINDORA_CACHE_NAME__ */ 'mindora-offline-dev';
 const RUNTIME_FONTS = 'mindora-fonts-v1';
-const PRECACHE_ASSETS = /* __MINDORA_PRECACHE_START__ */ [
+
+const CRITICAL_ASSETS = /* __MINDORA_CRITICAL_START__ */ [
   './',
   './index.html',
   './favicon.svg',
   './manifest.webmanifest',
-  './icons/icon-192.png',
+  './icons/icon-192.png'
+] /* __MINDORA_CRITICAL_END__ */;
+
+const PRECACHE_ASSETS = /* __MINDORA_PRECACHE_START__ */ [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png'
 ] /* __MINDORA_PRECACHE_END__ */;
 
-async function precacheAssetList(cache, urls) {
-  const BATCH_SIZE = 10;
-  let stored = 0;
+function toCleanResponse(res) {
+  if (!res || !res.redirected) return res;
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: new Headers(res.headers)
+  });
+}
 
+async function precacheCriticalAssets(cache) {
+  await Promise.all(
+    CRITICAL_ASSETS.map(async (url) => {
+      const req = new Request(url, { cache: 'reload' });
+      const res = await fetch(req);
+      if (!res || !res.ok) {
+        throw new Error(`Critical precache failed for ${url}`);
+      }
+      const clean = toCleanResponse(res);
+      await cache.put(url, clean);
+    })
+  );
+}
+
+async function precacheMediaAssets(cache, urls) {
+  const BATCH_SIZE = 10;
   for (let i = 0; i < urls.length; i += BATCH_SIZE) {
     const batch = urls.slice(i, i + BATCH_SIZE);
     await Promise.all(
       batch.map(async (url) => {
         try {
           const existing = await cache.match(url, { ignoreSearch: true });
-          if (existing) {
-            stored += 1;
-            return;
-          }
+          if (existing) return;
           const req = new Request(url, { cache: 'reload' });
           const res = await fetch(req);
           if (res && res.ok) {
-            await cache.put(url, res);
-            stored += 1;
+            await cache.put(url, toCleanResponse(res));
           }
         } catch {
-          // Skip transient miss; core shell keeps activating cleanly
+          // Optional media retryable via MINDORA_PRECACHE_ALL
         }
       })
     );
   }
-
-  return stored;
 }
 
 async function broadcastStatus(payload) {
@@ -66,9 +85,8 @@ async function matchCachedFallback(request, url) {
   return (
     (await cache.match(request, { ignoreSearch: true })) ||
     (await cache.match(url.pathname, { ignoreSearch: true })) ||
-    (await caches.match(request, { ignoreSearch: true })) ||
     (await cache.match('./index.html', { ignoreSearch: true })) ||
-    (await cache.match('./'))
+    (await cache.match('./', { ignoreSearch: true }))
   );
 }
 
@@ -76,16 +94,17 @@ async function handleNavigateRequest(request, url) {
   const cache = await caches.open(CACHE_NAME);
   let timerId;
   const timeoutPromise = new Promise((resolve) => {
-    timerId = setTimeout(() => resolve(null), 2500);
+    timerId = setTimeout(() => resolve(null), 2200);
   });
 
   try {
     const netRes = await Promise.race([
       fetch(request).then(async (res) => {
         if (res && res.ok) {
-          await cache.put('./index.html', res.clone()).catch(() => {});
+          const clean = toCleanResponse(res.clone());
+          await cache.put('./index.html', clean.clone()).catch(() => {});
           if (url.pathname === '/' || url.pathname.endsWith('/index.html')) {
-            await cache.put('./', res.clone()).catch(() => {});
+            await cache.put('./', clean).catch(() => {});
           }
         }
         return res;
@@ -93,21 +112,21 @@ async function handleNavigateRequest(request, url) {
       timeoutPromise
     ]);
     clearTimeout(timerId);
-    if (netRes && netRes.ok) return netRes;
+    if (netRes && netRes.ok) return toCleanResponse(netRes);
   } catch {
     clearTimeout(timerId);
   }
 
   const fallback = await matchCachedFallback(request, url);
-  return fallback || new Response('Offline cache missing. Reload once when online.', {
-    status: 503,
-    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-  });
+  return fallback ? toCleanResponse(fallback) : new Response(
+    '<!DOCTYPE html><html><body style="font-family:system-ui;padding:32px;text-align:center;"><h2>MINDORA Offline</h2><p>Buka sekali selagi online untuk menyimpan game offline.</p><button onclick="location.reload()" style="padding:10px 18px;border-radius:10px;border:0;background:#2563EB;color:#fff;font-weight:700;">Muat Ulang</button></body></html>',
+    { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+  );
 }
 
 async function handleStaticRequest(event, request, url) {
   const cache = await caches.open(CACHE_NAME);
-  let cached =
+  const cached =
     (await cache.match(request, { ignoreSearch: true })) ||
     (await cache.match(url.pathname, { ignoreSearch: true })) ||
     (await caches.match(request, { ignoreSearch: true }));
@@ -117,24 +136,26 @@ async function handleStaticRequest(event, request, url) {
     if (!isImmutableBundle && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       event.waitUntil(
         fetch(request)
-          .then((res) => (res && res.ok ? cache.put(request, res.clone()) : null))
+          .then((res) => (res && res.ok ? cache.put(request, toCleanResponse(res.clone())) : null))
           .catch(() => {})
       );
     }
     if (request.headers.has('range')) {
       return buildRangeResponse(cached, request.headers.get('range'));
     }
-    return cached;
+    return toCleanResponse(cached);
   }
 
   try {
     const cleanReq = request.headers.has('range') ? new Request(request.url) : request;
     const netRes = await fetch(cleanReq);
     if (netRes && netRes.ok) {
-      await cache.put(cleanReq, netRes.clone()).catch(() => {});
+      const clean = toCleanResponse(netRes);
+      await cache.put(cleanReq, clean.clone()).catch(() => {});
       if (request.headers.has('range')) {
-        return buildRangeResponse(netRes, request.headers.get('range'));
+        return buildRangeResponse(clean, request.headers.get('range'));
       }
+      return clean;
     }
     return netRes;
   } catch {
@@ -149,21 +170,30 @@ async function handleStaticRequest(event, request, url) {
 async function handleFontRequest(request) {
   const fontCache = await caches.open(RUNTIME_FONTS);
   const cached = await fontCache.match(request);
-  const netPromise = fetch(request)
-    .then((res) => {
-      if (res && (res.ok || res.type === 'opaque')) {
-        fontCache.put(request, res.clone()).catch(() => {});
-      }
-      return res;
-    })
-    .catch(() => cached || Response.error());
-  return cached || netPromise;
+  if (cached) return cached;
+
+  try {
+    const res = await fetch(request);
+    if (res && (res.ok || res.type === 'opaque')) {
+      await fontCache.put(request, res.clone()).catch(() => {});
+    }
+    return res;
+  } catch {
+    const isCss = request.url.includes('fonts.googleapis.com');
+    return new Response('', {
+      status: 200,
+      headers: { 'Content-Type': isCss ? 'text/css; charset=utf-8' : 'application/octet-stream' }
+    });
+  }
 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => precacheAssetList(cache, PRECACHE_ASSETS))
+      .then(async (cache) => {
+        await precacheCriticalAssets(cache);
+        await precacheMediaAssets(cache, PRECACHE_ASSETS);
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -180,11 +210,12 @@ self.addEventListener('activate', (event) => {
       .then(async () => {
         const cache = await caches.open(CACHE_NAME);
         const keys = await cache.keys();
+        const total = CRITICAL_ASSETS.length + PRECACHE_ASSETS.length;
         await broadcastStatus({
           type: 'MINDORA_OFFLINE_STATUS',
-          ready: keys.length > 0,
+          ready: keys.length >= CRITICAL_ASSETS.length,
           cachedCount: keys.length,
-          totalCount: PRECACHE_ASSETS.length
+          totalCount: total
         });
       })
   );
@@ -200,13 +231,15 @@ self.addEventListener('message', (event) => {
   if (data.type === 'MINDORA_PRECACHE_ALL') {
     event.waitUntil(
       caches.open(CACHE_NAME).then(async (cache) => {
-        await precacheAssetList(cache, PRECACHE_ASSETS);
+        await precacheCriticalAssets(cache);
+        await precacheMediaAssets(cache, PRECACHE_ASSETS);
         const keys = await cache.keys();
+        const total = CRITICAL_ASSETS.length + PRECACHE_ASSETS.length;
         await broadcastStatus({
           type: 'MINDORA_OFFLINE_STATUS',
-          ready: keys.length > 0,
+          ready: keys.length >= CRITICAL_ASSETS.length,
           cachedCount: keys.length,
-          totalCount: PRECACHE_ASSETS.length
+          totalCount: total
         });
       })
     );
