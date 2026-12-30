@@ -179,7 +179,7 @@ export function renderFooter() {
       <div class="container site-footer__inner">
         <div class="site-footer__brand">
           <strong style="font-family:var(--font-display);font-size:1rem;">MINDORA &bull; ${isId ? 'Game Papan, Teka-Teki &amp; Asah Otak Instan' : 'Instant Board, Puzzle &amp; Brain Games'}</strong>
-          <p class="site-footer__tagline">${isId ? '21 game berlevel 1–10 &bull; Tanpa login, tanpa iklan &bull; Progres tersimpan lokal.' : '21 handcrafted browser games with Levels 1–10 &bull; Zero sign-up, zero ads &bull; Progress saved locally.'}</p>
+          <p class="site-footer__tagline">${isId ? '21 game berlevel 1–10 &bull; Tanpa login, tanpa iklan &bull; Progres tersimpan lokal.' : '21 handcrafted browser games with Levels 1–10 &bull; No signup, zero ads &bull; Progress saved locally.'}</p>
         </div>
         <nav class="site-footer__links" aria-label="Footer">
           <a href="#/about" class="site-footer__link">${escapeHtml(t('nav.about'))}</a>

@@ -76,7 +76,7 @@ export function renderProfilePage({ onProfileChange } = {}) {
       <div class="notice-banner" style="margin-bottom:var(--space-6);">
         <span class="notice-banner__icon">${iconSvg('info', 18)}</span>
         <p>
-          <strong>Private Local Play Pass:</strong> Your display name, mascot avatar, XP, calendar streak, and match log are saved strictly in this browser with zero sign-up or tracking.
+          <strong>Private Local Play Pass:</strong> Your display name, mascot avatar, XP, calendar streak, and match log are saved strictly in this browser with no signup or tracking.
         </p>
       </div>
 

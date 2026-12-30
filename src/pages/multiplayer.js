@@ -468,7 +468,7 @@ export function renderCreateRoomPage() {
         <div class="section-header__copy">
           <span class="section-kicker">Custom Match Builder</span>
           <h1 id="create-room-heading" class="section-h2" style="font-size:clamp(1.75rem,3vw,2.4rem);">Configure a Table</h1>
-          <p class="section-subtitle">Pick an arena game — table size and clock controls adapt automatically to each game’s rules.</p>
+          <p class="section-subtitle">Pick an arena game. Table size and clock controls adapt automatically to each game’s rules.</p>
         </div>
       </div>
 

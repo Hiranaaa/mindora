@@ -435,7 +435,7 @@ export function renderHomePage() {
             const count = catId === 'all' ? featuredGames.length : GAMES_CATALOG.filter((g) => g.category === catId).length;
             featuredSub.textContent = catId === 'all'
               ? t('home.featuredSub')
-              : (isId ? `Menampilkan ${count} game di kategori ini.` : `Showing ${count} games in this category — tap any tile to play.`);
+              : (isId ? `Menampilkan ${count} game di kategori ini.` : `Showing ${count} games in this category. Tap any tile to play.`);
           }
           if (allLink) {
             allLink.setAttribute('href', catId === 'all' ? '#/games' : `#/games?category=${encodeURIComponent(catId)}`);
