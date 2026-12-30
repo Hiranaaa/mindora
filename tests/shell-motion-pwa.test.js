@@ -99,6 +99,12 @@ describe('MINDORA v4 Shell, Favorites, Search, Motion & PWA', () => {
 
     const indexHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     expect(indexHtml).toContain('manifest.webmanifest');
+
+    const swSource = fs.readFileSync(swPath, 'utf8');
+    expect(swSource).toContain('__MINDORA_CACHE_NAME__');
+    expect(swSource).toContain('__MINDORA_PRECACHE_START__');
+    expect(swSource).toContain('MINDORA_PRECACHE_ALL');
+    expect(swSource).toContain('buildRangeResponse');
   });
 
   it('animates or immediately resolves counters respecting reduced-motion', () => {

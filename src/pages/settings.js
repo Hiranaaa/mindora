@@ -2,7 +2,7 @@ import { openConfirmModal } from '../components/modal.js';
 import { showToast } from '../components/toast.js';
 import { ensureGuestProfile } from '../services/guest.js';
 import { getLanguage, setLanguage, t } from '../services/i18n.js';
-import { getPwaInstallState, promptPwaInstall } from '../services/pwa.js';
+import { getPwaInstallState, onPwaStateChange, promptPwaInstall, refreshOfflineCacheCount, syncOfflineCache } from '../services/pwa.js';
 import { getSettings, resetAllLocalProgress, saveSettings } from '../services/storage.js';
 import { escapeHtml, iconSvg } from '../utils/helpers.js';
 import { navigateTo } from '../utils/router.js';
@@ -80,6 +80,24 @@ export function renderSettingsPage({ onReset, onThemeChange, onLanguageChange } 
           </button>
         </div>
 
+        <div class="setting-row">
+          <div>
+            <strong style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--font-display);">
+              <span>${escapeHtml(t('settings.offlineTitle'))}</span>
+              <span class="badge ${pwa.offlineReady ? 'badge--teal' : 'badge--neutral'}" id="settings-offline-badge">
+                ${escapeHtml(pwa.offlineReady ? `✓ ${t('settings.offlineReady')}${pwa.cachedCount ? ` (${pwa.cachedCount})` : ''}` : t('settings.offlinePending'))}
+              </span>
+            </strong>
+            <span style="font-size:0.875rem;color:var(--ink-secondary);">
+              ${escapeHtml(t('settings.offlineDesc'))}
+            </span>
+          </div>
+          <button type="button" class="btn btn--secondary btn--sm" id="settings-offline-sync-btn">
+            ${iconSvg('refresh', 15)}
+            <span>${escapeHtml(t('settings.offlineSyncBtn'))}</span>
+          </button>
+        </div>
+
         <div class="setting-row" style="border-color:var(--status-danger);background-color:var(--status-danger-soft);">
           <div>
             <strong style="display:block;font-family:var(--font-display);color:var(--status-danger);">${escapeHtml(t('settings.resetTitle'))}</strong>
@@ -99,6 +117,18 @@ export function renderSettingsPage({ onReset, onThemeChange, onLanguageChange } 
   return {
     html,
     onMount(container) {
+      const offlineBadge = container.querySelector('#settings-offline-badge');
+      const syncOfflineBadge = (state) => {
+        if (!offlineBadge) return;
+        const ready = Boolean(state?.offlineReady);
+        offlineBadge.className = `badge ${ready ? 'badge--teal' : 'badge--neutral'}`;
+        offlineBadge.textContent = ready
+          ? `✓ ${t('settings.offlineReady')}${state.cachedCount ? ` (${state.cachedCount})` : ''}`
+          : t('settings.offlinePending');
+      };
+      const unsubscribePwa = onPwaStateChange(syncOfflineBadge);
+      refreshOfflineCacheCount().then(() => syncOfflineBadge(getPwaInstallState()));
+
       container.querySelectorAll('[data-pick-lang]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const picked = btn.getAttribute('data-pick-lang');
@@ -142,6 +172,15 @@ export function renderSettingsPage({ onReset, onThemeChange, onLanguageChange } 
         }
       });
 
+      container.querySelector('#settings-offline-sync-btn')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        const res = await syncOfflineCache();
+        syncOfflineBadge(getPwaInstallState());
+        showToast({ message: res.message, type: res.ok ? 'success' : 'info', duration: 4200 });
+        btn.disabled = false;
+      });
+
       container.querySelector('#settings-reset-btn')?.addEventListener('click', () => {
         openConfirmModal({
           title: lang === 'id' ? 'Reset Semua Data Lokal?' : 'Reset All Local Progress?',
@@ -163,6 +202,10 @@ export function renderSettingsPage({ onReset, onThemeChange, onLanguageChange } 
           }
         });
       });
+
+      return () => {
+        unsubscribePwa();
+      };
     }
   };
 }

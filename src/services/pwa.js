@@ -2,7 +2,17 @@ import { getLanguage } from './i18n.js';
 
 let deferredPrompt = null;
 let swRegistration = null;
+let offlineStatus = {
+  offlineReady: false,
+  cachedCount: 0,
+  totalCount: 0
+};
 const listeners = new Set();
+
+function isOnlineNow() {
+  if (typeof navigator === 'undefined' || typeof navigator.onLine !== 'boolean') return true;
+  return navigator.onLine;
+}
 
 function notifyListeners() {
   const state = getPwaInstallState();
@@ -13,6 +23,28 @@ function notifyListeners() {
       // Ignore subscriber error
     }
   });
+}
+
+export async function refreshOfflineCacheCount() {
+  if (typeof window === 'undefined' || !('caches' in window)) {
+    return offlineStatus;
+  }
+  try {
+    const keys = await window.caches.keys();
+    const activeKey = keys.find((k) => k.startsWith('mindora-offline-')) || keys.find((k) => k.startsWith('mindora-'));
+    if (!activeKey) return offlineStatus;
+    const cache = await window.caches.open(activeKey);
+    const entries = await cache.keys();
+    offlineStatus = {
+      offlineReady: entries.length >= 4,
+      cachedCount: entries.length,
+      totalCount: Math.max(offlineStatus.totalCount, entries.length)
+    };
+    notifyListeners();
+    return offlineStatus;
+  } catch {
+    return offlineStatus;
+  }
 }
 
 export function isStandaloneMode() {
@@ -31,12 +63,17 @@ export function isIosSafariHintNeeded() {
 }
 
 export function getPwaInstallState() {
+  const swControlled = typeof navigator !== 'undefined' && Boolean(navigator.serviceWorker?.controller);
   return {
     supported: typeof window !== 'undefined' && ('serviceWorker' in navigator),
     installed: isStandaloneMode(),
     canPrompt: Boolean(deferredPrompt),
     iosHint: isIosSafariHintNeeded(),
-    swRegistered: Boolean(swRegistration)
+    swRegistered: Boolean(swRegistration) || swControlled,
+    online: isOnlineNow(),
+    offlineReady: offlineStatus.offlineReady || swControlled,
+    cachedCount: offlineStatus.cachedCount,
+    totalCount: offlineStatus.totalCount
   };
 }
 
@@ -44,6 +81,38 @@ export function onPwaStateChange(callback) {
   if (typeof callback !== 'function') return () => {};
   listeners.add(callback);
   return () => listeners.delete(callback);
+}
+
+export async function syncOfflineCache() {
+  const isId = getLanguage() === 'id';
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    return {
+      ok: false,
+      message: isId ? 'Browser ini tidak mendukung Service Worker offline.' : 'Offline Service Worker is unsupported in this browser.'
+    };
+  }
+  try {
+    const reg = swRegistration || (await navigator.serviceWorker.getRegistration('./'));
+    const target = navigator.serviceWorker.controller || reg?.active || reg?.installing || reg?.waiting;
+    if (target) {
+      target.postMessage({ type: 'MINDORA_PRECACHE_ALL' });
+    }
+    await navigator.serviceWorker.ready;
+    await new Promise((r) => setTimeout(r, 250));
+    const status = await refreshOfflineCacheCount();
+    return {
+      ok: status.cachedCount > 0,
+      cachedCount: status.cachedCount,
+      message: status.cachedCount > 0
+        ? (isId ? `Mode offline siap (${status.cachedCount} aset tersimpan di perangkat).` : `Offline mode ready (${status.cachedCount} assets saved on device).`)
+        : (isId ? 'Cache offline sedang disiapkan di latar belakang.' : 'Offline cache is warming up in the background.')
+    };
+  } catch {
+    return {
+      ok: false,
+      message: isId ? 'Gagal memeriksa cache offline.' : 'Could not verify offline cache.'
+    };
+  }
 }
 
 export function initPwaSupport() {
@@ -60,10 +129,38 @@ export function initPwaSupport() {
     notifyListeners();
   });
 
+  window.addEventListener('online', notifyListeners);
+  window.addEventListener('offline', notifyListeners);
+
   if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-    navigator.serviceWorker.register('./sw.js', { scope: './' })
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      const data = event.data;
+      if (data && data.type === 'MINDORA_OFFLINE_STATUS') {
+        offlineStatus = {
+          offlineReady: Boolean(data.ready),
+          cachedCount: Number(data.cachedCount) || 0,
+          totalCount: Number(data.totalCount) || 0
+        };
+        notifyListeners();
+      }
+    });
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      refreshOfflineCacheCount();
+    });
+
+    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
       .then((reg) => {
         swRegistration = reg;
+        reg.addEventListener?.('updatefound', () => {
+          const worker = reg.installing;
+          worker?.addEventListener('statechange', () => {
+            if (worker.state === 'activated') {
+              refreshOfflineCacheCount();
+            }
+          });
+        });
+        refreshOfflineCacheCount();
         notifyListeners();
       })
       .catch(() => {

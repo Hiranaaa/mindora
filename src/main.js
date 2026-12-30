@@ -414,6 +414,15 @@ applySettingsToDocument();
 ensureGuestProfile();
 initPwaSupport();
 initGlobalScrollTracker();
+document.documentElement.toggleAttribute('data-offline', typeof navigator !== 'undefined' && navigator.onLine === false);
+window.addEventListener('offline', () => {
+  document.documentElement.setAttribute('data-offline', 'true');
+  showToast({ message: t('ui.offlineToast'), type: 'info', duration: 4500 });
+});
+window.addEventListener('online', () => {
+  document.documentElement.removeAttribute('data-offline');
+  showToast({ message: t('ui.onlineToast'), type: 'success', duration: 2800 });
+});
 bindCommandPaletteGlobalShortcuts((kind) => {
   if (kind === 'theme') syncThemeToggleControls();
   if (kind === 'sound') syncSoundToggleControls();
