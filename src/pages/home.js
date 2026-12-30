@@ -184,7 +184,7 @@ export function renderHomePage() {
           ${miniOptionsHtml}
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px;">
+        <div class="hero-showcase__foot" style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px;">
           <p id="hero-mini-feedback" style="font-size:0.79rem;font-weight:700;color:var(--ink-secondary);line-height:1.3;" aria-live="polite">
             ${escapeHtml(t('home.warmupPrompt'))}
           </p>

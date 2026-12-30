@@ -169,6 +169,11 @@ export function syncGlobalScrollState() {
   if (topBtn) {
     topBtn.hidden = scrollY < 320;
   }
+
+  const pill = document.getElementById('floating-resume-pill');
+  if (pill) {
+    pill.classList.toggle('is-docked', scrollY > 180);
+  }
 }
 
 export function initGlobalScrollTracker() {

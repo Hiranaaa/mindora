@@ -342,23 +342,24 @@
 
 .text-highlight {
   display: inline;
-  padding: 0 3px 1px;
+  padding: 0 3px 3px;
   border-radius: 4px;
-  background-image: linear-gradient(120deg, rgba(250, 204, 21, 0.36), rgba(250, 204, 21, 0.56));
+  background-image: linear-gradient(120deg, rgba(250, 204, 21, 0.34), rgba(250, 204, 21, 0.54));
   background-repeat: no-repeat;
-  background-position: 0 96%;
-  background-size: 100% 22%;
+  background-position: 0 100%;
+  background-size: 100% 4px;
 }
 
 .home-hero-banner .text-highlight,
 .arena-hero .text-highlight {
-  background-image: linear-gradient(120deg, rgba(250, 204, 21, 0.72), rgba(253, 224, 71, 0.88));
-  background-position: 0 97%;
-  background-size: 100% 18%;
+  padding: 0 2px 4px;
+  background-image: linear-gradient(120deg, rgba(250, 204, 21, 0.78), rgba(253, 224, 71, 0.94));
+  background-position: 0 100%;
+  background-size: 100% 3px;
 }
 
 [data-theme="dark"] .text-highlight {
-  background-image: linear-gradient(120deg, rgba(245, 166, 35, 0.34), rgba(245, 166, 35, 0.52));
+  background-image: linear-gradient(120deg, rgba(245, 166, 35, 0.42), rgba(245, 166, 35, 0.62));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -368,8 +369,8 @@
 }
 
 @keyframes mindora-text-mark {
-  from { background-size: 0% 22%; }
-  to { background-size: 100% 22%; }
+  from { background-size: 0% 4px; }
+  to { background-size: 100% 4px; }
 }
 
 /* 6. INTERACTIVE 3D FLIP CARD (Play Pass / Quick Stats) */
@@ -444,8 +445,9 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  padding-inline: 12px;
+  mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent);
 }
 
 .game-marquee__track {
@@ -910,7 +912,7 @@ dialog.mindora-dialog--command {
   position: fixed;
   left: 50%;
   bottom: 18px;
-  transform: translateX(-50%);
+  transform: translate(-50%, 16px);
   z-index: 46;
   display: inline-flex;
   align-items: center;
@@ -918,6 +920,15 @@ dialog.mindora-dialog--command {
   padding: 5px 8px;
   border-radius: 999px;
   max-width: calc(100vw - 92px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 240ms var(--ease-tactile);
+}
+
+.floating-pill.is-docked {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
 }
 
 .floating-pill__btn {
@@ -1129,11 +1140,22 @@ dialog.mindora-dialog--command {
     gap: 8px;
   }
 
+  .hero-showcase__foot {
+    padding-right: 52px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
   /* Compact Section Headers & Library Toolbar */
   .section-header {
     align-items: center;
     gap: 8px;
     margin-bottom: var(--space-3);
+  }
+
+  .section-header__meta {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .library-toolbar {

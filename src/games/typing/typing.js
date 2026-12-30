@@ -451,7 +451,7 @@ export function mountTypingRace(container, { game, roomConfig = null, shellContr
 
         <div class="field-group">
           <label for="tr-input" class="sr-only">${isId ? 'Ketik teks di sini' : 'Type the passage here'}</label>
-          <input id="tr-input" type="text" class="input-control tr-input" placeholder="${isId ? 'Klik di sini dan mulai mengetik — balapan dimulai saat tombol pertama ditekan' : 'Click here and start typing — the race begins with your first key'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+          <input id="tr-input" type="text" class="input-control tr-input" placeholder="${isId ? 'Ketik di sini untuk mulai...' : 'Type here to start the race...'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
           <p class="tr-hint">${isId ? 'Huruf salah menjadi merah — bisa lanjut atau tekan Backspace untuk memperbaiki. Selesaikan seluruh teks untuk menang.' : 'Wrong letters turn red — keep going or use Backspace to fix them. Finish the whole text to end the race.'}</p>
         </div>
       </div>

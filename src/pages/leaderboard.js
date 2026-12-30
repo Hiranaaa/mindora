@@ -38,7 +38,7 @@ export function renderLeaderboardPage() {
               : 'Compare your personal XP and win rate against MINDORA\'s Practice League challengers on this device.'}
           </p>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div class="section-header__meta" style="display:flex;align-items:center;gap:8px;">
           <span class="badge badge--navy">Local Practice League</span>
           <button
             type="button"
