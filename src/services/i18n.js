@@ -169,6 +169,7 @@ const DICT = {
     'settings.offlineSyncBtn': 'Sync Offline Cache',
     'ui.offlineToast': 'You are offline. All 21 games and local progress stay playable!',
     'ui.onlineToast': 'Back online!',
+    'ui.offlineReadyToast': 'Offline mode ready! All 21 games are saved on this device.',
 
     'ui.quickView': 'Quick View',
     'ui.saveFavorite': 'Save to Favorites',
@@ -360,6 +361,7 @@ const DICT = {
     'settings.offlineSyncBtn': 'Sinkronkan Cache',
     'ui.offlineToast': 'Kamu sedang offline. Seluruh 21 game dan progres lokal tetap bisa dimainkan!',
     'ui.onlineToast': 'Terhubung kembali ke internet!',
+    'ui.offlineReadyToast': 'Mode offline siap! Semua 21 game sudah tersimpan di perangkat ini.',
 
     'ui.quickView': 'Pratinjau',
     'ui.saveFavorite': 'Simpan ke Favorit',

@@ -4,6 +4,8 @@ let deferredPrompt = null;
 let swRegistration = null;
 let offlineStatus = {
   offlineReady: false,
+  fullReady: false,
+  cacheName: null,
   cachedCount: 0,
   totalCount: 0
 };
@@ -72,6 +74,8 @@ export function getPwaInstallState() {
     swRegistered: Boolean(swRegistration) || swControlled,
     online: isOnlineNow(),
     offlineReady: offlineStatus.offlineReady || swControlled,
+    fullReady: offlineStatus.fullReady,
+    cacheName: offlineStatus.cacheName,
     cachedCount: offlineStatus.cachedCount,
     totalCount: offlineStatus.totalCount
   };
@@ -138,6 +142,8 @@ export function initPwaSupport() {
       if (data && data.type === 'MINDORA_OFFLINE_STATUS') {
         offlineStatus = {
           offlineReady: Boolean(data.ready),
+          fullReady: Boolean(data.fullReady),
+          cacheName: data.cacheName || null,
           cachedCount: Number(data.cachedCount) || 0,
           totalCount: Number(data.totalCount) || 0
         };

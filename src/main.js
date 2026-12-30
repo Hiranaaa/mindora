@@ -39,7 +39,7 @@ import {
 import { toggleFavorite } from './services/favorites.js';
 import { ensureGuestProfile } from './services/guest.js';
 import { getLanguage, t, toggleLanguage } from './services/i18n.js';
-import { initPwaSupport } from './services/pwa.js';
+import { initPwaSupport, onPwaStateChange } from './services/pwa.js';
 import { applySettingsToDocument, getSettings, saveSettings, shouldWarnStorage, toggleTheme } from './services/storage.js';
 import { getGameById } from './utils/constants.js';
 import { flyToTarget } from './utils/fx.js';
@@ -413,6 +413,18 @@ initGlobalAudioUnlock();
 applySettingsToDocument();
 ensureGuestProfile();
 initPwaSupport();
+onPwaStateChange((pwaState) => {
+  if (!pwaState?.fullReady || !pwaState?.cacheName) return;
+  try {
+    const key = 'mindora_offline_toast_ver';
+    if (localStorage.getItem(key) !== pwaState.cacheName) {
+      localStorage.setItem(key, pwaState.cacheName);
+      showToast({ message: t('ui.offlineReadyToast'), type: 'success', duration: 4000 });
+    }
+  } catch {
+    // Ignore storage failure
+  }
+});
 initGlobalScrollTracker();
 document.documentElement.toggleAttribute('data-offline', typeof navigator !== 'undefined' && navigator.onLine === false);
 window.addEventListener('offline', () => {
