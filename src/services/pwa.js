@@ -87,6 +87,65 @@ export function onPwaStateChange(callback) {
   return () => listeners.delete(callback);
 }
 
+let warmupInFlight = null;
+
+export async function warmOfflineFromWindow() {
+  if (typeof window === 'undefined' || !('caches' in window) || !isOnlineNow()) {
+    return offlineStatus;
+  }
+  if (warmupInFlight) return warmupInFlight;
+
+  warmupInFlight = (async () => {
+    try {
+      const res = await fetch('./offline-manifest.json', { cache: 'no-store' });
+      if (!res || !res.ok) return offlineStatus;
+      const manifest = await res.json();
+      if (!manifest?.cacheName || !Array.isArray(manifest.assets) || !manifest.assets.length) {
+        return offlineStatus;
+      }
+
+      const cache = await window.caches.open(manifest.cacheName);
+      const total = manifest.assets.length;
+      const missing = [];
+      for (const url of manifest.assets) {
+        const hit = await cache.match(url, { ignoreSearch: true });
+        if (!hit) missing.push(url);
+      }
+
+      const BATCH = 8;
+      for (let i = 0; i < missing.length; i += BATCH) {
+        await Promise.all(
+          missing.slice(i, i + BATCH).map(async (url) => {
+            try {
+              const r = await fetch(url);
+              if (r && r.ok && !r.redirected) await cache.put(url, r);
+            } catch {
+              // Skip transient offline blip
+            }
+          })
+        );
+      }
+
+      const entries = await cache.keys();
+      offlineStatus = {
+        offlineReady: entries.length >= 6,
+        fullReady: entries.length >= total,
+        cacheName: manifest.cacheName,
+        cachedCount: entries.length,
+        totalCount: total
+      };
+      notifyListeners();
+      return offlineStatus;
+    } catch {
+      return offlineStatus;
+    } finally {
+      warmupInFlight = null;
+    }
+  })();
+
+  return warmupInFlight;
+}
+
 export async function syncOfflineCache() {
   const isId = getLanguage() === 'id';
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
@@ -102,7 +161,7 @@ export async function syncOfflineCache() {
       target.postMessage({ type: 'MINDORA_PRECACHE_ALL' });
     }
     await navigator.serviceWorker.ready;
-    await new Promise((r) => setTimeout(r, 250));
+    await warmOfflineFromWindow();
     const status = await refreshOfflineCacheCount();
     return {
       ok: status.cachedCount > 0,
@@ -133,10 +192,15 @@ export function initPwaSupport() {
     notifyListeners();
   });
 
-  window.addEventListener('online', notifyListeners);
+  window.addEventListener('online', () => {
+    notifyListeners();
+    warmOfflineFromWindow();
+  });
   window.addEventListener('offline', notifyListeners);
 
   if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+
     navigator.serviceWorker.addEventListener('message', (event) => {
       const data = event.data;
       if (data && data.type === 'MINDORA_OFFLINE_STATUS') {
@@ -152,7 +216,20 @@ export function initPwaSupport() {
     });
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) {
+        try {
+          if (!window.sessionStorage?.getItem('mindora_sw_reloaded')) {
+            window.sessionStorage?.setItem('mindora_sw_reloaded', '1');
+            window.location.reload();
+            return;
+          }
+        } catch {
+          window.location.reload();
+          return;
+        }
+      }
       refreshOfflineCacheCount();
+      warmOfflineFromWindow();
     });
 
     navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
@@ -166,9 +243,13 @@ export function initPwaSupport() {
           worker?.addEventListener('statechange', () => {
             if (worker.state === 'activated') {
               refreshOfflineCacheCount();
+              warmOfflineFromWindow();
             }
           });
         });
+        navigator.serviceWorker.ready.then(() => {
+          warmOfflineFromWindow();
+        }).catch(() => {});
         refreshOfflineCacheCount();
         notifyListeners();
       })
@@ -177,8 +258,9 @@ export function initPwaSupport() {
       });
 
     document.addEventListener?.('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && isOnlineNow() && swRegistration?.update) {
-        swRegistration.update().catch(() => {});
+      if (document.visibilityState === 'visible' && isOnlineNow()) {
+        swRegistration?.update?.().catch(() => {});
+        warmOfflineFromWindow();
       }
     });
   }

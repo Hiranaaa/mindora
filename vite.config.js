@@ -12,7 +12,7 @@ function collectDistFiles(dir, baseDir = dir) {
       results.push(...collectDistFiles(fullPath, baseDir));
     } else if (entry.isFile()) {
       const rel = path.relative(baseDir, fullPath).split(path.sep).join('/');
-      if (rel === 'sw.js' || rel === '.DS_Store' || rel.endsWith('.md')) continue;
+      if (rel === 'sw.js' || rel === 'offline-manifest.json' || rel === '.DS_Store' || rel.endsWith('.md')) continue;
       results.push(rel);
     }
   }
@@ -52,6 +52,13 @@ function mindoraOfflinePrecachePlugin() {
 
       const criticalUrls = Array.from(new Set(['./', './index.html', ...criticalFiles.map((rel) => `./${rel}`)]));
       const mediaUrls = mediaFiles.map((rel) => `./${rel}`);
+      const allUrls = Array.from(new Set([...criticalUrls, ...mediaUrls]));
+
+      fs.writeFileSync(
+        path.join(distDir, 'offline-manifest.json'),
+        JSON.stringify({ version, cacheName, assets: allUrls }, null, 2),
+        'utf8'
+      );
 
       let swCode = fs.readFileSync(swPath, 'utf8');
       swCode = swCode.replace(

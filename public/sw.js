@@ -115,7 +115,9 @@ async function matchCachedFallback(cache, request, url) {
     (await cache.match(request, { ignoreSearch: true })) ||
     (await cache.match(url.pathname, { ignoreSearch: true })) ||
     (await cache.match('./index.html', { ignoreSearch: true })) ||
-    (await cache.match('./', { ignoreSearch: true }))
+    (await cache.match('/index.html', { ignoreSearch: true })) ||
+    (await cache.match('./', { ignoreSearch: true })) ||
+    (await cache.match('/', { ignoreSearch: true }))
   );
 }
 
@@ -286,7 +288,9 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === 'navigate' || request.destination === 'document') {
+  if (url.pathname.endsWith('/offline-manifest.json')) return;
+
+  if (request.mode === 'navigate' || request.destination === 'document' || url.pathname === '/' || url.pathname === '/index.html') {
     event.respondWith(handleNavigateRequest(request, url));
     return;
   }
